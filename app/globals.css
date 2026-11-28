@@ -1830,3 +1830,5 @@ text.qz-mark-120 { fill: #d0607a; }
 .qz-line-btn.qz-line-right { color: var(--up); }
 .qz-line-btn.qz-line-wrong { color: var(--down); }
 .qz-call-picked { background: var(--muted); border-radius: 8px; padding: 6px 8px; }
+.qz-bar-num { font-size: 13px; font-weight: 700; fill: var(--ink-soft); }
+.qz-line .qz-small, .qz-line-btn .qz-small { font-weight: 400; font-size: 12px; opacity: 0.75; }

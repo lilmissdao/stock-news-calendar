@@ -1413,7 +1413,7 @@ export function QuizApp() {
                       {clock(cursor)} · ${priceNow.toFixed(2)}
                     </p>
                     <p className="qz-note">
-                      Will the next {timeframe === "5m" ? "5-minute" : "1-minute"} candle ({clock(cursor)}) sit higher, lower, or level with the last candle’s body? Pick one to see it.
+                      Will candle <b>#{held.length + 1}</b> (the next {timeframe === "5m" ? "5-minute" : "1-minute"} candle, {clock(cursor)}) sit higher, lower, or level with the last candle’s body? Pick one to see it.
                     </p>
                     {headsUp.length ? (
                       <div className="qz-heads">
@@ -1488,12 +1488,12 @@ export function QuizApp() {
                     <p className="qz-q">
                       Your guesses: {held.filter((item) => item.result.right).length} of {held.length} right
                     </p>
-                    {held.map(({ from, result }) => {
+                    {held.map(({ from, result }, i) => {
                         const key = recordKey({ session, date: day.date, minute: from, horizon: result.horizon });
                         return (
                           <div key={key} className="qz-call">
                             <p className={result.right ? "qz-line qz-line-right" : "qz-line qz-line-wrong"}>
-                              {result.right ? "✓" : "✗"} <b>{clock(from)}</b> · you said {CALL_WORD[result.call]}, it was {CALL_WORD[result.actual]}
+                              {result.right ? "✓" : "✗"} <b>#{i + 1}</b> <span className="qz-small">({clock(from)})</span> · you said {CALL_WORD[result.call]}, it was {CALL_WORD[result.actual]}
                             </p>
                             {result.right ? null : (
                               <NoteBox
@@ -2156,8 +2156,10 @@ function CandleReview({
   const lastEnd = Math.max(...guesses.map((record) => record.minute + record.horizon));
   const cursor = picked === null ? lastEnd : guesses[picked].minute + guesses[picked].horizon;
   const marks = guesses
-    .filter((record) => record.minute + record.horizon <= cursor)
-    .map((record) => ({
+    .map((record, i) => ({ record, num: i + 1 }))
+    .filter(({ record }) => record.minute + record.horizon <= cursor)
+    .map(({ record, num }) => ({
+      num,
       from: record.minute,
       result: {
         horizon: record.horizon,
@@ -2231,7 +2233,7 @@ function CandleReview({
                 return (
                   <div key={key} className={picked === i ? "qz-call qz-call-picked" : "qz-call"}>
                     <button type="button" className={`qz-line-btn ${record.right ? "qz-line qz-line-right" : "qz-line qz-line-wrong"}`} onClick={() => setPicked(i)}>
-                      {record.right ? "✓" : "✗"} <b>{clock(record.minute)}</b> · you said {CALL_WORD[record.call]}, it was {CALL_WORD[record.actual]}
+                      {record.right ? "✓" : "✗"} <b>#{i + 1}</b> <span className="qz-small">({clock(record.minute)})</span> · you said {CALL_WORD[record.call]}, it was {CALL_WORD[record.actual]}
                     </button>
                     {record.right && !record.note ? null : (
                       <NoteBox value={record.note ?? ""} onSave={(text) => onNote(key, text)} placeholder="Where did I go wrong?" />
@@ -2542,7 +2544,7 @@ function IntradayChart({
   /** The horizons marked ahead of "now". */
   horizons?: number[];
   /** Bar by bar: candles already guessed, marked ✓ or ✗. */
-  held?: { from: number; result: Result }[];
+  held?: { from: number; result: Result; num?: number }[];
   /** Leave only a little room ahead of "now" (bar by bar has no calls to mark there). */
   compact?: boolean;
 }) {
@@ -2745,13 +2747,19 @@ function IntradayChart({
               );
             })()
           : null}
-        {held?.map(({ from, result }) => {
+        {held?.map(({ from, result, num }, i) => {
           if (from < view.firstMinute) return null;
           const top = Math.max(...day.bars.slice(from, result.to).map((bar) => bar[1]));
+          const cx = xAt((from + result.to) / 2);
           return (
-            <text key={`${from}-${result.to}`} className={result.right ? "qz-bar-mark qz-bar-mark-right" : "qz-bar-mark qz-bar-mark-wrong"} x={xAt((from + result.to) / 2)} y={y(top) - 8} textAnchor="middle">
-              {result.right ? "✓" : "✗"}
-            </text>
+            <g key={`${from}-${result.to}`}>
+              <text className="qz-bar-num" x={cx} y={y(top) - 24} textAnchor="middle">
+                {num ?? i + 1}
+              </text>
+              <text className={result.right ? "qz-bar-mark qz-bar-mark-right" : "qz-bar-mark qz-bar-mark-wrong"} x={cx} y={y(top) - 8} textAnchor="middle">
+                {result.right ? "✓" : "✗"}
+              </text>
+            </g>
           );
         })}
         {labelled.map((level, i) => (

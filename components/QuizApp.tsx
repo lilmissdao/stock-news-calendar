@@ -1487,12 +1487,16 @@ export function QuizApp() {
                         return (
                           <div key={key} className="qz-call">
                             <p className={result.right ? "qz-line qz-line-right" : "qz-line qz-line-wrong"}>
-                              {result.right ? "✓" : "✗"} <b>{clock(from)} candle</b>: you said {CALL_WORD[result.call]}, it was {CALL_WORD[result.actual]} (
-                              {money(result.line[0])} → {money(result.line[1])}, {signedPct(result.trend)})
+                              {result.right ? "✓" : "✗"} <b>{clock(from)}</b> · you said {CALL_WORD[result.call]}, it was {CALL_WORD[result.actual]}
                             </p>
                             {result.reason ? <p className="qz-yours">Your reason: “{result.reason}”</p> : null}
-                            {result.ctx ? <p className="qz-why">Before it: {contextWords(result.ctx)}.</p> : null}
-                            <NoteBox value={calls.find((item) => recordKey(item) === key)?.note ?? ""} onSave={(text) => saveNote(key, text)} />
+                            {result.right ? null : (
+                              <NoteBox
+                                value={calls.find((item) => recordKey(item) === key)?.note ?? ""}
+                                onSave={(text) => saveNote(key, text)}
+                                placeholder="Where did I go wrong? Add context… (saves automatically)"
+                              />
+                            )}
                           </div>
                         );
                       })}
@@ -2269,7 +2273,7 @@ function SessionReview({
 }
 
 /** A saved notes box for one call: paste an explanation or write your own. Saves as you type. */
-function NoteBox({ value, onSave }: { value: string; onSave: (text: string) => void }) {
+function NoteBox({ value, onSave, placeholder }: { value: string; onSave: (text: string) => void; placeholder?: string }) {
   const [text, setText] = useState(value);
   const [state, setState] = useState<"" | "saving" | "saved">("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -2288,7 +2292,7 @@ function NoteBox({ value, onSave }: { value: string; onSave: (text: string) => v
       <textarea
         className="qz-reason-box qz-note-box"
         aria-label="Why: notes for this call"
-        placeholder="Why? Paste the explanation here, or write your own notes. Saves automatically."
+        placeholder={placeholder ?? "Why? Paste the explanation here, or write your own notes. Saves automatically."}
         value={text}
         rows={text ? Math.min(10, 2 + Math.floor(text.length / 60)) : 1}
         maxLength={4000}

@@ -1821,3 +1821,6 @@ text.qz-mark-120 { fill: #d0607a; }
 .qz-vol-down { fill: var(--down); }
 .qz-vol-label { font-size: 13px; }
 .qz-mode button { font-weight: 700; }
+.qz-heads { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--down); background: var(--bg); }
+.qz-heads-title { margin: 0; font-size: 13px; font-weight: 700; color: var(--down); text-transform: uppercase; letter-spacing: 0.04em; }
+.qz-heads .qz-why { color: var(--ink); }

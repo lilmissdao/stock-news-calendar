@@ -577,34 +577,46 @@ function candleContext(day: QuizDay, from: number, per: number, vwap: number[] |
 const COLOR_WORD: Record<Call, string> = { up: "green", flat: "doji", down: "red" };
 
 /** Next-candle patterns the report card checks, each with what to do about the most common miss. */
-const CANDLE_PATTERNS: { label: string; test: (ctx: CandleContext, call: Call) => boolean; tip: (said: Call, was: Call) => string }[] = [
+const CANDLE_PATTERNS: {
+  label: string;
+  /** "setup": about the chart before the guess; "call": about the guess itself. */
+  on: "setup" | "call";
+  test: (ctx: CandleContext, call: Call) => boolean;
+  tip: (said: Call, was: Call) => string;
+}[] = [
   {
     label: "Calling the same color as the last candle",
+    on: "call",
     test: (ctx) => ctx.style === "with",
     tip: () => "You bet on one more of the same and it turned. After a run, look for a stretch from VWAP, a big candle or a wick before betting on another.",
   },
   {
     label: "Calling a turn (the opposite color)",
+    on: "call",
     test: (ctx) => ctx.style === "against",
     tip: () => "You called a turn and it kept going. Wait for a candle that actually closes the other way, or a long wick, before calling the turn.",
   },
   {
     label: "Calling a doji",
+    on: "call",
     test: (_, call) => call === "flat",
     tip: () => "True dojis are rare. Pick a color unless the last few candles are tiny and overlapping.",
   },
   {
     label: "After a green candle",
+    on: "setup",
     test: (ctx) => ctx.prev === "up",
     tip: (said, was) => (said === "up" ? "The green didn’t follow through. Check whether it ran into a level or VWAP band." : `It stayed ${COLOR_WORD[was]}. One green candle often leads to another while price is above VWAP.`),
   },
   {
     label: "After a red candle",
+    on: "setup",
     test: (ctx) => ctx.prev === "down",
     tip: (said, was) => (said === "down" ? "The red didn’t follow through. Check whether it was dipping into support or VWAP." : `It went ${COLOR_WORD[was]}. One red candle often leads to another while price is below VWAP.`),
   },
   {
     label: "After a big candle",
+    on: "setup",
     test: (ctx) => ctx.big,
     tip: (said, was) =>
       said !== "flat" && was !== "flat" && said !== was
@@ -613,40 +625,56 @@ const CANDLE_PATTERNS: { label: string; test: (ctx: CandleContext, call: Call) =
   },
   {
     label: "After 3+ candles the same color",
+    on: "setup",
     test: (ctx) => ctx.streak >= 3,
     tip: () => "Streaks end eventually, but not on schedule. Look for the first sign of a stall (a wick or a small candle) instead of guessing when.",
   },
   {
     label: "After a long upper wick",
+    on: "setup",
     test: (ctx) => ctx.wick === "upper",
     tip: (said) => (said === "up" ? "A long upper wick is selling at the high. Respect it: the next candle is often red." : "The wick didn’t stop buyers this time. Check whether price was still above VWAP."),
   },
   {
     label: "After a long lower wick",
+    on: "setup",
     test: (ctx) => ctx.wick === "lower",
     tip: (said) => (said === "down" ? "A long lower wick is buying at the low. Respect it: the next candle is often green." : "The wick didn’t stop sellers this time. Check whether price was still below VWAP."),
   },
   {
     label: "Right at VWAP",
+    on: "setup",
     test: (ctx) => ctx.vwap === "at",
     tip: () => "At VWAP, price is deciding between a bounce and a break. Lean with the side it has spent the most time on.",
   },
   {
     label: "Above VWAP",
+    on: "setup",
     test: (ctx) => ctx.vwap === "above",
     tip: (said) => (said === "down" ? "Above VWAP, buyers are in control. Red guesses here need a clear rejection." : "Even above VWAP, candles pull back. Watch for stretch to the upper band."),
   },
   {
     label: "Below VWAP",
+    on: "setup",
     test: (ctx) => ctx.vwap === "below",
     tip: (said) => (said === "up" ? "Below VWAP, sellers are in control. Green guesses here need a clear bounce." : "Even below VWAP, candles bounce. Watch for stretch to the lower band."),
   },
   {
     label: "The first 15 minutes (9:30–9:45)",
+    on: "setup",
     test: (ctx) => ctx.minute < 15,
     tip: () => "The open is the noisiest part of the day. Lean on the opening range and VWAP rather than single candles.",
   },
 ];
+
+/** The chart right before a guess, in a few words. */
+function contextWords(ctx: CandleContext): string {
+  const last = `${ctx.big ? "big " : ""}${COLOR_WORD[ctx.prev]}${ctx.wick !== "none" ? ` with a long ${ctx.wick} wick` : ""}`;
+  const parts = [`last candle ${last}`];
+  if (ctx.streak >= 3) parts.push(`${ctx.streak} ${COLOR_WORD[ctx.prev]} in a row`);
+  if (ctx.vwap !== "none") parts.push(ctx.vwap === "at" ? "right at VWAP" : `${ctx.vwap} VWAP`);
+  return parts.join(" · ");
+}
 
 type PatternRow = { label: string; tally: Tally; said: Call | null; was: Call | null; missCount: number; misses: number; tip: string };
 
@@ -864,6 +892,26 @@ export function QuizApp() {
   const done = !!day && cursor >= stop;
   const priceNow = day ? day.bars[Math.min(cursor, total) - 1][3] : 0;
   const calls = stats?.calls ?? [];
+  // Coaching while you play: your weak next-candle patterns, and which of them the chart is in right now.
+  const candleGuesses = useMemo(() => calls.filter((record) => record.kind === "candle"), [calls]);
+  const patternRows = useMemo(() => candlePatterns(candleGuesses), [candleGuesses]);
+  const candleRate = candleGuesses.length ? candleGuesses.filter((record) => record.right).length / candleGuesses.length : 0;
+  const weakRows = patternRows.filter((row) => row.tally.answered >= MIN_SAMPLE && row.tally.correct / row.tally.answered <= candleRate);
+  const nowCtx = day && !done && cursor >= 1 ? candleContext(day, cursor, timeframe === "5m" ? 5 : 1, vwap, "up") : null;
+  const headsUp = nowCtx
+    ? CANDLE_PATTERNS.filter((pattern) => pattern.on === "setup" && pattern.test(nowCtx, "up"))
+        .map((pattern) => {
+          const row = weakRows.find((item) => item.label === pattern.label);
+          const mine = candleGuesses.filter((record) => record.ctx && pattern.test(record.ctx, record.call));
+          const counts = (["up", "flat", "down"] as Call[]).map((call) => ({ call, count: mine.filter((record) => record.actual === call).length }));
+          const usual = counts.sort((a, b) => b.count - a.count)[0];
+          return row ? { row, usual, total: mine.length } : null;
+        })
+        .filter((item): item is NonNullable<typeof item> => !!item)
+        .sort((a, b) => a.row.tally.correct / a.row.tally.answered - b.row.tally.correct / b.row.tally.answered)
+        .slice(0, 2)
+    : [];
+  const habit = weakRows.find((row) => CANDLE_PATTERNS.find((pattern) => pattern.label === row.label)?.on === "call");
   const drillProgress = drill ? recentInSpot(calls, drill) : null;
   const mastered = !!drillProgress && drillProgress.answered >= 10 && drillProgress.correct / drillProgress.answered >= MASTERY;
 
@@ -1318,6 +1366,17 @@ export function QuizApp() {
                     <p className="qz-note">
                       Will the next {timeframe === "5m" ? "5-minute" : "1-minute"} candle ({clock(cursor)}) close green, red, or as a doji? Pick one to see it.
                     </p>
+                    {headsUp.length ? (
+                      <div className="qz-heads">
+                        <p className="qz-heads-title">Heads up: you often miss this</p>
+                        {headsUp.map(({ row, usual, total }) => (
+                          <p key={row.label} className="qz-why">
+                            <b>{row.label}</b>: you’re {row.tally.correct}/{row.tally.answered} ({pct(row.tally.correct / row.tally.answered)}). Here the next candle was{" "}
+                            {COLOR_WORD[usual.call]} {usual.count} of {total} times.
+                          </p>
+                        ))}
+                      </div>
+                    ) : null}
                     <div className="qz-picks" role="group" aria-label="The next candle">
                       {CALLS.map(({ call, label, cls }) => (
                         <button key={call} type="button" className={`qz-pick ${cls}`} onClick={() => guessBar(call)}>
@@ -1339,7 +1398,48 @@ export function QuizApp() {
                     <button type="button" className="text-btn qz-skip" onClick={showRest}>
                       {openHour ? "Show the rest, to 10:30" : "Show the rest of the day"}
                     </button>
+                    {habit ? (
+                      <p className="qz-note">
+                        Habit to work on: <b>{habit.label.toLowerCase()}</b>, {habit.tally.correct}/{habit.tally.answered} right. {habit.tip}
+                      </p>
+                    ) : null}
                     <p className="qz-keys">Keys: ↑ higher (green) · F flat (doji) · ↓ lower (red) · → skip a candle</p>
+                  </div>
+                ) : null}
+                {day && done ? (
+                  <div className="qz-result">
+                    <div className="qz-done">
+                      <h3>{prettyDate(day.date)}</h3>
+                      <p className="qz-note">
+                        {day.kinds.join(" · ")} on the daily chart. You were {score.answered ? pct(score.correct / score.answered) : "—"} right ({score.correct} of{" "}
+                        {score.answered}).
+                      </p>
+                      {(() => {
+                        const today = candlePatterns(held.map(({ from, result }) => ({ ...result, date: day.date, minute: from, setup: setupAt(day, from, vwap) }) as unknown as CallRecord)).filter(
+                          (row) => row.tally.answered >= 3,
+                        );
+                        const worst = today[0];
+                        const focus = weakRows[0];
+                        return (
+                          <>
+                            {worst && worst.tally.correct / worst.tally.answered < 0.5 ? (
+                              <p className="qz-why">
+                                Missed most today: <b>{worst.label.toLowerCase()}</b> ({worst.tally.correct}/{worst.tally.answered}).
+                              </p>
+                            ) : null}
+                            {focus ? (
+                              <p className="qz-why">
+                                Work on next: <b>{focus.label.toLowerCase()}</b>, {focus.tally.correct}/{focus.tally.answered} all-time. {focus.tip}
+                              </p>
+                            ) : null}
+                          </>
+                        );
+                      })()}
+                    </div>
+                    <button type="button" className="qz-next" onClick={goOn}>
+                      Next day
+                    </button>
+                    <p className="qz-keys">Key: Enter or Space for the next day</p>
                   </div>
                 ) : null}
                 {day && held.length ? (
@@ -1359,26 +1459,11 @@ export function QuizApp() {
                               {money(result.line[0])} → {money(result.line[1])}, {signedPct(result.trend)})
                             </p>
                             {result.reason ? <p className="qz-yours">Your reason: “{result.reason}”</p> : null}
-                            <p className="qz-why">What happened: it {result.why.join(", then ")}.</p>
+                            {result.ctx ? <p className="qz-why">Before it: {contextWords(result.ctx)}.</p> : null}
                             <NoteBox value={calls.find((item) => recordKey(item) === key)?.note ?? ""} onSave={(text) => saveNote(key, text)} />
                           </div>
                         );
                       })}
-                  </div>
-                ) : null}
-                {day && done ? (
-                  <div className="qz-result">
-                    <div className="qz-done">
-                      <h3>{prettyDate(day.date)}</h3>
-                      <p className="qz-note">
-                        {day.kinds.join(" · ")} on the daily chart. You were {score.answered ? pct(score.correct / score.answered) : "—"} right ({score.correct} of{" "}
-                        {score.answered}).
-                      </p>
-                    </div>
-                    <button type="button" className="qz-next" onClick={goOn}>
-                      Next day
-                    </button>
-                    <p className="qz-keys">Key: Enter or Space for the next day</p>
                   </div>
                 ) : null}
               </div>

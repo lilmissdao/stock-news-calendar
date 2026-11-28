@@ -821,6 +821,37 @@ export function QuizApp() {
   }
 
   /** Saves notes onto one call, found by its sitting, day, minute and horizon. */
+  /** Deletes played days (by sitting) or, with "earlier", the calls from before days were tracked, and takes them out of the totals. */
+  function deleteGames(sessions: string[] | "earlier") {
+    setStats((current) => {
+      if (!current) return current;
+      const gone = (record: CallRecord) => (sessions === "earlier" ? !record.session : !!record.session && sessions.includes(record.session));
+      const removed = (current.calls ?? []).filter(gone);
+      const next: Stats = {
+        ...current,
+        answered: Math.max(0, current.answered - removed.length),
+        correct: Math.max(0, current.correct - removed.filter((record) => record.right).length),
+        byHorizon: { ...current.byHorizon },
+        byCall: { ...(current.byCall ?? {}) },
+        byTimeframe: { ...current.byTimeframe },
+        calls: (current.calls ?? []).filter((record) => !gone(record)),
+        days: sessions === "earlier" ? current.days : current.days.filter((entry) => !entry.session || !sessions.includes(entry.session)),
+      };
+      const take = (tally: Tally | undefined, hit: boolean): Tally => ({
+        answered: Math.max(0, (tally?.answered ?? 0) - 1),
+        correct: Math.max(0, (tally?.correct ?? 0) - (hit ? 1 : 0)),
+      });
+      for (const record of removed) {
+        next.byHorizon[String(record.horizon)] = take(next.byHorizon[String(record.horizon)], record.right);
+        next.byCall![record.call] = take(next.byCall![record.call], record.right);
+        const timeframe = current.days.find((entry) => entry.session === record.session)?.timeframe;
+        if (timeframe) next.byTimeframe[timeframe] = take(next.byTimeframe[timeframe], record.right);
+      }
+      saveStats(next);
+      return next;
+    });
+  }
+
   function saveNote(key: string, text: string) {
     setStats((current) => {
       if (!current) return current;
@@ -1186,6 +1217,7 @@ export function QuizApp() {
             stats={stats}
             onReplay={replayDate}
             onNote={saveNote}
+            onDelete={deleteGames}
             onImport={(imported) => {
               saveStats(imported);
               setStats(imported);
@@ -1839,11 +1871,13 @@ function HistoryView({
   onReplay,
   onImport,
   onNote,
+  onDelete,
 }: {
   stats: Stats | null;
   onReplay: (date: string) => void;
   onImport: (stats: Stats) => void;
   onNote: (key: string, text: string) => void;
+  onDelete: (sessions: string[] | "earlier") => void;
 }) {
   const [message, setMessage] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -1904,6 +1938,12 @@ function HistoryView({
         onBack={() => setOpen(null)}
         onReplay={onReplay}
         onNote={onNote}
+        onDelete={() => {
+          if (window.confirm(`Delete the game on ${prettyDate(opened.date)}? This can’t be undone.`)) {
+            onDelete([opened.session!]);
+            setOpen(null);
+          }
+        }}
       />
     );
   }
@@ -2014,9 +2054,22 @@ function HistoryView({
                   {entry.completed ? " · to the close" : entry.lastMinute ? ` · stopped ${clock(entry.lastMinute)}` : ""}
                 </td>
                 <td>
-                  <button type="button" className="text-btn" onClick={() => setOpen(entry.session!)}>
-                    Open
-                  </button>
+                  <span className="qz-row-actions">
+                    <button type="button" className="text-btn" onClick={() => setOpen(entry.session!)}>
+                      Open
+                    </button>
+                    <button
+                      type="button"
+                      className="text-btn qz-delete"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        if (window.confirm(`Delete the game on ${prettyDate(entry.date)} (${entry.correct}/${entry.answered} right)? This can’t be undone.`))
+                          onDelete([entry.session!]);
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </span>
                 </td>
               </tr>
             ))}
@@ -2029,7 +2082,28 @@ function HistoryView({
             Earlier calls, before days were tracked: {earlier.filter((record) => record.right).length} of {earlier.length} right
           </summary>
           <CallTable calls={earlier} showDate />
+          <button
+            type="button"
+            className="text-btn qz-delete"
+            onClick={() => window.confirm(`Delete these ${earlier.length} earlier calls? This can’t be undone.`) && onDelete("earlier")}
+          >
+            Delete these calls
+          </button>
         </details>
+      ) : null}
+      {sessions.length ? (
+        <div className="qz-actions">
+          <button
+            type="button"
+            className="text-btn qz-delete"
+            onClick={() =>
+              window.confirm(`Delete all ${sessions.length} played days and their guesses? This can’t be undone.`) &&
+              onDelete(sessions.map((entry) => entry.session!))
+            }
+          >
+            Delete all played days
+          </button>
+        </div>
       ) : null}
       {backup}
       <p className="qz-note">Your record lives in this browser. Back it up to keep it safe, and restore it on another device to continue there.</p>
@@ -2045,12 +2119,14 @@ function SessionReview({
   onBack,
   onReplay,
   onNote,
+  onDelete,
 }: {
   entry: DayEntry;
   calls: CallRecord[];
   onBack: () => void;
   onReplay: (date: string) => void;
   onNote: (key: string, text: string) => void;
+  onDelete: () => void;
 }) {
   const [day, setDay] = useState<QuizDay | null>(null);
   const [failed, setFailed] = useState(false);
@@ -2180,6 +2256,9 @@ function SessionReview({
               </div>
               <button type="button" className="text-btn" onClick={() => onReplay(entry.date)}>
                 Play this day again
+              </button>
+              <button type="button" className="text-btn qz-delete" onClick={onDelete}>
+                Delete this game
               </button>
             </div>
           </div>

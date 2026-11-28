@@ -1416,14 +1416,6 @@ export function QuizApp() {
                         </button>
                       ))}
                     </div>
-                    <input
-                      className="qz-reason-box"
-                      aria-label="Why (optional)"
-                      value={barReason}
-                      onChange={(event) => setBarReason(event.target.value)}
-                      maxLength={500}
-                      placeholder="Why? (optional) e.g. rejected at VWAP"
-                    />
                     <button type="button" className="text-btn qz-skip" onClick={skipBar}>
                       Show the next candle without guessing
                     </button>
@@ -1479,22 +1471,18 @@ export function QuizApp() {
                     <p className="qz-q">
                       Your guesses: {held.filter((item) => item.result.right).length} of {held.length} right
                     </p>
-                    {held
-                      .slice()
-                      .reverse()
-                      .map(({ from, result }) => {
+                    {held.map(({ from, result }) => {
                         const key = recordKey({ session, date: day.date, minute: from, horizon: result.horizon });
                         return (
                           <div key={key} className="qz-call">
                             <p className={result.right ? "qz-line qz-line-right" : "qz-line qz-line-wrong"}>
                               {result.right ? "✓" : "✗"} <b>{clock(from)}</b> · you said {CALL_WORD[result.call]}, it was {CALL_WORD[result.actual]}
                             </p>
-                            {result.reason ? <p className="qz-yours">Your reason: “{result.reason}”</p> : null}
                             {result.right ? null : (
                               <NoteBox
                                 value={calls.find((item) => recordKey(item) === key)?.note ?? ""}
                                 onSave={(text) => saveNote(key, text)}
-                                placeholder="Where did I go wrong? Add context… (saves automatically)"
+                                placeholder="Where did I go wrong?"
                               />
                             )}
                           </div>

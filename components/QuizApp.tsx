@@ -48,7 +48,9 @@ type CandleContext = {
   /** A wick at least twice the body: selling at the top (upper) or buying at the bottom (lower). */
   wick: "upper" | "lower" | "none";
   vwap: "above" | "below" | "at" | "none";
-  /** The guess against the last candle: same color, the other color, or a doji. */
+  /** Where the last candle's body sat against the one before it (newer guesses only). */
+  move?: Call;
+  /** The guess against the last move: the same way, the other way, or level. */
   style: "with" | "against" | "flat";
   /** Minutes per candle (1 or 5). */
   per: number;
@@ -128,8 +130,10 @@ const PREFS_KEY = "snc-quiz-prefs:v1";
 const HORIZONS = [5, 15, 30, 60, 120];
 /** The trend line has to move more than ±0.15% over the call for Higher or Lower; less is Flat. */
 const FLAT = 0.0015;
-/** Bar by bar: a candle whose body is within ±0.03% of its open is a doji (Flat); otherwise its color decides. */
+/** A candle whose body is within ±0.03% of its open is a doji. */
 const DOJI = 0.0003;
+/** Next candle: Higher or Lower when its body's middle sits more than ±0.03% from the last body's middle; otherwise Flat (level). */
+const LEVEL = 0.0003;
 
 /**
  * The overall trend from the call to `to`: a straight line of best fit through the price at the call and every 1-minute
@@ -531,6 +535,12 @@ function candleBefore(day: QuizDay, end: number, per: number): Ohlc | null {
   return [slice[0][0], Math.max(...slice.map((bar) => bar[1])), Math.min(...slice.map((bar) => bar[2])), slice[slice.length - 1][3]];
 }
 
+/** Where `next`'s body sits against `prev`'s: compares the middles of the two bodies. */
+function stepOf(prev: Ohlc, next: Ohlc): Call {
+  const rate = (next[0] + next[3]) / (prev[0] + prev[3]) - 1;
+  return rate > LEVEL ? "up" : rate < -LEVEL ? "down" : "flat";
+}
+
 function colorOf(candle: Ohlc): Call {
   const rate = candle[3] / candle[0] - 1;
   return rate > DOJI ? "up" : rate < -DOJI ? "down" : "flat";
@@ -539,6 +549,8 @@ function colorOf(candle: Ohlc): Call {
 function candleContext(day: QuizDay, from: number, per: number, vwap: number[] | null, call: Call): CandleContext {
   const last = candleBefore(day, from, per);
   const prev: Call = last ? colorOf(last) : "flat";
+  const before = candleBefore(day, from - per, per);
+  const move: Call = last && before ? stepOf(before, last) : prev;
   const body = (candle: Ohlc) => Math.abs(candle[3] - candle[0]);
   const earlier: Ohlc[] = [];
   for (let k = 1; k <= 10; k += 1) {
@@ -568,7 +580,8 @@ function candleContext(day: QuizDay, from: number, per: number, vwap: number[] |
     streak,
     wick,
     vwap: level === null ? "none" : Math.abs(price / level - 1) <= 0.001 ? "at" : price > level ? "above" : "below",
-    style: call === "flat" ? "flat" : call === prev ? "with" : "against",
+    move,
+    style: call === "flat" ? "flat" : call === move ? "with" : "against",
     per,
     minute: from,
   };
@@ -585,34 +598,34 @@ const CANDLE_PATTERNS: {
   tip: (said: Call, was: Call) => string;
 }[] = [
   {
-    label: "Calling the same color as the last candle",
+    label: "Calling the same way as the last move",
     on: "call",
     test: (ctx) => ctx.style === "with",
-    tip: () => "You bet on one more of the same and it turned. After a run, look for a stretch from VWAP, a big candle or a wick before betting on another.",
+    tip: () => "You bet the next body would step the same way and it turned. After a run, look for a stretch from VWAP, a big candle or a wick before betting on another step.",
   },
   {
-    label: "Calling a turn (the opposite color)",
+    label: "Calling a turn (the other way)",
     on: "call",
     test: (ctx) => ctx.style === "against",
-    tip: () => "You called a turn and it kept going. Wait for a candle that actually closes the other way, or a long wick, before calling the turn.",
+    tip: () => "You called a turn and the bodies kept stepping the same way. Wait for a long wick or a stall before calling the turn.",
   },
   {
-    label: "Calling a doji",
+    label: "Calling Flat (level)",
     on: "call",
     test: (_, call) => call === "flat",
-    tip: () => "True dojis are rare. Pick a color unless the last few candles are tiny and overlapping.",
+    tip: () => "Level bodies are uncommon. Pick a side unless the last few candles are tiny and overlapping.",
   },
   {
     label: "After a green candle",
     on: "setup",
     test: (ctx) => ctx.prev === "up",
-    tip: (said, was) => (said === "up" ? "The green didn’t follow through. Check whether it ran into a level or VWAP band." : `It stayed ${COLOR_WORD[was]}. One green candle often leads to another while price is above VWAP.`),
+    tip: (said, was) => (said === "up" ? "The next body didn’t step up. Check whether the green ran into a level or VWAP band." : `It went ${CALL_WORD[was].toLowerCase()}. Above VWAP, bodies after a green candle often keep stepping up.`),
   },
   {
     label: "After a red candle",
     on: "setup",
     test: (ctx) => ctx.prev === "down",
-    tip: (said, was) => (said === "down" ? "The red didn’t follow through. Check whether it was dipping into support or VWAP." : `It went ${COLOR_WORD[was]}. One red candle often leads to another while price is below VWAP.`),
+    tip: (said, was) => (said === "down" ? "The next body didn’t step down. Check whether the red was dipping into support or VWAP." : `It went ${CALL_WORD[was].toLowerCase()}. Below VWAP, bodies after a red candle often keep stepping down.`),
   },
   {
     label: "After a big candle",
@@ -633,13 +646,13 @@ const CANDLE_PATTERNS: {
     label: "After a long upper wick",
     on: "setup",
     test: (ctx) => ctx.wick === "upper",
-    tip: (said) => (said === "up" ? "A long upper wick is selling at the high. Respect it: the next candle is often red." : "The wick didn’t stop buyers this time. Check whether price was still above VWAP."),
+    tip: (said) => (said === "up" ? "A long upper wick is selling at the high. Respect it: the next body often sits lower." : "The wick didn’t stop buyers this time. Check whether price was still above VWAP."),
   },
   {
     label: "After a long lower wick",
     on: "setup",
     test: (ctx) => ctx.wick === "lower",
-    tip: (said) => (said === "down" ? "A long lower wick is buying at the low. Respect it: the next candle is often green." : "The wick didn’t stop sellers this time. Check whether price was still below VWAP."),
+    tip: (said) => (said === "down" ? "A long lower wick is buying at the low. Respect it: the next body often sits higher." : "The wick didn’t stop sellers this time. Check whether price was still below VWAP."),
   },
   {
     label: "Right at VWAP",
@@ -1024,23 +1037,27 @@ export function QuizApp() {
     return Math.min(stop, cursor + (timeframe === "5m" ? 5 - (cursor % 5) : 1));
   }
 
-  /** Bar by bar: guess the next candle, then show it and grade it by its color. */
+  /** Bar by bar: guess the next candle, then show it and grade where its body sits against the last one. */
   function guessBar(call: Call) {
     if (!day || done) return;
     const from = cursor;
     const to = nextBarEnd();
     if (to <= from) return;
-    const open = day.bars[from][0];
-    const close = day.bars[to - 1][3];
-    const rate = close / open - 1;
-    const actual: Call = rate > DOJI ? "up" : rate < -DOJI ? "down" : "flat";
+    const per = timeframe === "5m" ? 5 : 1;
+    const next = candleBefore(day, to, to - from)!;
+    const last = candleBefore(day, from, per);
+    // Where the new candle's body sits against the last one's (by the middle of each body).
+    const lastMid = last ? (last[0] + last[3]) / 2 : next[0];
+    const nextMid = (next[0] + next[3]) / 2;
+    const rate = nextMid / lastMid - 1;
+    const actual: Call = last ? stepOf(last, next) : colorOf(next);
     const result: Result = {
       horizon: to - from,
       call,
       to,
-      change: close - open,
+      change: nextMid - lastMid,
       pct: rate,
-      line: [open, close],
+      line: [lastMid, nextMid],
       trend: rate,
       actual,
       right: call === actual,
@@ -1180,7 +1197,7 @@ export function QuizApp() {
           <div>
             <h2>Direction quiz</h2>
             <p className="qz-note">
-              A random {index?.symbol ?? "TQQQ"} day from the past year. Guess whether the next candle closes green (Higher), red (Lower) or as a doji (Flat),
+              A random {index?.symbol ?? "TQQQ"} day from the past year. Guess whether the next candle’s body sits higher, lower or level (Flat) with the last one,
               see it, and keep going. The date shows when the day is over.
             </p>
           </div>
@@ -1396,7 +1413,7 @@ export function QuizApp() {
                       {clock(cursor)} · ${priceNow.toFixed(2)}
                     </p>
                     <p className="qz-note">
-                      Will the next {timeframe === "5m" ? "5-minute" : "1-minute"} candle ({clock(cursor)}) close green, red, or as a doji? Pick one to see it.
+                      Will the next {timeframe === "5m" ? "5-minute" : "1-minute"} candle ({clock(cursor)}) sit higher, lower, or level with the last candle’s body? Pick one to see it.
                     </p>
                     {headsUp.length ? (
                       <div className="qz-heads">
@@ -1404,7 +1421,7 @@ export function QuizApp() {
                         {headsUp.map(({ row, usual, total }) => (
                           <p key={row.label} className="qz-why">
                             <b>{row.label}</b>: you’re {row.tally.correct}/{row.tally.answered} ({pct(row.tally.correct / row.tally.answered)}). Here the next candle was{" "}
-                            {COLOR_WORD[usual.call]} {usual.count} of {total} times.
+                            {CALL_WORD[usual.call].toLowerCase()} {usual.count} of {total} times.
                           </p>
                         ))}
                       </div>
@@ -1427,7 +1444,7 @@ export function QuizApp() {
                         Habit to work on: <b>{habit.label.toLowerCase()}</b>, {habit.tally.correct}/{habit.tally.answered} right. {habit.tip}
                       </p>
                     ) : null}
-                    <p className="qz-keys">Keys: ↑ higher (green) · F flat (doji) · ↓ lower (red) · → skip a candle</p>
+                    <p className="qz-keys">Keys: ↑ higher · F flat (level) · ↓ lower · → skip a candle</p>
                   </div>
                 ) : null}
                 {day && done ? (
@@ -1520,7 +1537,7 @@ function resultsText(calls: CallRecord[]): string {
   const line = (label: string, tally: Tally) =>
     `- ${label}: ${tally.correct}/${tally.answered} right (${tally.answered ? pct(tally.correct / tally.answered) : "—"})`;
   const out = [
-    "My TQQQ direction quiz results. I guess whether the next candle (1-min or 5-min) closes green (Higher), red (Lower) or as a doji (Flat, body within ±0.03%), on replayed charts with VWAP ±1σ bands, volume, prior close/high/low, pre-market high/low and the 9:30–9:35 range. Older calls were Higher/Flat/Lower minutes ahead, graded on the trend.",
+    "My TQQQ direction quiz results. I guess whether the next candle's body (1-min or 5-min) sits higher, lower or level (Flat, body middles within ±0.03%) compared with the last candle's body (guesses before this change were graded by candle color), on replayed charts with VWAP ±1σ bands, volume, prior close/high/low, pre-market high/low and the 9:30–9:35 range. Older calls were Higher/Flat/Lower minutes ahead, graded on the trend.",
     "Please tell me why I'm wrong, which habits cost me the most and what to practice. Say so when a miss looks like noise.",
     "",
     "SUMMARY",
@@ -1536,9 +1553,9 @@ function resultsText(calls: CallRecord[]): string {
       .slice(0, 5)
       .map((bucket) => line(spotName(bucket.dim, bucket.value), bucket.tally)),
     "",
-    "NEXT-CANDLE PATTERNS (weakest first; green = Higher, red = Lower, doji = Flat)",
+    "NEXT-CANDLE PATTERNS (weakest first)",
     ...candlePatterns(calls.filter((record) => record.kind === "candle")).map(
-      (row) => `${line(row.label, row.tally).slice(2)}${row.said && row.was ? `; most common miss: said ${COLOR_WORD[row.said]}, was ${COLOR_WORD[row.was]} (${row.missCount}×)` : ""}`,
+      (row) => `${line(row.label, row.tally).slice(2)}${row.said && row.was ? `; most common miss: said ${CALL_WORD[row.said]}, was ${CALL_WORD[row.was]} (${row.missCount}×)` : ""}`,
     ).map((text) => `- ${text}`),
     "",
     "RECENT MISSES (newest first)",
@@ -1600,7 +1617,7 @@ function ReportCard({
   const patterns = candlePatterns(guesses);
   const guessRate = guesses.length ? guesses.filter((record) => record.right).length / guesses.length : 0;
   const weakPatterns = patterns.filter((row) => row.tally.answered >= MIN_SAMPLE && row.tally.correct / row.tally.answered <= guessRate).slice(0, 5);
-  const copycat = guesses.filter((record) => record.ctx && record.ctx.prev === record.actual).length;
+  const copycat = guesses.filter((record) => record.ctx && (record.ctx.move ?? record.ctx.prev) === record.actual).length;
   const summary = [
     { label: "All calls", tally: tallyOf(calls) },
     ...(guesses.length
@@ -1656,7 +1673,7 @@ function ReportCard({
       {guesses.length ? (
         <>
           <p className="qz-note">
-            Just repeating the last candle’s color would have been right {pct(copycat / guesses.length)} of the time on your {guesses.length} guesses; you were right{" "}
+            Just repeating the last move would have been right {pct(copycat / guesses.length)} of the time on your {guesses.length} guesses; you were right{" "}
             {pct(guessRate)}.
           </p>
           <h4>Patterns you keep missing</h4>
@@ -1680,7 +1697,7 @@ function ReportCard({
                       <td>
                         {pct(row.tally.correct / row.tally.answered)} ({row.tally.correct}/{row.tally.answered})
                       </td>
-                      <td>{row.said && row.was ? `Said ${COLOR_WORD[row.said]}, was ${COLOR_WORD[row.was]} (${row.missCount} of ${row.misses})` : "—"}</td>
+                      <td>{row.said && row.was ? `Said ${CALL_WORD[row.said]}, was ${CALL_WORD[row.was]} (${row.missCount} of ${row.misses})` : "—"}</td>
                       <td className="qz-cell-text">{row.tip}</td>
                     </tr>
                   ))}
@@ -1774,7 +1791,7 @@ function ReportCard({
                     </td>
                     <td>
                       {record.kind === "candle"
-                        ? `Next ${record.horizon}-min candle: said ${COLOR_WORD[record.call]}, was ${COLOR_WORD[record.actual]}`
+                        ? `Next ${record.horizon}-min candle: said ${CALL_WORD[record.call]}, was ${CALL_WORD[record.actual]}`
                         : `${short(record.horizon)}: said ${CALL_WORD[record.call]}, was ${CALL_WORD[record.actual]}`}
                     </td>
                     <td className="qz-cell-reason">{record.reason ?? "—"}</td>
@@ -1923,21 +1940,21 @@ function HistoryView({
 
   const opened = open ? sessions.find((entry) => entry.session === open) : undefined;
   if (opened) {
-    return (
-      <SessionReview
-        entry={opened}
-        calls={calls.filter((record) => record.session === opened.session)}
-        onBack={() => setOpen(null)}
-        onReplay={onReplay}
-        onNote={onNote}
-        onDelete={() => {
-          if (window.confirm(`Delete the game on ${prettyDate(opened.date)}? This can’t be undone.`)) {
-            onDelete([opened.session!]);
-            setOpen(null);
-          }
-        }}
-      />
-    );
+    const mine = calls.filter((record) => record.session === opened.session);
+    const props = {
+      entry: opened,
+      calls: mine,
+      onBack: () => setOpen(null),
+      onReplay,
+      onNote,
+      onDelete: () => {
+        if (window.confirm(`Delete the game on ${prettyDate(opened.date)}? This can’t be undone.`)) {
+          onDelete([opened.session!]);
+          setOpen(null);
+        }
+      },
+    };
+    return mine.length && mine.every((record) => record.kind === "candle") ? <CandleReview {...props} /> : <SessionReview {...props} />;
   }
 
   if (!stats || (calls.length === 0 && sessions.length === 0)) {
@@ -2100,6 +2117,138 @@ function HistoryView({
       {backup}
       <p className="qz-note">Your record lives in this browser. Back it up to keep it safe, and restore it on another device to continue there.</p>
       {message ? <p className="qz-note">{message}</p> : null}
+    </section>
+  );
+}
+
+/** A next-candle game again: the chart with each guess marked, and every guess in order with what you picked and your notes. */
+function CandleReview({
+  entry,
+  calls,
+  onBack,
+  onReplay,
+  onNote,
+  onDelete,
+}: {
+  entry: DayEntry;
+  calls: CallRecord[];
+  onBack: () => void;
+  onReplay: (date: string) => void;
+  onNote: (key: string, text: string) => void;
+  onDelete: () => void;
+}) {
+  const [day, setDay] = useState<QuizDay | null>(null);
+  const [failed, setFailed] = useState(false);
+  /** The guess picked in the list; the chart shows up to and including its candle. */
+  const [picked, setPicked] = useState<number | null>(null);
+  const per = calls[0]?.ctx?.per ?? (entry.timeframe === "1m" ? 1 : 5);
+  const [timeframe, setTimeframe] = useState<Timeframe>(per === 1 ? "1m" : "5m");
+
+  useEffect(() => {
+    loadDay(entry.date)
+      .then(setDay)
+      .catch(() => setFailed(true));
+  }, [entry.date]);
+
+  const vwap = useMemo(() => (day ? vwapSeries(day) : null), [day]);
+  const bands = useMemo(() => (day ? vwapBands(day) : null), [day]);
+  const guesses = calls.slice().sort((a, b) => a.minute - b.minute);
+  const lastEnd = Math.max(...guesses.map((record) => record.minute + record.horizon));
+  const cursor = picked === null ? lastEnd : guesses[picked].minute + guesses[picked].horizon;
+  const marks = guesses
+    .filter((record) => record.minute + record.horizon <= cursor)
+    .map((record) => ({
+      from: record.minute,
+      result: {
+        horizon: record.horizon,
+        call: record.call,
+        to: record.minute + record.horizon,
+        change: 0,
+        pct: 0,
+        actual: record.actual,
+        right: record.right,
+        why: [],
+        reason: "",
+        line: [0, 0] as [number, number],
+        trend: 0,
+      },
+    }));
+  const right = guesses.filter((record) => record.right).length;
+
+  return (
+    <section className="qz-report qz-review">
+      <div className="qz-review-head">
+        <button type="button" className="text-btn" onClick={onBack}>
+          ← All days
+        </button>
+        <h3>{prettyDate(entry.date)}</h3>
+        <p className="qz-note">
+          {entry.kinds.join(", ")} · {right} of {guesses.length} right ({pct(right / Math.max(1, guesses.length))}) · played {playedAt(entry.started ?? entry.at)}
+        </p>
+      </div>
+      {failed ? <p className="qz-error">Couldn’t load this day’s chart.</p> : null}
+      {!day && !failed ? <p className="qz-note">Loading the day…</p> : null}
+      {day ? (
+        <div className="qz-board">
+          <div className="qz-charts">
+            <div className="qz-controls">
+              <div className="pr-toggle" role="group" aria-label="Chart timeframe">
+                {(["1m", "5m"] as Timeframe[]).map((value) => (
+                  <button key={value} type="button" aria-pressed={timeframe === value} onClick={() => setTimeframe(value)}>
+                    {value === "1m" ? "1 min" : "5 min"}
+                  </button>
+                ))}
+              </div>
+              {picked !== null ? (
+                <button type="button" className="text-btn" onClick={() => setPicked(null)}>
+                  Show the whole game
+                </button>
+              ) : null}
+            </div>
+            <IntradayChart
+              day={day}
+              cursor={Math.min(cursor, day.bars.length)}
+              timeframe={timeframe}
+              ahead={0}
+              reveal={null}
+              vwap={vwap}
+              bands={bands}
+              levels={fixedLevels(day)}
+              horizons={[]}
+              held={marks}
+              compact
+              startZoom={60}
+            />
+          </div>
+          <div className="qz-side">
+            <div className="qz-result">
+              <p className="qz-q">
+                Your guesses: {right} of {guesses.length} right
+              </p>
+              <p className="qz-note">Tap a guess to see the chart at that candle.</p>
+              {guesses.map((record, i) => {
+                const key = recordKey(record);
+                return (
+                  <div key={key} className={picked === i ? "qz-call qz-call-picked" : "qz-call"}>
+                    <button type="button" className={`qz-line-btn ${record.right ? "qz-line qz-line-right" : "qz-line qz-line-wrong"}`} onClick={() => setPicked(i)}>
+                      {record.right ? "✓" : "✗"} <b>{clock(record.minute)}</b> · you said {CALL_WORD[record.call]}, it was {CALL_WORD[record.actual]}
+                    </button>
+                    {record.right && !record.note ? null : (
+                      <NoteBox value={record.note ?? ""} onSave={(text) => onNote(key, text)} placeholder="Where did I go wrong?" />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <button type="button" className="text-btn" onClick={() => onReplay(entry.date)}>
+              Play this day again
+            </button>
+            <button type="button" className="text-btn qz-delete" onClick={onDelete}>
+              Delete this game
+            </button>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

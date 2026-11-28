@@ -1826,3 +1826,7 @@ text.qz-mark-120 { fill: #d0607a; }
 .qz-heads .qz-why { color: var(--ink); }
 .qz-row-actions { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .qz-delete { color: var(--down); }
+.qz-line-btn { all: unset; cursor: pointer; display: block; font-size: 14px; line-height: 1.45; }
+.qz-line-btn.qz-line-right { color: var(--up); }
+.qz-line-btn.qz-line-wrong { color: var(--down); }
+.qz-call-picked { background: var(--muted); border-radius: 8px; padding: 6px 8px; }

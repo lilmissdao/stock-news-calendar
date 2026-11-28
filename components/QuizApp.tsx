@@ -132,7 +132,7 @@ const HORIZONS = [5, 15, 30, 60, 120];
 const FLAT = 0.0015;
 /** A candle whose body is within ±0.03% of its open is a doji. */
 const DOJI = 0.0003;
-/** Next candle: Higher or Lower when its body's middle sits more than ±0.03% from the last body's middle; otherwise Flat (level). */
+/** Next candle: Higher or Lower when it closes more than ±0.03% from the last close; otherwise Flat. */
 const LEVEL = 0.0003;
 
 /**
@@ -549,8 +549,12 @@ function colorOf(candle: Ohlc): Call {
 function candleContext(day: QuizDay, from: number, per: number, vwap: number[] | null, call: Call): CandleContext {
   const last = candleBefore(day, from, per);
   const prev: Call = last ? colorOf(last) : "flat";
-  const before = candleBefore(day, from - per, per);
-  const move: Call = last && before ? stepOf(before, last) : prev;
+  // The last move: the last candle's close against the close before it.
+  const move: Call = (() => {
+    if (from - per < 1) return prev;
+    const rate = day.bars[from - 1][3] / day.bars[from - per - 1][3] - 1;
+    return rate > LEVEL ? "up" : rate < -LEVEL ? "down" : "flat";
+  })();
   const body = (candle: Ohlc) => Math.abs(candle[3] - candle[0]);
   const earlier: Ohlc[] = [];
   for (let k = 1; k <= 10; k += 1) {
@@ -598,10 +602,10 @@ const CANDLE_PATTERNS: {
   tip: (said: Call, was: Call) => string;
 }[] = [
   {
-    label: "Calling the same way as the last move",
+    label: "Calling the same way as the last close",
     on: "call",
     test: (ctx) => ctx.style === "with",
-    tip: () => "You bet the next body would step the same way and it turned. After a run, look for a stretch from VWAP, a big candle or a wick before betting on another step.",
+    tip: () => "You bet on another close the same way and it turned. Single closes are close to a coin flip either way.",
   },
   {
     label: "Calling a turn (the other way)",
@@ -610,7 +614,7 @@ const CANDLE_PATTERNS: {
     tip: () => "You called a turn and the bodies kept stepping the same way. Wait for a long wick or a stall before calling the turn.",
   },
   {
-    label: "Calling Flat (level)",
+    label: "Calling Flat",
     on: "call",
     test: (_, call) => call === "flat",
     tip: () => "Level bodies are uncommon. Pick a side unless the last few candles are tiny and overlapping.",
@@ -619,13 +623,13 @@ const CANDLE_PATTERNS: {
     label: "After a green candle",
     on: "setup",
     test: (ctx) => ctx.prev === "up",
-    tip: (said, was) => (said === "up" ? "The next body didn’t step up. Check whether the green ran into a level or VWAP band." : `It went ${CALL_WORD[was].toLowerCase()}. Above VWAP, bodies after a green candle often keep stepping up.`),
+    tip: (said, was) => (said === "up" ? "It didn’t close higher again. One green candle says little about the next close." : `It went ${CALL_WORD[was].toLowerCase()}. One green candle says little about the next close.`),
   },
   {
     label: "After a red candle",
     on: "setup",
     test: (ctx) => ctx.prev === "down",
-    tip: (said, was) => (said === "down" ? "The next body didn’t step down. Check whether the red was dipping into support or VWAP." : `It went ${CALL_WORD[was].toLowerCase()}. Below VWAP, bodies after a red candle often keep stepping down.`),
+    tip: (said, was) => (said === "down" ? "It didn’t close lower again. One red candle says little about the next close." : `It went ${CALL_WORD[was].toLowerCase()}. One red candle says little about the next close.`),
   },
   {
     label: "After a big candle",
@@ -646,13 +650,13 @@ const CANDLE_PATTERNS: {
     label: "After a long upper wick",
     on: "setup",
     test: (ctx) => ctx.wick === "upper",
-    tip: (said) => (said === "up" ? "A long upper wick is selling at the high. Respect it: the next body often sits lower." : "The wick didn’t stop buyers this time. Check whether price was still above VWAP."),
+    tip: (said) => (said === "up" ? "A long upper wick shows selling at the high, but the next close still went its own way." : "The wick didn’t stop buyers this time. Check whether price was still above VWAP."),
   },
   {
     label: "After a long lower wick",
     on: "setup",
     test: (ctx) => ctx.wick === "lower",
-    tip: (said) => (said === "down" ? "A long lower wick is buying at the low. Respect it: the next body often sits higher." : "The wick didn’t stop sellers this time. Check whether price was still below VWAP."),
+    tip: (said) => (said === "down" ? "A long lower wick shows buying at the low, but the next close still went its own way." : "The wick didn’t stop sellers this time. Check whether price was still below VWAP."),
   },
   {
     label: "Right at VWAP",
@@ -1044,20 +1048,18 @@ export function QuizApp() {
     const to = nextBarEnd();
     if (to <= from) return;
     const per = timeframe === "5m" ? 5 : 1;
-    const next = candleBefore(day, to, to - from)!;
-    const last = candleBefore(day, from, per);
-    // Where the new candle's body sits against the last one's (by the middle of each body).
-    const lastMid = last ? (last[0] + last[3]) / 2 : next[0];
-    const nextMid = (next[0] + next[3]) / 2;
-    const rate = nextMid / lastMid - 1;
-    const actual: Call = last ? stepOf(last, next) : colorOf(next);
+    // Where the new candle closes against the last candle's close.
+    const lastClose = day.bars[from - 1][3];
+    const nextClose = day.bars[to - 1][3];
+    const rate = nextClose / lastClose - 1;
+    const actual: Call = rate > LEVEL ? "up" : rate < -LEVEL ? "down" : "flat";
     const result: Result = {
       horizon: to - from,
       call,
       to,
-      change: nextMid - lastMid,
+      change: nextClose - lastClose,
       pct: rate,
-      line: [lastMid, nextMid],
+      line: [lastClose, nextClose],
       trend: rate,
       actual,
       right: call === actual,
@@ -1197,7 +1199,7 @@ export function QuizApp() {
           <div>
             <h2>Direction quiz</h2>
             <p className="qz-note">
-              A random {index?.symbol ?? "TQQQ"} day from the past year. Guess whether the next candle’s body sits higher, lower or level (Flat) with the last one,
+              A random {index?.symbol ?? "TQQQ"} day from the past year. Guess whether the next candle closes higher, lower or about the same (Flat) as the last close,
               see it, and keep going. The date shows when the day is over.
             </p>
           </div>
@@ -1413,7 +1415,7 @@ export function QuizApp() {
                       {clock(cursor)} · ${priceNow.toFixed(2)}
                     </p>
                     <p className="qz-note">
-                      Will candle <b>#{held.length + 1}</b> (the next {timeframe === "5m" ? "5-minute" : "1-minute"} candle, {clock(cursor)}) sit higher, lower, or level with the last candle’s body? Pick one to see it.
+                      Will candle <b>#{held.length + 1}</b> (the next {timeframe === "5m" ? "5-minute" : "1-minute"} candle, {clock(cursor)}) close higher, lower, or about the same as the last close? Pick one to see it.
                     </p>
                     {headsUp.length ? (
                       <div className="qz-heads">
@@ -1537,7 +1539,7 @@ function resultsText(calls: CallRecord[]): string {
   const line = (label: string, tally: Tally) =>
     `- ${label}: ${tally.correct}/${tally.answered} right (${tally.answered ? pct(tally.correct / tally.answered) : "—"})`;
   const out = [
-    "My TQQQ direction quiz results. I guess whether the next candle's body (1-min or 5-min) sits higher, lower or level (Flat, body middles within ±0.03%) compared with the last candle's body (guesses before this change were graded by candle color), on replayed charts with VWAP ±1σ bands, volume, prior close/high/low, pre-market high/low and the 9:30–9:35 range. Older calls were Higher/Flat/Lower minutes ahead, graded on the trend.",
+    "My TQQQ direction quiz results. I guess whether the next candle (1-min or 5-min) closes higher, lower or about the same (Flat, within ±0.03%) as the last close (earlier guesses were graded by candle color, then by body position), on replayed charts with VWAP ±1σ bands, volume, prior close/high/low, pre-market high/low and the 9:30–9:35 range. Older calls were Higher/Flat/Lower minutes ahead, graded on the trend.",
     "Please tell me why I'm wrong, which habits cost me the most and what to practice. Say so when a miss looks like noise.",
     "",
     "SUMMARY",

@@ -81,6 +81,52 @@ function toBar(bar: ChartCandle) {
   return { time: bar.t as UTCTimestamp, open: bar.o, high: bar.h, low: bar.l, close: bar.c };
 }
 
+type Bar = ReturnType<typeof toBar>;
+type Tween = { bar: Bar; from: number; shown: number; start: number; duration: number; last: number; frame: number };
+const tweens = new WeakMap<object, Tween>();
+
+/** Stops any glide on the forming candle (when the whole series is redrawn). */
+function stopTween(series: ISeriesApi<"Candlestick">) {
+  const tween = tweens.get(series);
+  if (tween?.frame) window.cancelAnimationFrame(tween.frame);
+  tweens.delete(series);
+}
+
+/**
+ * Draws the forming candle gliding to its new price over the time since the last update, at the screen's frame rate,
+ * instead of hopping there in one step a few times a second. The candle's real high and low are drawn as they're
+ * reached, and every update still lands exactly on the game's price.
+ */
+function glideTo(series: ISeriesApi<"Candlestick">, bar: Bar) {
+  const now = performance.now();
+  const prior = tweens.get(series);
+  if (prior?.frame) window.cancelAnimationFrame(prior.frame);
+  if (!prior || prior.bar.time !== bar.time) {
+    // A new candle (or the first): finish the previous one exactly, then start this one where it is.
+    if (prior && prior.bar.time < bar.time) series.update(prior.bar);
+    series.update(bar);
+    tweens.set(series, { bar, from: bar.close, shown: bar.close, start: now, duration: 0, last: now, frame: 0 });
+    return;
+  }
+  const duration = Math.max(40, Math.min(260, now - prior.last));
+  const tween: Tween = { bar, from: prior.shown, shown: prior.shown, start: now, duration, last: now, frame: 0 };
+  const held = { high: prior.bar.high, low: prior.bar.low };
+  tweens.set(series, tween);
+  const step = () => {
+    const progress = Math.min(1, (performance.now() - tween.start) / tween.duration);
+    tween.shown = tween.from + (bar.close - tween.from) * progress;
+    const done = progress >= 1;
+    try {
+      series.update(done ? bar : { ...bar, close: tween.shown, high: Math.max(held.high, tween.shown), low: Math.min(held.low, tween.shown) });
+    } catch {
+      tweens.delete(series);
+      return;
+    }
+    tween.frame = done ? 0 : window.requestAnimationFrame(step);
+  };
+  step();
+}
+
 function applyMarkers(
   marks: ISeriesMarkersPluginApi<Time> | null,
   markerData: { time: UTCTimestamp; position: "belowBar" | "aboveBar"; shape: "arrowUp" | "arrowDown"; color: string; text: string; size?: number; id?: string }[],
@@ -531,6 +577,7 @@ function paint(
       series.removePriceLine(line.current);
       line.current = null;
     }
+    stopTween(series);
     series.setData(candles.map(toBar));
     applyMarkers(marks, markerData, markerSig, sig);
     const window = priceWindow(candles);
@@ -559,8 +606,9 @@ function paint(
   } else if (candles.length) {
     const bar = toBar(candles[candles.length - 1]);
     try {
-      series.update(bar);
+      glideTo(series, bar);
     } catch {
+      stopTween(series);
       series.setData(candles.map(toBar));
     }
     applyMarkers(marks, markerData, markerSig, sig);

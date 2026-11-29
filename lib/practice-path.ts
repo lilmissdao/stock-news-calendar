@@ -340,7 +340,7 @@ const TAPE = {
   /** Share of candles that print the wrong wick first. */
   wrongFirst: 0.87,
   /** Share of seconds the price doesn't change. */
-  still: 0.07,
+  still: 0,
   /** A wrong-side wick smaller than this share of the range prints as a quick blip instead of a visit. */
   blipWick: 0.12,
   /** Travel trims so a 1-second sample of the game matches the real per-second tape (which misses sub-second moves). */
@@ -349,6 +349,7 @@ const TAPE = {
   /** How much each second's move leans toward the last one's direction (the real tape continues 53% of the time). */
   lean: 0.2,
   minKick: 0.55,
+  minTravel: 0.016,
 };
 const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
 
@@ -454,16 +455,24 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean): number[] {
     else hi = mid;
     best = path;
   }
-  // The tape prints in cents: each second ends on a whole cent (the real open, close, high and low are kept).
-  for (let s = 1; s < secs; s += 1) if (!anchors.has(s)) best[s] = Math.min(high, Math.max(low, Math.round(best[s] * 100) / 100));
   // Inside each second the price glides at an even pace from where it was to where it is at the end of the second,
-  // so on screen the cents change smoothly instead of jumping, bunching up or twitching. Still seconds hold.
+  // so on screen it moves smoothly and never sits still, instead of jumping, bunching up or twitching.
   for (let s = 1; s <= secs; s += 1) {
     const from = best[s - 1];
     const to = kicks[s - 1] === 0 && !anchors.has(s) ? from : best[s];
     if (to !== best[s]) best[s] = from;
     const first = (s - 1) * per + 1;
-    for (let t = first; t <= s * per; t += 1) points[t] = from + ((to - from) * (t - first + 1)) / per;
+    // A second that would move slower than the minimum pace goes a little past where it ends and comes back, so
+    // both halves of the second move at least that fast and the candle never looks frozen.
+    const move = to - from;
+    const dir = move > 0 ? 1 : move < 0 ? -1 : rng() < 0.5 ? 1 : -1;
+    const bump = Math.abs(move) < TAPE.minTravel ? (dir * (Math.abs(move) + TAPE.minTravel)) / 2 : 0;
+    for (let t = first; t <= s * per; t += 1) {
+      const f = (t - first + 1) / per;
+      // Off the candle's high or low it bounces back in rather than sticking to the edge.
+      const raw = from + (to - from) * f + bump * (1 - Math.abs(2 * f - 1));
+      points[t] = Math.min(high, Math.max(low, raw > high ? 2 * high - raw : raw < low ? 2 * low - raw : raw));
+    }
   }
   if (blip) {
     // A quick there-and-back to the real wrong-side wick, over about half a second, inside the second it printed.

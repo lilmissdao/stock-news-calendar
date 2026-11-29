@@ -340,7 +340,7 @@ const TAPE = {
   /** Share of candles that print the wrong wick first. */
   wrongFirst: 0.87,
   /** Share of seconds the price doesn't change. */
-  still: 0.17,
+  still: 0.07,
   /** A wrong-side wick smaller than this share of the range prints as a quick blip instead of a visit. */
   blipWick: 0.12,
   /** Travel trims so a 1-second sample of the game matches the real per-second tape (which misses sub-second moves). */
@@ -348,8 +348,7 @@ const TAPE = {
   openingTrim: 0.72,
   /** How much each second's move leans toward the last one's direction (the real tape continues 53% of the time). */
   lean: 0.2,
-  flicker: 0.92,
-  wiggle: 0.15,
+  minKick: 0.55,
 };
 const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
 
@@ -414,7 +413,9 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean): number[] {
   let lastKick = 0;
   const kicks = Array.from({ length: secs }, () => {
     if (rng() < TAPE.still) return 0;
-    lastKick = TAPE.lean * lastKick + gauss(rng);
+    // Real seconds move by whole cents, rarely by a sliver, so a moving second always moves a fair amount.
+    const dir = Math.sign(TAPE.lean * lastKick + gauss(rng)) || 1;
+    lastKick = dir * (TAPE.minKick + Math.abs(gauss(rng)) * (1 - TAPE.minKick));
     return lastKick;
   });
   const build = (scale: number): number[] => {
@@ -453,45 +454,25 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean): number[] {
     else hi = mid;
     best = path;
   }
-  // Inside each second the move prints as several cent-sized trades at random moments rather than one jump, with
-  // the odd cent of back-and-forth; a still second sometimes flickers a cent and comes back. Where the price sits
-  // at the end of each second is unchanged.
-  const inside = (value: number) => Math.min(high, Math.max(low, value));
+  // The tape prints in cents: each second ends on a whole cent (the real open, close, high and low are kept).
+  for (let s = 1; s < secs; s += 1) if (!anchors.has(s)) best[s] = Math.min(high, Math.max(low, Math.round(best[s] * 100) / 100));
+  // Inside each second the price glides at an even pace from where it was to where it is at the end of the second,
+  // so on screen the cents change smoothly instead of jumping, bunching up or twitching. Still seconds hold.
   for (let s = 1; s <= secs; s += 1) {
     const from = best[s - 1];
     const to = kicks[s - 1] === 0 && !anchors.has(s) ? from : best[s];
     if (to !== best[s]) best[s] = from;
     const first = (s - 1) * per + 1;
-    for (let t = first; t <= s * per; t += 1) points[t] = from;
-    const move = to - from;
-    // A quiet second (no move, or less than a cent, which the screen can't show) usually still trades a cent
-    // either side and back, as the bid and ask bounce.
-    if (Math.abs(move) < 0.005) {
-      if (rng() < TAPE.flicker) {
-        const at = first + Math.floor(rng() * (per - 3));
-        const len = 1 + Math.floor(rng() * 3);
-        const side = rng() < 0.5 ? 1 : -1;
-        for (let t = at; t < at + len; t += 1) points[t] = inside(from + side * 0.01);
-      }
-      if (to !== from) points[s * per] = to;
-      continue;
-    }
-    // The cent steps are spread through the second, not bunched together.
-    const steps = Math.max(1, Math.min(per - 1, Math.round(Math.abs(move) / 0.01)));
-    const gap = (per - 1) / steps;
-    const at = Array.from({ length: steps }, (_, i) => first + Math.min(per - 2, Math.floor(i * gap + rng() * gap)));
-    let k = 0;
-    for (let t = first; t <= s * per; t += 1) {
-      if (k < at.length && t === at[k]) k += 1;
-      if (k === 0) continue;
-      const wiggle = k < at.length && rng() < TAPE.wiggle ? (rng() < 0.5 ? 0.01 : -0.01) : 0;
-      points[t] = k >= at.length ? to : inside(from + (move * k) / at.length + wiggle);
-    }
+    for (let t = first; t <= s * per; t += 1) points[t] = from + ((to - from) * (t - first + 1)) / per;
   }
   if (blip) {
-    // One tick (an eighth of a second) at the real wrong-side wick, in the moment it would have printed.
-    const at = Math.max(1, Math.min(n - 1, tWrong * per - Math.floor(rng() * per)));
-    points[at] = wrong;
+    // A quick there-and-back to the real wrong-side wick, over about half a second, inside the second it printed.
+    const second = Math.max(1, Math.min(secs, tWrong));
+    const peak = (second - 1) * per + 3 + Math.floor(rng() * (per - 5));
+    [0.45, 0.8, 1, 0.8, 0.45].forEach((weight, i) => {
+      const t = peak - 2 + i;
+      points[t] += (wrong - points[t]) * weight;
+    });
   }
   points[0] = bar.o;
   points[n] = bar.c;

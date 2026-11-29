@@ -1869,3 +1869,10 @@ text.qz-mark-120 { fill: #d0607a; }
 .pr-abtable td.up { color: var(--up); font-weight: 600; }
 .pr-abtable td.down { color: var(--down); font-weight: 600; }
 .pr-abtable tr.pr-abbest td { background: color-mix(in srgb, var(--up) 10%, transparent); }
+
+/* Speed slider: drag to any speed between 0.25x and 10x */
+.pr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pr-speedslider { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; }
+.pr-speedslider input[type="range"] { width: 140px; accent-color: var(--ink); cursor: pointer; }
+.pr-speedslider output { min-width: 44px; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 14px; }
+@media (max-width: 520px) { .pr-speedslider { flex: 1 1 100%; } .pr-speedslider input[type="range"] { flex: 1; width: auto; } }

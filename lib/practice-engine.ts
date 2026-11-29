@@ -16,8 +16,27 @@ import {
   type Ticker,
 } from "./practice-trade";
 
-export type Speed = 1 | 2 | 3 | 5;
+/** Playback speed: any multiple from MIN_SPEED to MAX_SPEED. SPEEDS are the preset buttons. */
+export type Speed = number;
 export const SPEEDS: Speed[] = [1, 2, 3, 5];
+export const MIN_SPEED = 0.25;
+export const MAX_SPEED = 10;
+
+/** The speed slider runs 0–1000 on a log scale, so 1x–2x gets as much room as 5x–10x. */
+export function speedFromSlider(value: number): Speed {
+  const share = Math.max(0, Math.min(1000, value)) / 1000;
+  const raw = MIN_SPEED * Math.pow(MAX_SPEED / MIN_SPEED, share);
+  const snapped = SPEEDS.find((preset) => Math.abs(preset - raw) / preset < 0.025);
+  return snapped ?? Math.round(raw * 100) / 100;
+}
+
+export function sliderFromSpeed(speed: Speed): number {
+  return Math.round((1000 * Math.log(Math.max(MIN_SPEED, Math.min(MAX_SPEED, speed)) / MIN_SPEED)) / Math.log(MAX_SPEED / MIN_SPEED));
+}
+
+export function speedLabel(speed: Speed): string {
+  return `${Number.isInteger(speed) ? speed : speed.toFixed(2).replace(/0$/, "")}x`;
+}
 const CANDLE_MS = REAL_CANDLE_MS;
 
 /** Milliseconds between live sub-ticks, slowed by PLAYBACK_PACE. */
@@ -117,9 +136,10 @@ export function newGame(dayCount: number, random: () => number = Math.random, sp
 
 export function coerceSpeed(value: unknown): Speed {
   const speed = Number(value);
-  // 15x and 60x were removed; a saved one plays at the fastest speed left.
+  // 15x and 60x were removed; a saved one plays at 5x.
   if (speed === 60 || speed === 15) return 5;
-  return (SPEEDS as number[]).includes(speed) ? (speed as Speed) : 1;
+  if (!Number.isFinite(speed) || speed <= 0) return 1;
+  return Math.max(MIN_SPEED, Math.min(MAX_SPEED, Math.round(speed * 100) / 100));
 }
 
 function fresh(batchStart: number, cash: number, history: GameState["history"], random: () => number, speed: Speed, dayCount: number): GameState {

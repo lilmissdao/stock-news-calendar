@@ -18,6 +18,9 @@ import {
   skipDay,
   sessionHoldValue,
   SPEEDS,
+  sliderFromSpeed,
+  speedFromSlider,
+  speedLabel,
   stepMinute,
   summarizeBatch,
   tickForward,
@@ -50,7 +53,7 @@ import {
 import { ABTEST_KEY, holdText, marketTime, nextTechnique, parseTechnique, runStats, TECHNIQUE_LIST, TECHNIQUES, techniqueTotals, type Technique } from "@/lib/practice-abtest";
 import { CYCLE_KEY, drawSession, freshLeft, parseCycle, type CycleFile } from "@/lib/practice-cycle";
 import type { PracticeMarket } from "@/lib/practice-market";
-import { chartBars, clock, clockSeconds, secondsLeft, SESSION_MINUTES, SUBTICKS, buildSession, type Timeframe } from "@/lib/practice-path";
+import { chartBars, clock, clockSeconds, REAL_CANDLE_MS, secondsLeft, SESSION_MINUTES, SUBTICKS, buildSession, type Timeframe } from "@/lib/practice-path";
 import { formatCents, formatWholeDollars } from "@/lib/simulator";
 import { fillCostPerShare, slippedPrice, type FillNote, type Ticker } from "@/lib/practice-trade";
 
@@ -639,7 +642,15 @@ export function PracticeApp() {
         clockRef.current = null;
         return;
       }
-      if (!clockRef.current || clockRef.current.speed !== speed) clockRef.current = { at: Date.now(), applied: 0, speed, drawn: 0 };
+      if (!clockRef.current) clockRef.current = { at: Date.now(), applied: 0, speed, drawn: 0 };
+      else if (clockRef.current.speed !== speed) {
+        // A new speed (a preset, or the slider mid-drag): keep the part of a tick already under way, so dragging
+        // the slider never stalls the candle.
+        const old = clockRef.current;
+        const progress = ((Date.now() - old.at) * old.speed * SUBTICKS) / REAL_CANDLE_MS - old.applied;
+        const carry = (Math.max(0, Math.min(1, progress)) * REAL_CANDLE_MS) / (speed * SUBTICKS);
+        clockRef.current = { at: Date.now() - carry, applied: 0, speed, drawn: old.drawn };
+      }
       const clock = clockRef.current;
       const now = Date.now();
       // Redraw at most ten times a second; any ticks in between are applied together.
@@ -785,7 +796,7 @@ export function PracticeApp() {
 
   function chooseSpeed(speed: Speed) {
     rememberSpeed(speed);
-    setGame({ ...active, speed });
+    setGame((current) => (current ? { ...current, speed } : current));
   }
 
   function askNew() {
@@ -1304,10 +1315,23 @@ export function PracticeApp() {
                 </div>
                 <div className="pr-dock">
                   {SPEEDS.map((speed) => (
-                    <button key={speed} type="button" className="text-btn" aria-pressed={game.speed === speed} onClick={() => chooseSpeed(speed)}>
+                    <button key={speed} type="button" className="text-btn" aria-pressed={Math.abs(game.speed - speed) < 0.005} onClick={() => chooseSpeed(speed)}>
                       {speed}x
                     </button>
                   ))}
+                  <label className="pr-speedslider">
+                    <span className="pr-sr">Speed</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1000}
+                      step={1}
+                      value={sliderFromSpeed(game.speed)}
+                      aria-valuetext={speedLabel(game.speed)}
+                      onChange={(event) => chooseSpeed(speedFromSlider(Number(event.target.value)))}
+                    />
+                    <output>{speedLabel(game.speed)}</output>
+                  </label>
                   <button
                     type="button"
                     className="text-btn"

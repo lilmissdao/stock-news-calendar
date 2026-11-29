@@ -237,20 +237,22 @@ export function priceWindow(bars: { h: number; l: number; o?: number; c?: number
   return { from: low - pad, to: high + pad };
 }
 
-/** The practice chart always shows this many dollars from the bottom of the price axis to the top. */
-export const PRICE_SPAN = 1;
+/** The practice chart's price axis always spans this share of the price, bottom to top (1.5%: about $1.05 at $70). */
+export const PRICE_SPAN_PCT = 0.015;
 
 /**
- * A $1 price window: centered on the candles in view when they fit in $1, otherwise centered on the latest price so
- * the live candle stays on screen.
+ * A price window 1.5% of the latest price tall: centered on the candles in view when they fit, otherwise centered on
+ * the latest price so the live candle stays on screen.
  */
 export function dollarWindow(low: number, high: number, last: number): PriceWindow {
-  const half = PRICE_SPAN / 2;
-  const fits = Number.isFinite(low) && Number.isFinite(high) && high - low <= PRICE_SPAN;
+  const span = Number.isFinite(last) && last > 0 ? last * PRICE_SPAN_PCT : 1;
+  const half = span / 2;
+  const fits = Number.isFinite(low) && Number.isFinite(high) && high - low <= span;
   let mid = fits ? (low + high) / 2 : last;
   if (!Number.isFinite(mid)) mid = last;
   // Keep the latest price inside, with a little room at the edges.
-  if (Number.isFinite(last)) mid = Math.min(last + half - 0.05, Math.max(last - half + 0.05, mid));
+  const edge = span * 0.05;
+  if (Number.isFinite(last)) mid = Math.min(last + half - edge, Math.max(last - half + edge, mid));
   return { from: mid - half, to: mid + half };
 }
 

@@ -125,10 +125,14 @@ export function sellCount(held: number, price: number, want: number, date = ""):
 }
 
 /** Sell a fraction of the shares she already holds. Buys are free; sells pay Robinhood's regulatory fees only. */
-export function sellShares(held: number, price: number, fraction: number, date = ""): { shares: number; proceeds: number; fee: number } {
+/**
+ * Sell a fraction of the whole account's worth (`equity`: cash plus what's held), capped at the shares held: when
+ * all in, two 50% sells take everything out. Without `equity` the fraction is of the shares held.
+ */
+export function sellShares(held: number, price: number, fraction: number, date = "", equity?: number): { shares: number; proceeds: number; fee: number } {
   if (!(price > 0) || held <= 0 || !(fraction > 0)) return { shares: 0, proceeds: 0, fee: 0 };
   const portion = Math.min(1, fraction);
-  let shares = portion >= 1 ? held : Math.floor(held * portion);
+  let shares = portion >= 1 ? held : equity !== undefined ? Math.round((Math.max(equity, held * price) * portion) / price) : Math.floor(held * portion);
   if (shares < 1) shares = 1;
   shares = Math.min(held, shares);
   const gross = shares * price;

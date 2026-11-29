@@ -279,7 +279,10 @@ export function trade(state: GameState, ticker: Ticker, side: "buy" | "sell", si
     };
   }
   const held = state.positions[ticker].shares;
-  const fill = typeof size === "number" ? sellShares(held, price, size, date) : sellCount(held, price, size.shares, date);
+  // Percent sells are of the whole account too: Sell 50% sells half the account's worth (or all that's held).
+  const otherTicker = ticker === "TQQQ" ? "SQQQ" : "TQQQ";
+  const worth = state.cash + held * price + state.positions[otherTicker].shares * state.positions[otherTicker].avgCost;
+  const fill = typeof size === "number" ? sellShares(held, price, size, date, worth) : sellCount(held, price, size.shares, date);
   if (fill.shares <= 0) return state;
   const closed = closeLots(state.positions[ticker], fill.shares, price, state.cursor, ticker, fill.fee);
   return {

@@ -80,18 +80,20 @@ function buyThenSellAll() {
 }
 
 function partialSellsThenAll() {
+  // Percent sells are of the whole account's worth, capped at what's held: half in, a 10% sell is a fifth of it.
   let game = trade(fresh(), "TQQQ", "buy", 0.5, price);
   const start = game.positions.TQQQ.shares;
   assert.ok(start >= 4, "buy 50% is large enough to split");
-  const first = sellShares(start, price, 0.25).shares;
-  assert.equal(first, Math.max(1, Math.floor(start * 0.25)));
-  game = trade(game, "TQQQ", "sell", 0.25, price);
+  const worth = (g: typeof game) => g.cash + g.positions.TQQQ.shares * price;
+  const first = sellShares(start, price, 0.1, "", worth(game)).shares;
+  assert.equal(first, Math.round((worth(game) * 0.1) / price));
+  game = trade(game, "TQQQ", "sell", 0.1, price);
   assert.equal(game.positions.TQQQ.shares, start - first);
   const mid = game.positions.TQQQ.shares;
-  const second = sellShares(mid, price, 0.25).shares;
-  game = trade(game, "TQQQ", "sell", 0.25, price);
+  const second = sellShares(mid, price, 0.1, "", worth(game)).shares;
+  game = trade(game, "TQQQ", "sell", 0.1, price);
   assert.equal(game.positions.TQQQ.shares, mid - second);
-  assert.ok(game.positions.TQQQ.shares > 0, "two 25% sells leave a position");
+  assert.ok(game.positions.TQQQ.shares > 0, "two 10% sells leave a position");
   game = trade(game, "TQQQ", "sell", 1, price);
   assert.equal(game.positions.TQQQ.shares, 0, "final 100% sell is flat");
 }
@@ -603,5 +605,15 @@ console.log("practice behavior ok");
   assert.ok(Math.abs(state.positions.TQQQ.shares * 50 - start / 2) <= 50, "first 50% buy is half the account");
   state = tradeForBuys(state, "TQQQ", "buy", 0.5, 50);
   assert.ok(state.cash < 50, `second 50% buy uses the rest (cash left ${state.cash})`);
-  console.log("buys ok");
+  // And two 50% sells take everything back out.
+  const all = state.positions.TQQQ.shares;
+  state = tradeForBuys(state, "TQQQ", "sell", 0.5, 50);
+  assert.ok(Math.abs(state.positions.TQQQ.shares - all / 2) <= 1, `first 50% sell is half the account (${state.positions.TQQQ.shares} of ${all} left)`);
+  state = tradeForBuys(state, "TQQQ", "sell", 0.5, 50);
+  assert.equal(state.positions.TQQQ.shares, 0, "second 50% sell closes it out");
+  // Half in, then Sell 50%: that's the whole position.
+  state = tradeForBuys(state, "TQQQ", "buy", 0.5, 50);
+  state = tradeForBuys(state, "TQQQ", "sell", 0.5, 50);
+  assert.equal(state.positions.TQQQ.shares, 0, "half in, Sell 50% sells it all");
+  console.log("buys and sells ok");
 }

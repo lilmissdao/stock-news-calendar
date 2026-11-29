@@ -130,6 +130,19 @@ function candles(points: number[], origin: number, minuteBase: number, high: num
   return bars;
 }
 
+/** Recorded per-second prices for the days being played on the real tape (date → seconds), set by the app. */
+const realTape = new Map<string, { tqqq: number[]; sqqq: number[] }>();
+
+/** Play this date's first half hour on its recorded tape (or stop, with null). */
+export function setRealTape(date: string, seconds: { tqqq: number[]; sqqq: number[] } | null) {
+  if (seconds) realTape.set(date, seconds);
+  else realTape.delete(date);
+}
+
+export function onRealTape(date: string): boolean {
+  return realTape.has(date);
+}
+
 /**
  * The session's real 1-minute bars (9:30–9:59 ET), joined so each candle opens at the previous close.
  * Older books held 5-minute bars; those are still split into 1-minute candles, with SQQQ mirroring TQQQ.
@@ -142,7 +155,17 @@ export function buildSession(day: PracticeDay, seed: number): { TQQQ: MinuteBar[
         const bar = barOf(tuple);
         return { t: day.start + index * 60, o: bar.o, h: Math.max(bar.h, bar.o, bar.c), l: Math.min(bar.l, bar.o, bar.c), c: bar.c };
       });
-    return { TQQQ: joined(real(day.tqqq)), SQQQ: joined(real(day.sqqq)) };
+    const tBars = real(day.tqqq);
+    const sBars = real(day.sqqq);
+    const tape = realTape.get(day.date);
+    if (tape && tBars.length && sBars.length) {
+      // Real tape: 9:30–10:00 replays the recorded second-by-second prices, with candles built from them so each
+      // candle matches the path inside it. The rest of the day is the real 1-minute bars, as always.
+      const tRec = recordedBars(tape.tqqq, tBars[0].o, day.start);
+      const sRec = recordedBars(tape.sqqq, sBars[0].o, day.start);
+      return { TQQQ: joined([...tRec, ...tBars.slice(tRec.length)]), SQQQ: joined([...sRec, ...sBars.slice(sRec.length)]) };
+    }
+    return { TQQQ: joined(tBars), SQQQ: joined(sBars) };
   }
   const rng = mulberry32(seed);
   const tqqq: MinuteBar[] = [];
@@ -209,13 +232,18 @@ export function recordedBars(seconds: number[], open: number, start: number): Mi
 }
 
 /**
- * Spread a recorded minute (open + 60 seconds) over the sub-ticks. Each tick shows the price as of the last
- * completed second, so it never runs ahead of the real tape; the last tick is the close.
+ * Spread a recorded minute (open + 60 seconds) over the sub-ticks, gliding from each second's price to the next so
+ * it moves smoothly; every whole second lands exactly on the recorded price, and the last tick is the close.
  */
 function recordedPath(points: number[]): number[] {
   const n = SUBTICKS;
   const out = new Array<number>(n + 1);
-  for (let tick = 0; tick <= n; tick += 1) out[tick] = points[Math.min(60, Math.floor((tick * 60) / n))];
+  for (let tick = 0; tick <= n; tick += 1) {
+    const at = (tick * 60) / n;
+    const second = Math.min(59, Math.floor(at));
+    const f = Math.min(1, at - second);
+    out[tick] = points[second] + (points[second + 1] - points[second]) * f;
+  }
   return out;
 }
 

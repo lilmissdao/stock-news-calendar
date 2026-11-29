@@ -53,7 +53,8 @@ import {
 import { ABTEST_KEY, holdText, marketTime, nextTechnique, parseTechnique, runStats, TECHNIQUE_LIST, TECHNIQUES, techniqueTotals, type Technique } from "@/lib/practice-abtest";
 import { CYCLE_KEY, drawSession, freshLeft, parseCycle, type CycleFile } from "@/lib/practice-cycle";
 import type { PracticeMarket } from "@/lib/practice-market";
-import { chartBars, clock, clockSeconds, REAL_CANDLE_MS, secondsLeft, SESSION_MINUTES, SUBTICKS, buildSession, type Timeframe } from "@/lib/practice-path";
+import { loadSeconds } from "@/lib/practice-seconds";
+import { chartBars, clock, clockSeconds, onRealTape, REAL_CANDLE_MS, setRealTape, secondsLeft, SESSION_MINUTES, SUBTICKS, buildSession, type Timeframe } from "@/lib/practice-path";
 import { formatCents, formatWholeDollars } from "@/lib/simulator";
 import { fillCostPerShare, slippedPrice, type FillNote, type Ticker } from "@/lib/practice-trade";
 
@@ -254,6 +255,7 @@ function sessionEnd(date: string): string {
 }
 
 const VWAP_KEY = "snc-practice-vwap:v1";
+const REAL_TAPE_KEY = "snc-practice-realtape:v1";
 const TRADES_KEY = "snc-practice-trades:v1";
 
 /**
@@ -443,6 +445,12 @@ export function PracticeApp() {
   const [full, setFull] = useState(false);
   /** Show the VWAP line on the chart; remembered on this device. */
   const [showVwap, setShowVwap] = useState(false);
+  /** Play recorded days' first half hour on the real second-by-second tape. */
+  const [realTapeOn, setRealTapeOn] = useState(true);
+  /** Dates that have a recording, from public/practice-seconds/index.json. */
+  const [tapeDates, setTapeDates] = useState<Set<string>>(() => new Set());
+  /** Bumped when a day's recording is loaded or dropped, so the candles are rebuilt. */
+  const [tapeVersion, setTapeVersion] = useState(0);
   /** Show numbered buy and sell marks on the chart; remembered on this device. */
   const [showTrades, setShowTrades] = useState(true);
   useEffect(() => {
@@ -682,7 +690,38 @@ export function PracticeApp() {
     };
   }, []);
 
-  const pathKey = game ? `${game.session}:${game.day}:${game.seeds[game.day] ?? 0}` : "";
+  const tapeDate = game ? BOOK.days[game.session]?.date ?? "" : "";
+  useEffect(() => {
+    try {
+      setRealTapeOn(localStorage.getItem(REAL_TAPE_KEY) !== "0");
+    } catch {
+      /* Private mode can refuse storage. */
+    }
+    fetch("/practice-seconds/index.json")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { dates?: string[] } | null) => setTapeDates(new Set(body?.dates ?? [])))
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (!tapeDate) return;
+    if (!realTapeOn || !tapeDates.has(tapeDate)) {
+      if (onRealTape(tapeDate)) {
+        setRealTape(tapeDate, null);
+        setTapeVersion((version) => version + 1);
+      }
+      return;
+    }
+    let live = true;
+    void loadSeconds(tapeDate).then((seconds) => {
+      if (!live || !seconds) return;
+      setRealTape(tapeDate, seconds);
+      setTapeVersion((version) => version + 1);
+    });
+    return () => {
+      live = false;
+    };
+  }, [tapeDate, realTapeOn, tapeDates]);
+  const pathKey = game ? `${game.session}:${game.day}:${game.seeds[game.day] ?? 0}:${tapeVersion}` : "";
   const session = useMemo(() => {
     if (!game) return null;
     const day = BOOK.days[game.session];
@@ -994,6 +1033,7 @@ export function PracticeApp() {
                   {game.phase === "play" ? `Day ${game.day + 1} of ${game.batchDaysTotal} · ${prettyDate(session.day.date)}` : prettyDate(session.day.date)}
                   <span>{game.phase === "play" ? asOf : `Day ${game.day + 1} of ${game.batchDaysTotal}${asOf ? ` · ${asOf}` : ""}`}</span>
                   <span>9:30–{sessionEnd(session.day.date)}{prior !== null ? ` · Prior ${formatCents(prior)}` : ""}</span>
+                  {onRealTape(session.day.date) ? <span className="pr-realtape">Real tape 9:30–10:00 · recorded second by second</span> : null}
                 </p>
               </div>
               <strong className={today >= 0 ? "up" : "down"}>
@@ -1059,6 +1099,7 @@ export function PracticeApp() {
               <DayPicker
                 current={game.session}
                 played={dayLog.entries}
+                recorded={tapeDates}
                 onPick={(index) => {
                   if (index === game.session) {
                     setPickOpen(false);
@@ -1153,6 +1194,24 @@ export function PracticeApp() {
                   ))}
                 </div>
                 <div className="pr-toggle" role="group" aria-label="Indicators">
+                  {tapeDates.has(session.day.date) ? (
+                    <button
+                      type="button"
+                      aria-pressed={realTapeOn}
+                      title="Play 9:30–10:00 on the recorded second-by-second prices"
+                      onClick={() => {
+                        const next = !realTapeOn;
+                        setRealTapeOn(next);
+                        try {
+                          localStorage.setItem(REAL_TAPE_KEY, next ? "1" : "0");
+                        } catch {
+                          /* Private mode can refuse storage. */
+                        }
+                      }}
+                    >
+                      Real tape
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     aria-pressed={showVwap}
@@ -1590,7 +1649,7 @@ function AbTestPanel({
 }
 
 /** Every practice morning by date, newest first, so she can choose exactly which day to play. */
-function DayPicker({ current, played, onPick }: { current: number; played: { date: string }[]; onPick: (index: number) => void }) {
+function DayPicker({ current, played, recorded, onPick }: { current: number; played: { date: string }[]; recorded: Set<string>; onPick: (index: number) => void }) {
   const times = new Map<string, number>();
   for (const entry of played) times.set(entry.date, (times.get(entry.date) ?? 0) + 1);
   const days = BOOK.days.map((day, index) => ({ date: day.date, index })).sort((a, b) => b.date.localeCompare(a.date));
@@ -1604,6 +1663,7 @@ function DayPicker({ current, played, onPick }: { current: number; played: { dat
             <button key={date} type="button" className="pr-picker-day" aria-pressed={index === current} onClick={() => onPick(index)}>
               <strong>{prettyDate(date)}</strong>
               <span>{index === current ? "On screen" : count === 0 ? "New" : `Played ${count}×`}</span>
+              {recorded.has(date) ? <span className="pr-picker-tape">Real tape</span> : null}
             </button>
           );
         })}

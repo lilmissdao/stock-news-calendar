@@ -206,7 +206,7 @@ function switchKeepsTheLiveCandle() {
         assert.ok(bars.length >= 1, `${frame} ${spot.cursor}:${spot.tick} missing the live candle`);
         for (let i = 1; i < bars.length; i += 1) assert.ok(bars[i].t > bars[i - 1].t, "candle times must increase");
         const last = bars[bars.length - 1];
-        const path = subpath(minutes[spot.cursor], minuteSeed(99, spot.cursor), sign, spot.cursor === 0);
+        const path = subpath(minutes[spot.cursor], minuteSeed(99, spot.cursor), sign, spot.cursor === 0, spot.cursor);
         assert.equal(last.c, path[spot.tick], `${frame} live close`);
         assert.ok(last.h >= Math.max(last.o, last.c) - 1e-9);
         assert.ok(last.l <= Math.min(last.o, last.c) + 1e-9);

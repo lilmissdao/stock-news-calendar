@@ -1,7 +1,6 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import market from "@/data/practice-market.json";
 import { PracticeChart, type ChartCandle, type ChartMark, type FillTick, type LevelLine, type PracticeChartHandle, type VwapPoint } from "@/components/PracticeChart";
 import { PracticeHistory } from "@/components/PracticeHistory";
 import { MiniFiveChart } from "@/components/MiniFiveChart";
@@ -69,8 +68,26 @@ function typingInField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT";
 }
-const BOOK = market as unknown as PracticeMarket;
-const SESSION_DATES = BOOK.days.map((day) => day.date);
+/** The practice days, downloaded once when the page opens (public/practice-market.json). */
+let BOOK: PracticeMarket = { source: "", fetchedAt: "", tickers: ["TQQQ", "SQQQ"], session: "", days: [] };
+let SESSION_DATES: string[] = [];
+let bookLoad: Promise<void> | null = null;
+function loadBook(): Promise<void> {
+  bookLoad ??= fetch("/practice-market.json")
+    .then((response) => {
+      if (!response.ok) throw new Error(String(response.status));
+      return response.json() as Promise<PracticeMarket>;
+    })
+    .then((book) => {
+      BOOK = book;
+      SESSION_DATES = book.days.map((day) => day.date);
+    })
+    .catch((error: unknown) => {
+      bookLoad = null;
+      throw error;
+    });
+  return bookLoad;
+}
 const FRAMES: Timeframe[] = ["1m", "5m", "15m", "30m", "1D"];
 
 function pct(value: number): string {
@@ -467,7 +484,16 @@ export function PracticeApp() {
     return () => window.clearTimeout(timer);
   }, [resetArmed]);
 
+  const [bookReady, setBookReady] = useState(false);
+  const [bookError, setBookError] = useState(false);
   useEffect(() => {
+    loadBook()
+      .then(() => setBookReady(true))
+      .catch(() => setBookError(true));
+  }, []);
+
+  useEffect(() => {
+    if (!bookReady) return;
     const speed = coerceSpeed(typeof localStorage !== "undefined" ? localStorage.getItem(SPEED_KEY) : 1);
     const savedFills = localStorage.getItem(REALISTIC_KEY);
     const realisticOn = savedFills !== "0";
@@ -504,7 +530,7 @@ export function PracticeApp() {
     document.documentElement.dataset.theme = initial;
     const savedHeight = Number(localStorage.getItem(CHART_KEY));
     if (savedHeight >= 220 && savedHeight <= 1200) setChartH(savedHeight);
-  }, []);
+  }, [bookReady]);
 
   useEffect(() => {
     if (!orderNote) return;
@@ -637,7 +663,7 @@ export function PracticeApp() {
   if (!game || !session || !history || !dayLog) {
     return (
       <div className="shell">
-        <p className="pr-loading">Loading practice…</p>
+        <p className="pr-loading">{bookError ? "Couldn’t load the practice days. Refresh to try again." : "Loading practice…"}</p>
       </div>
     );
   }
@@ -1296,10 +1322,10 @@ function OrderPad({ shares, onAct }: { shares: number; onAct: (side: "buy" | "se
 function DayPicker({ current, played, onPick }: { current: number; played: { date: string }[]; onPick: (index: number) => void }) {
   const times = new Map<string, number>();
   for (const entry of played) times.set(entry.date, (times.get(entry.date) ?? 0) + 1);
-  const days = BOOK.days.map((day, index) => ({ date: day.date, index })).reverse();
+  const days = BOOK.days.map((day, index) => ({ date: day.date, index })).sort((a, b) => b.date.localeCompare(a.date));
   return (
     <section className="pr-picker" aria-label="Pick a day to play">
-      <p className="pr-note">Pick a market morning to play. It replaces the day on screen; your batch and history carry on.</p>
+      <p className="pr-note">Pick a market day to play. It replaces the day on screen; your batch and history carry on.</p>
       <div className="pr-picker-list">
         {days.map(({ date, index }) => {
           const count = times.get(date) ?? 0;

@@ -1,6 +1,6 @@
 /**
  * Records real second-by-second TQQQ and SQQQ prices for each practice morning (9:30–10:00 ET) from Alpaca's
- * historical trades and writes public/practice-seconds/<date>.json for every day in data/practice-market.json that
+ * historical trades and writes public/practice-seconds/<date>.json for every day in public/practice-market.json that
  * doesn't have one yet.
  *
  * Auth: Alpaca reads APCA-API-KEY-ID and APCA-API-SECRET-KEY headers. They're sent from the APCA_API_KEY_ID and
@@ -57,7 +57,7 @@ async function exists(path: URL): Promise<boolean> {
 }
 
 async function main() {
-  const book = JSON.parse(await readFile(new URL("../data/practice-market.json", import.meta.url), "utf8")) as PracticeMarket;
+  const book = JSON.parse(await readFile(new URL("../public/practice-market.json", import.meta.url), "utf8")) as PracticeMarket;
   const dir = new URL(`../public/${SECONDS_DIR}/`, import.meta.url);
   await mkdir(dir, { recursive: true });
   const only = process.argv[2];

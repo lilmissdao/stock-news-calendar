@@ -1,10 +1,14 @@
 /**
- * Rebuilds data/practice-market.json with full trading days for the practice game: every 1-minute TQQQ and SQQQ bar
+ * Builds public/practice-market.json with full trading days for the practice game: every 1-minute TQQQ and SQQQ bar
  * from 9:30 to the close (4:00 PM ET, or 1:00 PM on half days), each minute's volume for VWAP, the pre-market high
  * and low (4:00–9:29 ET), and the day's and prior day's daily bars for the prior-day lines.
  *
- * Usage: npx tsx scripts/build-practice-full.ts [YYYY-MM-DD ...]
- * With no dates it rebuilds the days already in the file plus any trading days since the last one.
+ * Usage:
+ *   npx tsx scripts/build-practice-full.ts                 add any trading days since the last one in the file
+ *   npx tsx scripts/build-practice-full.ts YYYY-MM-DD ...  add these days
+ *   npx tsx scripts/build-practice-full.ts --random 40     add 40 random trading days from the last 6 months
+ * Days already in the file are kept as they are and in the same order, so saved games (which store a day by its
+ * position) still point at the same day. New days go after them.
  *
  * Auth: Alpaca's APCA-API-KEY-ID and APCA-API-SECRET-KEY headers, from APCA_API_KEY_ID / APCA_API_SECRET_KEY when set,
  * otherwise added by the cloud environment's network secrets. The free plan serves SIP data once it's 15 minutes old.
@@ -83,15 +87,32 @@ function session(list: Bar[], date: string, close: number): { bars: Ohlc[]; vol:
 }
 
 async function main() {
-  const path = new URL("../data/practice-market.json", import.meta.url);
+  const path = new URL("../public/practice-market.json", import.meta.url);
   const previous = JSON.parse(await readFile(path, "utf8")) as { days: { date: string }[] };
+  const have = new Set(previous.days.map((day) => day.date));
   const now = Date.now();
-  const daily = await bars("1Day", new Date(now - 90 * 24 * 3600 * 1000).toISOString(), new Date(now - 20 * 60 * 1000).toISOString());
+  const daily = await bars("1Day", new Date(now - 200 * 24 * 3600 * 1000).toISOString(), new Date(now - 20 * 60 * 1000).toISOString());
   const tradingDays = daily.TQQQ.map((bar) => et(bar.t).date);
-  const asked = process.argv.slice(2).filter((arg) => /^\d{4}-\d{2}-\d{2}$/.test(arg));
-  const first = previous.days[0]?.date ?? tradingDays[tradingDays.length - 1];
-  const dates = asked.length ? asked : tradingDays.filter((date) => date >= first);
-  const days = [];
+  const args = process.argv.slice(2);
+  const asked = args.filter((arg) => /^\d{4}-\d{2}-\d{2}$/.test(arg));
+  const randomAt = args.indexOf("--random");
+  let dates: string[];
+  if (randomAt >= 0) {
+    const count = Number(args[randomAt + 1] ?? 40);
+    const sixMonthsAgo = new Date(now - 183 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+    const pool = tradingDays.filter((date, i) => i >= 1 && date >= sixMonthsAgo && !have.has(date));
+    for (let i = pool.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    dates = pool.slice(0, count).sort();
+  } else if (asked.length) {
+    dates = asked.filter((date) => !have.has(date));
+  } else {
+    const last = previous.days.map((day) => day.date).sort().pop() ?? "";
+    dates = tradingDays.filter((date) => date > last);
+  }
+  const days: unknown[] = [...previous.days];
   for (const date of dates) {
     const index = tradingDays.indexOf(date);
     if (index < 1) {
@@ -147,7 +168,7 @@ async function main() {
     days,
   };
   await writeFile(path, `${JSON.stringify(market)}\n`);
-  console.log(`Wrote ${days.length} days to data/practice-market.json`);
+  console.log(`Wrote ${days.length} days to public/practice-market.json (${days.length - previous.days.length} new)`);
 }
 
 main().catch((error: unknown) => {

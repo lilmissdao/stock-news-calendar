@@ -26,6 +26,8 @@ export type DayLogEntry = {
   fills: FillNote[];
   /** Shares still held when a Reset stopped the day. */
   open: { ticker: Ticker; shares: number }[];
+  /** The A/B/C technique this run was testing, if any. */
+  technique?: "A" | "B" | "C";
 };
 
 export type DayLog = { v: 1; entries: DayLogEntry[]; lastFinishedKey?: string };

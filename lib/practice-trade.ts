@@ -35,6 +35,8 @@ export type FillNote = {
   slippage: number;
   /** TQQQ's chart price at the moment of the fill, so SQQQ entries can be drawn on the TQQQ chart. */
   tqqqAt?: number;
+  /** Sub-tick within the minute (0–480), so the fill's second is known. */
+  tick?: number;
 };
 
 /** Marketable delay, 0.5s to 1.2s. */

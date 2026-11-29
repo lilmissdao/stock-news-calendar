@@ -86,6 +86,8 @@ export type GameState = {
   markers: Marker[];
   fills: FillNote[];
   batchTrades: ClosedTrade[];
+  /** Counts replays of a finished day, so each finish is logged separately. */
+  attempt?: number;
   /** How many batch trades existed when the day on screen started, so Reset can drop just today's. */
   dayTradesFrom?: number;
   batchDays: DayResult[];
@@ -227,7 +229,7 @@ function track(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[]): GameStat
 
 function noteFill(state: GameState, ticker: Ticker, side: "buy" | "sell", shares: number, price: number, slipPerShare: number, tqqqAt?: number): Pick<GameState, "fills" | "daySlippage" | "batchSlippage"> {
   const slippage = shares * Math.max(0, slipPerShare);
-  const note = { minute: state.cursor, ticker, side, shares, price, slippage, ...(tqqqAt && tqqqAt > 0 ? { tqqqAt } : {}) };
+  const note = { minute: state.cursor, tick: state.tick, ticker, side, shares, price, slippage, ...(tqqqAt && tqqqAt > 0 ? { tqqqAt } : {}) };
   return {
     fills: [...state.fills, note],
     daySlippage: state.daySlippage + slippage,
@@ -414,6 +416,24 @@ export function restartDay(state: GameState): GameState {
     markers: [],
     fills: [],
   };
+}
+
+/**
+ * Play a finished day again from 9:30 with the same tape (for the technique test): the day's result is taken back
+ * out of the batch, so the batch only ever counts the day once.
+ */
+export function replayFinishedDay(state: GameState): GameState {
+  if (state.phase !== "day" || !state.batchDays.length) return state;
+  const last = state.batchDays[state.batchDays.length - 1];
+  const equity = state.history.equity;
+  const reopened: GameState = {
+    ...state,
+    phase: "play",
+    batchDays: state.batchDays.slice(0, -1),
+    history: { ...state.history, equity: equity.length > 1 && equity[equity.length - 1].label === last.date ? equity.slice(0, -1) : equity },
+    attempt: (state.attempt ?? 0) + 1,
+  };
+  return restartDay(reopened);
 }
 
 /** For games saved before the day's start was recorded: peel off trailing trades that match today's sells. */

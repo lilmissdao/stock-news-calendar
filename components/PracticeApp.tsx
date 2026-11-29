@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { PracticeChart, type ChartCandle, type ChartMark, type FillTick, type LevelLine, type PracticeChartHandle, type VwapPoint } from "@/components/PracticeChart";
 import { PracticeHistory } from "@/components/PracticeHistory";
 import { MiniFiveChart } from "@/components/MiniFiveChart";
-import { addDayEntry, DAYLOG_KEY, deleteDayEntry, parseDayLog, type DayLog } from "@/lib/practice-daylog";
+import { addDayEntry, DAYLOG_KEY, deleteDayEntry, parseDayLog, type DayLog, type DayLogEntry } from "@/lib/practice-daylog";
 import {
   equityNow,
   fastForward,
@@ -29,6 +29,7 @@ import {
   type GameState,
   type TradeSize,
   restartDay,
+  replayFinishedDay,
   type Speed,
 } from "@/lib/practice-engine";
 import {
@@ -46,6 +47,7 @@ import {
   type GameRow,
   type HistoryFile,
 } from "@/lib/practice-history";
+import { ABTEST_KEY, holdText, marketTime, nextTechnique, parseTechnique, runStats, TECHNIQUE_LIST, TECHNIQUES, techniqueTotals, type Technique } from "@/lib/practice-abtest";
 import { CYCLE_KEY, drawSession, freshLeft, parseCycle, type CycleFile } from "@/lib/practice-cycle";
 import type { PracticeMarket } from "@/lib/practice-market";
 import { chartBars, clock, clockSeconds, secondsLeft, SESSION_MINUTES, SUBTICKS, buildSession, type Timeframe } from "@/lib/practice-path";
@@ -407,6 +409,19 @@ export function PracticeApp() {
   const [game, setGame] = useState<GameState | null>(null);
   const [history, setHistory] = useState<HistoryFile | null>(null);
   const [dayLog, setDayLog] = useState<DayLog | null>(null);
+  /** The A/B/C technique test: which technique the current run is testing, or null when no test is on. */
+  const [technique, setTechniqueState] = useState<Technique | null>(null);
+  const techniqueRef = useRef<Technique | null>(null);
+  techniqueRef.current = technique;
+  const setTechnique = (next: Technique | null) => {
+    setTechniqueState(next);
+    try {
+      if (next) localStorage.setItem(ABTEST_KEY, next);
+      else localStorage.removeItem(ABTEST_KEY);
+    } catch {
+      /* Private mode can refuse storage. */
+    }
+  };
   const [theme, setTheme] = useState("light");
   const [tab, setTab] = useState<"play" | "history">("play");
   const [confirm, setConfirm] = useState(false);
@@ -504,6 +519,7 @@ export function PracticeApp() {
     realisticRef.current = realisticOn;
     const savedHistory = parseHistory(localStorage.getItem(HISTORY_KEY));
     setDayLog(parseDayLog(localStorage.getItem(DAYLOG_KEY)));
+    setTechniqueState(parseTechnique(localStorage.getItem(ABTEST_KEY)));
     const loaded = loadGame(localStorage.getItem(STORAGE_KEY), BOOK.days.length);
     let nextCycle = parseCycle(localStorage.getItem(CYCLE_KEY));
     let game = loaded;
@@ -571,7 +587,7 @@ export function PracticeApp() {
   // A day played to the close goes into the day log once, with its real session date.
   const finishedKey =
     game && game.phase === "day" && game.batchDays.length
-      ? `${game.startedAt}|${game.batchStart}|${game.day}|${game.batchDays[game.batchDays.length - 1].date}|${game.batchDays.length}`
+      ? `${game.startedAt}|${game.batchStart}|${game.day}|${game.batchDays[game.batchDays.length - 1].date}|${game.batchDays.length}|${game.attempt ?? 0}`
       : "";
   useEffect(() => {
     if (!finishedKey || !game || !dayLog || dayLog.lastFinishedKey === finishedKey) return;
@@ -592,6 +608,7 @@ export function PracticeApp() {
               slippage: last.slippage ?? 0,
               fills: game.fills,
               open: [],
+              ...(techniqueRef.current ? { technique: techniqueRef.current } : {}),
             },
           )
         : log,
@@ -980,7 +997,52 @@ export function PracticeApp() {
                 <button type="button" className="pr-skip" onClick={() => askSkip()}>
                   Skip day
                 </button>
+                {technique ? null : (
+                  <button type="button" className="pr-skip" onClick={() => setTechnique("A")}>
+                    A/B/C test
+                  </button>
+                )}
               </div>
+            ) : null}
+            {technique && (game.phase === "play" || game.phase === "day") ? (
+              <AbTestPanel
+                technique={technique}
+                date={session.day.date}
+                entries={dayLog.entries}
+                finished={game.phase === "day"}
+                started={game.cursor > 0 || game.tick > 0 || game.fills.length > 0}
+                onPick={(next) => setTechnique(next)}
+                onSaveAndReplay={() => {
+                  clearFill();
+                  clockRef.current = null;
+                  const entry = {
+                    date: session.day.date,
+                    outcome: "reset" as const,
+                    stoppedAt: liveTime,
+                    startCash: game.dayStartEquity,
+                    endEquity: value,
+                    dollars: value - game.dayStartEquity,
+                    pct: today,
+                    fees: game.dayFees,
+                    slippage: game.daySlippage,
+                    fills: game.fills,
+                    open: (["TQQQ", "SQQQ"] as const)
+                      .filter((ticker) => game.positions[ticker].shares > 0)
+                      .map((ticker) => ({ ticker, shares: game.positions[ticker].shares })),
+                    technique,
+                  };
+                  const logged = addDayEntry(dayLog, entry);
+                  setDayLog(logged);
+                  setTechnique(nextTechnique(logged.entries, session.day.date, technique));
+                  setGame((current) => (current ? restartDay(current) : current));
+                }}
+                onReplayFinished={() => {
+                  clockRef.current = null;
+                  setTechnique(nextTechnique(dayLog.entries, session.day.date, technique));
+                  setGame((current) => (current ? replayFinishedDay(current) : current));
+                }}
+                onEnd={() => setTechnique(null)}
+              />
             ) : null}
             {pickOpen && (game.phase === "play" || game.phase === "day") ? (
               <DayPicker
@@ -1062,6 +1124,7 @@ export function PracticeApp() {
                         open: (["TQQQ", "SQQQ"] as const)
                           .filter((ticker) => game.positions[ticker].shares > 0)
                           .map((ticker) => ({ ticker, shares: game.positions[ticker].shares })),
+                        ...(technique ? { technique } : {}),
                       };
                       setDayLog((log) => (log ? addDayEntry(log, stopped) : log));
                     }
@@ -1360,6 +1423,145 @@ function OrderPad({ shares, onAct }: { shares: number; onAct: (side: "buy" | "se
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * The A/B/C technique test: pick the technique for this run, save it and replay the same day (the same tape) for
+ * the next one, and compare the runs side by side, for this day and across every day tested.
+ */
+function AbTestPanel({
+  technique,
+  date,
+  entries,
+  finished,
+  started,
+  onPick,
+  onSaveAndReplay,
+  onReplayFinished,
+  onEnd,
+}: {
+  technique: Technique;
+  date: string;
+  entries: DayLogEntry[];
+  finished: boolean;
+  started: boolean;
+  onPick: (technique: Technique) => void;
+  onSaveAndReplay: () => void;
+  onReplayFinished: () => void;
+  onEnd: () => void;
+}) {
+  const runs = entries.filter((entry) => entry.date === date && entry.technique);
+  const totals = techniqueTotals(entries);
+  const testedDays = new Set(entries.filter((entry) => entry.technique).map((entry) => entry.date)).size;
+  const next = nextTechnique(entries, date, technique);
+  const best = runs.length > 1 ? runs.reduce((top, entry) => (entry.pct > top.pct ? entry : top)) : null;
+  return (
+    <section className="pr-abtest" aria-label="Technique test">
+      <div className="pr-abtest-head">
+        <h2>Technique test · {prettyDate(date)}</h2>
+        <button type="button" className="pr-skip" onClick={onEnd}>
+          End test
+        </button>
+      </div>
+      <div className="pr-toggle pr-abtest-pick" role="group" aria-label="Technique for this run">
+        {TECHNIQUE_LIST.map((key) => (
+          <button key={key} type="button" aria-pressed={technique === key} onClick={() => onPick(key)} disabled={finished}>
+            {key} · {TECHNIQUES[key].name}
+          </button>
+        ))}
+      </div>
+      <p className="pr-abtest-rule">
+        <strong>Now testing {technique}:</strong> {TECHNIQUES[technique].rule} Every run of this day plays the exact same tape.
+      </p>
+      <div className="pr-abtest-actions">
+        {finished ? (
+          <button type="button" className="pr-play" onClick={onReplayFinished}>
+            Replay this day for {next}
+          </button>
+        ) : (
+          <button type="button" className="pr-play" onClick={onSaveAndReplay} disabled={!started}>
+            Save {technique} run &amp; replay day
+          </button>
+        )}
+        <span className="pr-note">
+          {finished ? `Your ${technique} run to the close is saved.` : "Saves the run at the current time (open shares counted at the last price), then restarts 9:30 for the next technique."}
+        </span>
+      </div>
+      {runs.length ? (
+        <div className="pr-tablewrap">
+          <table className="pr-abtable">
+            <thead>
+              <tr>
+                <th>Technique</th>
+                <th>Result</th>
+                <th>Trades</th>
+                <th>First entry</th>
+                <th>Avg hold</th>
+                <th>Rule</th>
+                <th>Stopped</th>
+              </tr>
+            </thead>
+            <tbody>
+              {runs.map((entry) => {
+                const stats = runStats(entry.technique, entry.fills);
+                return (
+                  <tr key={entry.id} className={best && best.id === entry.id ? "pr-abbest" : undefined}>
+                    <td>
+                      <strong>{entry.technique}</strong> {TECHNIQUES[entry.technique as Technique].name}
+                    </td>
+                    <td className={entry.dollars >= 0 ? "up" : "down"}>
+                      {dollars(entry.dollars)} {pct(entry.pct)}
+                    </td>
+                    <td>{stats.entries}</td>
+                    <td>{stats.firstEntry === null ? "—" : marketTime(stats.firstEntry)}</td>
+                    <td>{holdText(stats.avgHold)}</td>
+                    <td>{stats.followed === null ? "—" : stats.followed ? "✓ followed" : "✗ broke it"}</td>
+                    <td>{entry.stoppedAt}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="pr-note">No runs saved for this day yet. Play it with technique {technique}, then save.</p>
+      )}
+      {testedDays > 0 ? (
+        <>
+          <h3>All test days ({testedDays})</h3>
+          <div className="pr-tablewrap">
+            <table className="pr-abtable">
+              <thead>
+                <tr>
+                  <th>Technique</th>
+                  <th>Runs</th>
+                  <th>Avg result</th>
+                  <th>Total $</th>
+                  <th>Best on the day</th>
+                  <th>Followed rule</th>
+                </tr>
+              </thead>
+              <tbody>
+                {totals.map((row) => (
+                  <tr key={row.technique}>
+                    <td>
+                      <strong>{row.technique}</strong> {TECHNIQUES[row.technique].name}
+                    </td>
+                    <td>{row.runs}</td>
+                    <td className={row.avgPct >= 0 ? "up" : "down"}>{row.runs ? pct(row.avgPct) : "—"}</td>
+                    <td className={row.totalDollars >= 0 ? "up" : "down"}>{row.runs ? dollars(row.totalDollars) : "—"}</td>
+                    <td>{row.bestOfDay ? `${row.bestOfDay} day${row.bestOfDay === 1 ? "" : "s"}` : "—"}</td>
+                    <td>{row.runs ? `${row.followedRuns} of ${row.runs}` : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="pr-note">Compare runs stopped at about the same time: a run saved at 9:45 and one played to the close aren’t measuring the same thing.</p>
+        </>
+      ) : null}
+    </section>
   );
 }
 

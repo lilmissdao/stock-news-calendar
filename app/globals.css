@@ -1852,3 +1852,20 @@ text.qz-mark-120 { fill: #d0607a; }
 .pr-hotkeys-size { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pr-hotkeys-pct { display: inline-flex; align-items: center; gap: 2px; }
 .pr-hotkeys-pct input { width: 4.5em; }
+
+/* A/B/C technique test */
+.pr-abtest { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg-elev); padding: 14px; }
+.pr-abtest-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pr-abtest h2 { margin: 0; font-size: 17px; }
+.pr-abtest h3 { margin: 4px 0 0; font-size: 14px; }
+.pr-abtest-pick { flex-wrap: wrap; }
+.pr-abtest-rule { margin: 0; font-size: 14px; }
+.pr-abtest-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pr-abtest-actions .pr-play:disabled { opacity: 0.45; }
+.pr-tablewrap { overflow-x: auto; max-width: 100%; }
+.pr-abtable { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pr-abtable th { text-align: left; color: var(--ink-soft); font-weight: 600; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.pr-abtable td { padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.pr-abtable td.up { color: var(--up); font-weight: 600; }
+.pr-abtable td.down { color: var(--down); font-weight: 600; }
+.pr-abtable tr.pr-abbest td { background: color-mix(in srgb, var(--up) 10%, transparent); }

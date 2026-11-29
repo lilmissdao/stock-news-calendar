@@ -1,4 +1,4 @@
-import { minuteSeed, REAL_CANDLE_MS, SESSION_MINUTES, SUBTICKS, subpath, type MinuteBar, type Timeframe } from "./practice-path";
+import { minuteSeed, REAL_CANDLE_MS, SESSION_MINUTES, SUBTICKS, subpath, mirroredPath, type MinuteBar, type Timeframe } from "./practice-path";
 import {
   STARTING_CASH,
   accountValue,
@@ -202,7 +202,9 @@ function livePrices(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[]): { t
   const sBar = sqqq[minute];
   if (!tBar || !sBar) return { t: 0, s: 0 };
   const seed = minuteSeed(state.seeds[state.day] || 1, minute);
-  return { t: subpath(tBar, seed, 1, minute === 0)[tick], s: subpath(sBar, seed, -1, minute === 0)[tick] };
+  // SQQQ mirrors TQQQ's path inside the minute, so the two always move against each other.
+  const tPath = subpath(tBar, seed, 1, minute === 0);
+  return { t: tPath[tick], s: mirroredPath(tPath, sBar.o, sBar.c)[tick] };
 }
 
 export function liveQuote(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[]): { TQQQ: number; SQQQ: number } {

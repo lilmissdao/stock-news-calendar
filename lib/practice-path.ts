@@ -520,6 +520,35 @@ export function subpath(bar: MinuteBar, seed: number, sign = 1, opening = false)
   return points;
 }
 
+/**
+ * SQQQ's prices inside one minute, as the mirror image of TQQQ's path: every tick TQQQ moves, SQQQ moves the other
+ * way by the same share of its price (both are 3x funds on opposite sides of the Nasdaq-100). It starts at SQQQ's real
+ * open and ends at its real close: the small gap between the mirror and the real close is spread over the ticks in
+ * proportion to how far TQQQ moved, and never more than 80% of a tick's mirrored move, so SQQQ can't move the same way
+ * as TQQQ. Any part of the gap that doesn't fit is added evenly. Real bars sometimes disagree at the open (both funds'
+ * first prints can close the minute down), which made the two drift together when each followed its own bar.
+ */
+export function mirroredPath(tPath: number[], sOpen: number, sClose: number): number[] {
+  const tOpen = tPath[0];
+  if (!(tOpen > 0) || !(sOpen > 0)) return tPath.map(() => sOpen);
+  const k = -sOpen / tOpen;
+  const steps = tPath.slice(1).map((price, i) => price - tPath[i]);
+  const mirrorEnd = sOpen + k * (tPath[tPath.length - 1] - tOpen);
+  const gap = sClose - mirrorEnd;
+  const travel = steps.reduce((sum, d) => sum + Math.abs(d), 0);
+  // Spread the gap with the moves, capped so it only ever softens a mirrored move, never reverses it.
+  const perDollar = travel > 0 ? Math.max(-0.8 * Math.abs(k), Math.min(0.8 * Math.abs(k), gap / travel)) : 0;
+  const leftover = (gap - perDollar * travel) / Math.max(1, steps.length);
+  const out = [sOpen];
+  let price = sOpen;
+  for (const d of steps) {
+    price += k * d + perDollar * Math.abs(d) + leftover;
+    out.push(price);
+  }
+  out[out.length - 1] = sClose;
+  return out;
+}
+
 /** How often the 9:30 candle gets the spike-and-retreat shape. More often than not, but not always. */
 export const OPENING_SPIKE_ODDS = 0.7;
 

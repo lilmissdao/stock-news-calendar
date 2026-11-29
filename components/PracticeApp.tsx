@@ -231,6 +231,29 @@ function sessionEnd(date: string): string {
 }
 
 const VWAP_KEY = "snc-practice-vwap:v1";
+const TRADES_KEY = "snc-practice-trades:v1";
+
+/**
+ * Buy and sell marks for the chart, one per candle and side, labeled with the trade numbers (SQQQ trades say so,
+ * since the chart is TQQQ). Each mark sits on the candle the fill happened in, for the timeframe on screen.
+ */
+function tradeMarks(fills: FillNote[], start: number, timeframe: string): ChartMark[] {
+  const per = FRAME_MINUTES[timeframe];
+  if (!per || !fills.length) return [];
+  const { numbers } = tradeTrips(fills);
+  const groups = new Map<string, { time: number; side: "buy" | "sell"; labels: string[] }>();
+  fills.forEach((fill, index) => {
+    const time = start + Math.floor(fill.minute / per) * per * 60;
+    const key = `${time}:${fill.side}`;
+    const group = groups.get(key) ?? { time, side: fill.side, labels: [] };
+    const label = `${numbers[index]}${fill.ticker === "SQQQ" ? " SQQQ" : ""}`;
+    if (!group.labels.includes(label)) group.labels.push(label);
+    groups.set(key, group);
+  });
+  return [...groups.values()]
+    .sort((a, b) => a.time - b.time || (a.side === "buy" ? -1 : 1))
+    .map((group) => ({ time: group.time, side: group.side, text: `#${group.labels.join(",")}` }));
+}
 const FRAME_MINUTES: Record<string, number> = { "1m": 1, "5m": 5, "15m": 15, "30m": 30 };
 
 /** Prior close, high and low, and the pre-market high and low, for TQQQ (the chart). */
@@ -357,9 +380,12 @@ export function PracticeApp() {
   const [full, setFull] = useState(false);
   /** Show the VWAP line on the chart; remembered on this device. */
   const [showVwap, setShowVwap] = useState(false);
+  /** Show numbered buy and sell marks on the chart; remembered on this device. */
+  const [showTrades, setShowTrades] = useState(true);
   useEffect(() => {
     try {
       setShowVwap(localStorage.getItem(VWAP_KEY) === "1");
+      setShowTrades(localStorage.getItem(TRADES_KEY) !== "0");
     } catch {
       /* Private mode can refuse storage. */
     }
@@ -987,6 +1013,21 @@ export function PracticeApp() {
                   >
                     VWAP
                   </button>
+                  <button
+                    type="button"
+                    aria-pressed={showTrades}
+                    onClick={() => {
+                      const next = !showTrades;
+                      setShowTrades(next);
+                      try {
+                        localStorage.setItem(TRADES_KEY, next ? "1" : "0");
+                      } catch {
+                        /* Private mode can refuse storage. */
+                      }
+                    }}
+                  >
+                    Trades
+                  </button>
                 </div>
                 <span className="pr-chartnote">
                   TQQQ chart
@@ -1008,7 +1049,7 @@ export function PracticeApp() {
                 <PracticeChart
                   ref={chartRef}
                   candles={candles as ChartCandle[]}
-                  markers={NO_MARKS}
+                  markers={showTrades ? tradeMarks(game.fills ?? [], session.day.start, game.timeframe) : NO_MARKS}
                   theme={theme}
                   priorClose={null}
                   costLines={costLines}
@@ -1155,6 +1196,7 @@ export function PracticeApp() {
                   <Stat label="Slippage" value={formatCents(game.daySlippage)} />
                 </dl>
                 <TradeLog fills={game.fills ?? []} start={session.day.start} dayStart={game.dayStartEquity} />
+                <MoneySummary fills={game.fills ?? []} fees={game.dayFees} />
                 {game.positions[other].shares > 0 ? (
                   <p className="pr-note">
                     Also holding {game.positions[other].shares} {other}
@@ -1306,10 +1348,124 @@ function tradeResults(fills: FillNote[]): ({ dollars: number; pct: number; trip?
   });
 }
 
+type Trip = {
+  num: number;
+  ticker: string;
+  open: number;
+  close: number | null;
+  bought: number;
+  spent: number;
+  sold: number;
+  got: number;
+  slippage: number;
+};
+
+/**
+ * Today's trades grouped into numbered round trips: a trip starts with a buy while flat in that ticker and ends when
+ * every share is sold. Returns each fill's trip number and the trips.
+ */
+function tradeTrips(fills: FillNote[]): { numbers: number[]; trips: Trip[] } {
+  const open: Record<string, Trip> = {};
+  const held: Record<string, number> = {};
+  const trips: Trip[] = [];
+  const numbers = fills.map((fill) => {
+    let trip = open[fill.ticker];
+    if (!trip) {
+      trip = { num: trips.length + 1, ticker: fill.ticker, open: fill.minute, close: null, bought: 0, spent: 0, sold: 0, got: 0, slippage: 0 };
+      trips.push(trip);
+      open[fill.ticker] = trip;
+      held[fill.ticker] = 0;
+    }
+    trip.slippage += fill.slippage;
+    if (fill.side === "buy") {
+      trip.bought += fill.shares;
+      trip.spent += fill.price * fill.shares;
+      held[fill.ticker] += fill.shares;
+    } else {
+      const shares = Math.min(fill.shares, held[fill.ticker]);
+      trip.sold += shares;
+      trip.got += fill.price * shares;
+      held[fill.ticker] -= shares;
+      if (held[fill.ticker] <= 0) {
+        trip.close = fill.minute;
+        delete open[fill.ticker];
+      }
+    }
+    return trip.num;
+  });
+  return { numbers, trips };
+}
+
+/** Closed trips grouped two ways, to show which kind of trade makes or loses the money. */
+function MoneySummary({ fills, fees }: { fills: FillNote[]; fees: number }) {
+  const { trips } = tradeTrips(fills);
+  const closed = trips.filter((trip) => trip.close !== null && trip.bought > 0);
+  if (!closed.length) return null;
+  const pnl = (trip: Trip) => trip.got - trip.spent;
+  const cents = (trip: Trip) => (trip.got / trip.sold - trip.spent / trip.bought) * 100;
+  const hold = (trip: Trip) => (trip.close ?? trip.open) - trip.open;
+  const group = (label: string, list: Trip[]) => ({
+    label,
+    count: list.length,
+    wins: list.filter((trip) => pnl(trip) > 0).length,
+    pnl: list.reduce((sum, trip) => sum + pnl(trip), 0),
+    slippage: list.reduce((sum, trip) => sum + trip.slippage, 0),
+  });
+  const byMove = [
+    group("Out within 5¢ a share of your entry", closed.filter((trip) => Math.abs(cents(trip)) < 5)),
+    group("Moved 5–20¢ a share", closed.filter((trip) => Math.abs(cents(trip)) >= 5 && Math.abs(cents(trip)) < 20)),
+    group("Moved 20¢ or more a share", closed.filter((trip) => Math.abs(cents(trip)) >= 20)),
+  ];
+  const byHold = [
+    group("Held under 1 minute", closed.filter((trip) => hold(trip) < 1)),
+    group("Held 1–4 minutes", closed.filter((trip) => hold(trip) >= 1 && hold(trip) < 5)),
+    group("Held 5 minutes or more", closed.filter((trip) => hold(trip) >= 5)),
+  ];
+  const total = group("All closed trades", closed);
+  const tone = (value: number) => (value > 0 ? "up" : value < 0 ? "down" : undefined);
+  const table = (title: string, rows: ReturnType<typeof group>[]) => (
+    <table className="pr-logtable">
+      <thead>
+        <tr>
+          <th>{title}</th>
+          <th>Trades</th>
+          <th>Won</th>
+          <th>Gain / loss</th>
+          <th>Slippage paid</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.label}>
+            <td>{row.label}</td>
+            <td>{row.count}</td>
+            <td>{row.count ? `${row.wins} of ${row.count}` : "—"}</td>
+            <td className={tone(row.pnl)}>{row.count ? dollars(row.pnl) : "—"}</td>
+            <td>{row.count ? formatCents(row.slippage) : "—"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  const before = total.pnl + total.slippage;
+  return (
+    <div className="pr-logwrap" aria-label="Where the money goes">
+      <h3 className="pr-moneytitle">Where the money goes today</h3>
+      <p className="pr-note">
+        {total.count} closed trade{total.count === 1 ? "" : "s"}: <b className={tone(total.pnl)}>{dollars(total.pnl)}</b> at your fill prices. Slippage and
+        the spread took {formatCents(total.slippage)} of that (you'd be at {dollars(before)} without them), and fees took another {formatCents(fees)}.
+      </p>
+      {table("By how far price moved", byMove)}
+      {table("By how long you held", byHold)}
+    </div>
+  );
+}
+
 /** Today's trades as a table: each sell's result, round-trip totals when a ticker is fully sold, and a running total. */
 function TradeLog({ fills, start, dayStart }: { fills: FillNote[]; start: number; dayStart: number }) {
   if (fills.length === 0) return null;
   const results = tradeResults(fills);
+  const { numbers } = tradeTrips(fills);
   let running = 0;
   const rows = fills.map((fill, index) => {
     const result = results[index];
@@ -1322,6 +1478,7 @@ function TradeLog({ fills, start, dayStart }: { fills: FillNote[]; start: number
       <table className="pr-logtable" aria-label="Trade log">
         <thead>
           <tr>
+            <th>#</th>
             <th>Time</th>
             <th>Trade</th>
             <th>Price</th>
@@ -1333,6 +1490,9 @@ function TradeLog({ fills, start, dayStart }: { fills: FillNote[]; start: number
           {rows.map(({ fill, result, running: total }, index) => (
             <Fragment key={`${fill.minute}-${fill.side}-${index}`}>
               <tr>
+                <td>
+                  <b>#{numbers[index]}</b>
+                </td>
                 <td>{clock(start + fill.minute * 60)}</td>
                 <td>
                   <b className={fill.side === "buy" ? "up" : "down"}>{fill.side === "buy" ? "Buy" : "Sell"}</b> {fill.shares} {fill.ticker}
@@ -1349,8 +1509,8 @@ function TradeLog({ fills, start, dayStart }: { fills: FillNote[]; start: number
               </tr>
               {result?.trip ? (
                 <tr className={`pr-logtrip ${tone(result.trip.dollars) ?? ""}`}>
-                  <td colSpan={5}>
-                    All {fill.ticker} sold: {pct(result.trip.pct)} · {dollars(result.trip.dollars)} on this trade
+                  <td colSpan={6}>
+                    Trade #{numbers[index]} closed, all {fill.ticker} sold: {pct(result.trip.pct)} · {dollars(result.trip.dollars)} on this trade
                   </td>
                 </tr>
               ) : null}

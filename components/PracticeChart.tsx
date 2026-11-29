@@ -5,7 +5,7 @@ import type { IChartApi, IPriceLine, ISeriesApi, ISeriesMarkersPluginApi, LineSt
 import { clock, dollarWindow, growToInclude, priceWindow, seriesNeedsReset } from "@/lib/practice-path";
 
 export type ChartCandle = { t: number; o: number; h: number; l: number; c: number };
-export type ChartMark = { time: number; side: "buy" | "sell" };
+export type ChartMark = { time: number; side: "buy" | "sell"; text?: string };
 export type CostLine = { kind: "tqqq" | "sqqq"; price: number };
 const NO_COST_LINES: CostLine[] = [];
 /** A fixed level drawn across the chart with a tag on the price axis, like the prior close or pre-market high. */
@@ -24,7 +24,7 @@ function toBar(bar: ChartCandle) {
 
 function applyMarkers(
   marks: ISeriesMarkersPluginApi<Time> | null,
-  markerData: { time: UTCTimestamp; position: "belowBar" | "aboveBar"; shape: "arrowUp" | "arrowDown"; color: string; text: string }[],
+  markerData: { time: UTCTimestamp; position: "belowBar" | "aboveBar"; shape: "arrowUp" | "arrowDown"; color: string; text: string; size?: number }[],
   markerSig: { current: string },
   sig: string,
 ) {
@@ -417,7 +417,7 @@ function paint(
 ) {
   const { candles, markers, priorClose, seriesId } = latest;
   const replace = seriesNeedsReset(previousId.current, seriesId, previous.current, candles) || !candles.length;
-  const sig = markers.map((mark) => `${mark.time}:${mark.side}`).join("|");
+  const sig = markers.map((mark) => `${mark.time}:${mark.side}:${mark.text ?? ""}`).join("|");
   const savedTime: LogicalRange | null = manual.current ? chart.timeScale().getVisibleLogicalRange() : null;
   // Only a price-axis drag turns autoscale off; restore that hand-set price range, never freeze an autoscaled one.
   const savedPrice = manual.current && !chart.priceScale("right").options().autoScale ? chart.priceScale("right").getVisibleRange() : null;
@@ -426,7 +426,9 @@ function paint(
     position: mark.side === "buy" ? ("belowBar" as const) : ("aboveBar" as const),
     shape: mark.side === "buy" ? ("arrowUp" as const) : ("arrowDown" as const),
     color: mark.side === "buy" ? getComputedStyle(document.documentElement).getPropertyValue("--up").trim() : getComputedStyle(document.documentElement).getPropertyValue("--down").trim(),
-    text: mark.side === "buy" ? "B" : "S",
+    text: mark.text ?? (mark.side === "buy" ? "B" : "S"),
+    // Small, and always above or below the candle so it never covers the body.
+    size: 0.6,
   }));
   if (replace) {
     marks?.setMarkers([]);

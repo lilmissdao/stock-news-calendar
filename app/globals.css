@@ -1844,3 +1844,4 @@ text.qz-mark-120 { fill: #d0607a; }
 .pr-logtrip.up td { color: var(--up); }
 .pr-logtrip.down td { color: var(--down); }
 @media (max-width: 640px) { .pr-logtable th, .pr-logtable td { padding: 5px 5px; font-size: 12px; } }
+.pr-moneytitle { margin: 8px 0 0; font-size: 15px; }

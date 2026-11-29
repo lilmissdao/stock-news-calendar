@@ -346,6 +346,11 @@ const TAPE = {
   minSpeed: 0.008,
   /** Typical pullback inside a candle, in dollars (the price runs one way, gives back about this much, runs again). */
   swing: 0.08,
+  /** First half hour: how far the price pulls back after reaching the far extreme, as a share of the candle's range
+   * (10/25/50/75/90th percentiles from the recorded tape). */
+  pullback: [0.02, 0.05, 0.2, 0.5, 0.7],
+  /** First half hour: a little extra ground in each leg, for the odd small pause on the way. */
+  earlyWobble: 0.1,
 };
 const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
 
@@ -369,7 +374,7 @@ function gauss(rng: () => number): number {
  * other, then settles at the close, and covers about as much ground as real TQQQ candles of the same size. It moves
  * at a steady pace with a few pullbacks rather than jittering. The candle keeps its real open, high, low and close.
  */
-function tapePath(bar: MinuteBar, seed: number, opening: boolean): number[] {
+function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false): number[] {
   const n = SUBTICKS;
   const secs = 60;
   const per = n / secs;
@@ -399,7 +404,7 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean): number[] {
   // sudden burst of speed).
   if (tWrong > 0 && !anchors.has(tWrong)) anchors.set(tWrong, wrong);
   if (!anchors.has(tRight)) anchors.set(tRight, right);
-  const knots = [...anchors.entries()].sort((a, b) => a[0] - b[0]);
+  let knots = [...anchors.entries()].sort((a, b) => a[0] - b[0]);
   // How far the price travels this minute, from real candles of the same size.
   const pctRange = (range / bar.o) * 100;
   const table = opening ? TAPE.travel.opening : pctRange < TAPE.sizeCuts[0] ? TAPE.travel.small : pctRange < TAPE.sizeCuts[1] ? TAPE.travel.mid : TAPE.travel.big;
@@ -412,10 +417,23 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean): number[] {
     const sum = weights.reduce((acc, value) => acc + value, 0);
     return weights.map((value) => (total * value) / sum);
   };
-  const legTravel = knots.slice(0, -1).map(([t0, p0], k) => {
+  let legTravel = knots.slice(0, -1).map(([t0, p0], k) => {
     const [t1, p1] = knots[k + 1];
     return Math.max(Math.abs(p1 - p0), (target * (t1 - t0)) / secs, (t1 - t0) * TAPE.minSpeed);
   });
+  // The first half hour moves in clean legs, as the real tape does then: the opposite wick early, one strong push
+  // to the far extreme, then a pullback (about a third of the candle typically, most of it in about one candle in
+  // three) and, when the pullback goes past the close, back again to the close.
+  if (early && (tWrong === 0 || tWrong < tRight)) {
+    const levels = [bar.o];
+    if (tWrong > 0) levels.push(wrong);
+    levels.push(right);
+    const pull = Math.min(range, fromQuantiles(TAPE.pullback, rng()) * range);
+    if (pull > Math.abs(right - bar.c) + range * 0.1) levels.push(up ? right - pull : right + pull);
+    levels.push(bar.c);
+    knots = levels.map((level, i) => [i, level] as [number, number]);
+    legTravel = levels.slice(0, -1).map((level, i) => Math.max(1e-4, Math.abs(levels[i + 1] - level) * (1 + TAPE.earlyWobble)));
+  }
   // Each stretch gets time in proportion to the ground it covers, so the pace stays even through the candle rather
   // than crawling in one stretch and racing in the next. The order of the high and low is kept.
   const allTravel = legTravel.reduce((acc, value) => acc + value, 0);
@@ -486,13 +504,13 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean): number[] {
  * SQQQ is drawn as TQQQ's mirror in play (mirroredPath).
  */
 export function subpath(bar: MinuteBar, seed: number, sign = 1, opening = false, minute = opening ? 0 : 99): number[] {
+  const early = minute < 30;
   if (bar.p && bar.p.length === 61) return recordedPath(bar.p);
-  void minute;
   // SQQQ is drawn as TQQQ's mirror (mirroredPath), so the sign only keeps the two cached apart.
-  const key = `${seed >>> 0}:${sign}:${opening ? 1 : 0}:${bar.o}:${bar.h}:${bar.l}:${bar.c}`;
+  const key = `${seed >>> 0}:${sign}:${opening ? 1 : 0}:${early ? 1 : 0}:${bar.o}:${bar.h}:${bar.l}:${bar.c}`;
   const hit = paths.get(key);
   if (hit) return hit;
-  const points = tapePath(bar, seed, opening);
+  const points = tapePath(bar, seed, opening, early);
   if (paths.size > 48) paths.delete(paths.keys().next().value as string);
   paths.set(key, points);
   return points;

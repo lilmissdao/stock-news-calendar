@@ -484,6 +484,8 @@ export function PracticeApp() {
     return () => window.clearTimeout(timer);
   }, [resetArmed]);
 
+  /** Replaying one of today's trades: the chart shows candles only up to `minute`, and Step moves it forward. */
+  const [replay, setReplay] = useState<{ trade: number; minute: number } | null>(null);
   const [bookReady, setBookReady] = useState(false);
   const [bookError, setBookError] = useState(false);
   useEffect(() => {
@@ -675,12 +677,17 @@ export function PracticeApp() {
   const other = game.ticker === "TQQQ" ? "SQQQ" : "TQQQ";
   const today = game.dayStartEquity > 0 ? value / game.dayStartEquity - 1 : 0;
   // The chart is always TQQQ; SQQQ is traded against the same tape.
-  const candles = chartBars(session.TQQQ, game.cursor, game.tick, game.seeds[game.day] || 1, 1, game.timeframe);
-  const fiveCandles = chartBars(session.TQQQ, game.cursor, game.tick, game.seeds[game.day] || 1, 1, "5m");
+  // In a replay the chart stops at the replayed minute (fully formed); otherwise it follows the live game.
+  const viewCursor = replay ? Math.min(replay.minute, game.cursor) : game.cursor;
+  const viewTick = replay ? SUBTICKS : game.tick;
+  const candles = chartBars(session.TQQQ, viewCursor, viewTick, game.seeds[game.day] || 1, 1, game.timeframe);
+  const fiveCandles = chartBars(session.TQQQ, viewCursor, viewTick, game.seeds[game.day] || 1, 1, "5m");
+  const viewFills = replay ? (game.fills ?? []).filter((fill) => fill.minute <= viewCursor) : game.fills ?? [];
+  const replayTrip = replay ? tradeTrips(game.fills ?? []).trips[replay.trade - 1] : undefined;
   const costLines = entryLines(session, game.positions, game.fills);
   const levels = levelLines(session.day);
   const vwapSeriesToday = vwapByMinute(session.day);
-  const vwap = showVwap ? vwapPoints(candles as { t: number }[], session.day.start, game.cursor, game.timeframe, vwapSeriesToday) : null;
+  const vwap = showVwap ? vwapPoints(candles as { t: number }[], session.day.start, replay ? viewCursor + 1 : game.cursor, game.timeframe, vwapSeriesToday) : null;
   const shown = session.TQQQ[Math.min(game.cursor, session.TQQQ.length - 1)];
   const asOf = shown ? clock(shown.t + (game.tick >= SUBTICKS ? 60 : 0)) : "";
   const liveTime = shown ? clockSeconds(shown.t + (Math.min(game.tick, SUBTICKS) * 60) / SUBTICKS) : "";
@@ -1005,7 +1012,14 @@ export function PracticeApp() {
             ) : null}
             {game.phase === "play" ? (
               <div className="pr-chartbar">
-                <button type="button" className="pr-play" onClick={() => setGame((current) => (current ? { ...current, playing: !current.playing } : current))}>
+                <button
+                  type="button"
+                  className="pr-play"
+                  onClick={() => {
+                    setReplay(null);
+                    setGame((current) => (current ? { ...current, playing: !current.playing } : current));
+                  }}
+                >
                   {game.playing ? "Pause" : "Play"}
                 </button>
                 <button
@@ -1093,6 +1107,19 @@ export function PracticeApp() {
               </div>
             ) : null}
             {game.phase === "play" ? (
+              <>
+              {replay ? (
+                <div className="pr-replay" role="status">
+                  <span>
+                    <b>Replaying trade #{replay.trade}</b>
+                    {replayTrip ? ` (${replayTrip.ticker}, in at ${clock(session.day.start + replayTrip.open * 60)}${replayTrip.close !== null ? `, out at ${clock(session.day.start + replayTrip.close * 60)}` : ""})` : ""} · chart at{" "}
+                    {clock(session.day.start + viewCursor * 60)}. Press <b>Step</b> to add one candle.
+                  </span>
+                  <button type="button" className="text-btn" onClick={() => setReplay(null)}>
+                    Back to live
+                  </button>
+                </div>
+              ) : null}
               <div ref={stageRef} className={full ? "pr-full" : chartH ? "pr-stage pr-stage-set" : "pr-stage"} style={!full && chartH ? { height: chartH } : undefined}>
                 <span className="pr-timer" aria-hidden="true" title="Market time · real time left in this candle">
                   <span className="pr-timer-clock">{liveTime}</span>
@@ -1102,14 +1129,14 @@ export function PracticeApp() {
                 <PracticeChart
                   ref={chartRef}
                   candles={candles as ChartCandle[]}
-                  markers={showTrades ? tradeMarks(game.fills ?? [], session.day.start, game.timeframe) : NO_MARKS}
-                  ticks={showTrades ? fillTicks(game.fills ?? [], session.day.start, game.timeframe) : []}
+                  markers={showTrades ? tradeMarks(viewFills, session.day.start, game.timeframe) : NO_MARKS}
+                  ticks={showTrades ? fillTicks(viewFills, session.day.start, game.timeframe) : []}
                   theme={theme}
                   priorClose={null}
                   costLines={costLines}
                   levels={levels}
                   vwap={vwap}
-                  seriesId={`TQQQ-${game.timeframe}`}
+                  seriesId={replay ? `TQQQ-${game.timeframe}-replay-${replay.trade}` : `TQQQ-${game.timeframe}`}
                   onScale={onScale}
                 />
                 {full ? (
@@ -1180,6 +1207,7 @@ export function PracticeApp() {
                   </div>
                 )}
               </div>
+              </>
             ) : null}
             {game.phase === "play" && !full ? (
               <>
@@ -1208,6 +1236,10 @@ export function PracticeApp() {
                     type="button"
                     className="text-btn"
                     onClick={() => {
+                      if (replay) {
+                        setReplay((current) => (current ? { ...current, minute: Math.min(current.minute + 1, game.cursor) } : current));
+                        return;
+                      }
                       clockRef.current = { at: Date.now(), applied: 0, speed: game.speed, drawn: 0 };
                       setGame((current) => (current ? run(current, stepMinute) : current));
                     }}
@@ -1249,7 +1281,18 @@ export function PracticeApp() {
                   <Stat label="Fees" value={formatCents(game.dayFees)} />
                   <Stat label="Slippage" value={formatCents(game.daySlippage)} />
                 </dl>
-                <TradeLog fills={game.fills ?? []} start={session.day.start} dayStart={game.dayStartEquity} />
+                <TradeLog
+                  fills={game.fills ?? []}
+                  start={session.day.start}
+                  dayStart={game.dayStartEquity}
+                  onReplay={(trade) => {
+                    const trip = tradeTrips(game.fills ?? []).trips[trade - 1];
+                    if (!trip) return;
+                    setGame((current) => (current ? { ...current, playing: false } : current));
+                    setReplay({ trade, minute: Math.max(0, trip.open - 3) });
+                    stageRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                />
                 <MoneySummary fills={game.fills ?? []} fees={game.dayFees} />
                 {game.positions[other].shares > 0 ? (
                   <p className="pr-note">
@@ -1516,7 +1559,7 @@ function MoneySummary({ fills, fees }: { fills: FillNote[]; fees: number }) {
 }
 
 /** Today's trades as a table: each sell's result, round-trip totals when a ticker is fully sold, and a running total. */
-function TradeLog({ fills, start, dayStart }: { fills: FillNote[]; start: number; dayStart: number }) {
+function TradeLog({ fills, start, dayStart, onReplay }: { fills: FillNote[]; start: number; dayStart: number; onReplay: (trade: number) => void }) {
   if (fills.length === 0) return null;
   const results = tradeResults(fills);
   const { numbers } = tradeTrips(fills);
@@ -1564,7 +1607,10 @@ function TradeLog({ fills, start, dayStart }: { fills: FillNote[]; start: number
               {result?.trip ? (
                 <tr className={`pr-logtrip ${tone(result.trip.dollars) ?? ""}`}>
                   <td colSpan={6}>
-                    Trade #{numbers[index]} closed, all {fill.ticker} sold: {pct(result.trip.pct)} · {dollars(result.trip.dollars)} on this trade
+                    Trade #{numbers[index]} closed, all {fill.ticker} sold: {pct(result.trip.pct)} · {dollars(result.trip.dollars)} on this trade{" "}
+                    <button type="button" className="text-btn pr-replaybtn" onClick={() => onReplay(numbers[index])}>
+                      ▶ Replay
+                    </button>
                   </td>
                 </tr>
               ) : null}

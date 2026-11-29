@@ -5,7 +5,66 @@ import type { IChartApi, IPriceLine, ISeriesApi, ISeriesMarkersPluginApi, LineSt
 import { clock, dollarWindow, growToInclude, priceWindow, seriesNeedsReset } from "@/lib/practice-path";
 
 export type ChartCandle = { t: number; o: number; h: number; l: number; c: number };
-export type ChartMark = { time: number; side: "buy" | "sell"; text?: string };
+export type ChartMark = { time: number; side: "buy" | "sell"; text?: string; id?: string; tip?: string };
+/** One fill, drawn as a short bar across its candle at the fill price. */
+export type FillTick = { time: number; price: number; side: "buy" | "sell" };
+const NO_TICKS: FillTick[] = [];
+const TRADE_COLORS = { buy: "#3d8bd9", sell: "#e3a33a" };
+
+/** Draws each fill as a short horizontal bar across its candle at the exact fill price. */
+class FillTicks {
+  private chart: IChartApi | null = null;
+  private series: ISeriesApi<"Candlestick"> | null = null;
+  private request: (() => void) | null = null;
+  ticks: FillTick[] = [];
+  attached(param: { chart: unknown; series: unknown; requestUpdate: () => void }) {
+    this.chart = param.chart as IChartApi;
+    this.series = param.series as ISeriesApi<"Candlestick">;
+    this.request = param.requestUpdate;
+  }
+  detached() {
+    this.chart = null;
+    this.series = null;
+    this.request = null;
+  }
+  set(ticks: FillTick[]) {
+    this.ticks = ticks;
+    this.request?.();
+  }
+  updateAllViews() {}
+  paneViews() {
+    return [
+      {
+        zOrder: () => "top" as const,
+        renderer: () => ({
+          draw: (target: { useBitmapCoordinateSpace: (fn: (scope: { context: CanvasRenderingContext2D; horizontalPixelRatio: number; verticalPixelRatio: number }) => void) => void }) => {
+            target.useBitmapCoordinateSpace((scope) => {
+              const chart = this.chart;
+              const series = this.series;
+              if (!chart || !series) return;
+              const ctx = scope.context;
+              const half = Math.max(4, chart.timeScale().options().barSpacing * 0.5);
+              const thick = Math.max(2, Math.round(2 * scope.verticalPixelRatio));
+              for (const tick of this.ticks) {
+                const x = chart.timeScale().timeToCoordinate(tick.time as UTCTimestamp);
+                const y = series.priceToCoordinate(tick.price);
+                if (x === null || y === null) continue;
+                const left = Math.round((x - half) * scope.horizontalPixelRatio);
+                const width = Math.round(2 * half * scope.horizontalPixelRatio);
+                const top = Math.round(y * scope.verticalPixelRatio - thick / 2);
+                // A dark edge keeps the bar readable on top of either candle color.
+                ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+                ctx.fillRect(left - 1, top - 1, width + 2, thick + 2);
+                ctx.fillStyle = TRADE_COLORS[tick.side];
+                ctx.fillRect(left, top, width, thick);
+              }
+            });
+          },
+        }),
+      },
+    ];
+  }
+}
 export type CostLine = { kind: "tqqq" | "sqqq"; price: number };
 const NO_COST_LINES: CostLine[] = [];
 /** A fixed level drawn across the chart with a tag on the price axis, like the prior close or pre-market high. */
@@ -24,7 +83,7 @@ function toBar(bar: ChartCandle) {
 
 function applyMarkers(
   marks: ISeriesMarkersPluginApi<Time> | null,
-  markerData: { time: UTCTimestamp; position: "belowBar" | "aboveBar"; shape: "arrowUp" | "arrowDown"; color: string; text: string; size?: number }[],
+  markerData: { time: UTCTimestamp; position: "belowBar" | "aboveBar"; shape: "arrowUp" | "arrowDown"; color: string; text: string; size?: number; id?: string }[],
   markerSig: { current: string },
   sig: string,
 ) {
@@ -117,10 +176,14 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
   levels?: LevelLine[];
   /** VWAP line, one point per candle; null hides it. */
   vwap?: VwapPoint[] | null;
+  /** Each fill as a bar across its candle at the fill price. */
+  ticks?: FillTick[];
   seriesId: string;
   /** Pixels per dollar on the price axis, reported whenever the view changes. */
   onScale?: (pxPerDollar: number) => void;
-}>(function PracticeChart({ candles, markers, theme, priorClose, costLines = NO_COST_LINES, levels = NO_LEVELS, vwap = null, seriesId, onScale }, ref) {
+}>(function PracticeChart({ candles, markers, theme, priorClose, costLines = NO_COST_LINES, levels = NO_LEVELS, vwap = null, ticks = NO_TICKS, seriesId, onScale }, ref) {
+  const ticksRef = useRef<FillTicks | null>(null);
+  const tipRef = useRef<HTMLDivElement | null>(null);
   const vwapRef = useRef<ISeriesApi<"Line"> | null>(null);
   const levelRef = useRef<{ lines: IPriceLine[]; sig: string; series: ISeriesApi<"Candlestick"> | null }>({ lines: [], sig: "", series: null });
   const host = useRef<HTMLDivElement>(null);
@@ -244,6 +307,27 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
         crosshairMarkerVisible: false,
         autoscaleInfoProvider: () => null,
       });
+      const fillTicks = new FillTicks();
+      series.attachPrimitive(fillTicks as never);
+      ticksRef.current = fillTicks;
+      // Hovering a numbered trade mark shows just that trade's gain or loss.
+      const tip = document.createElement("div");
+      tip.className = "pr-tradetip";
+      tip.hidden = true;
+      host.current.appendChild(tip);
+      tipRef.current = tip;
+      chart.subscribeCrosshairMove((param) => {
+        const id = typeof param.hoveredObjectId === "string" ? param.hoveredObjectId : "";
+        const mark = id ? latest.current.markers.find((entry) => entry.id === id) : undefined;
+        if (!mark?.tip || !param.point) {
+          tip.hidden = true;
+          return;
+        }
+        tip.textContent = mark.tip;
+        tip.hidden = false;
+        tip.style.left = `${Math.max(4, param.point.x + 12)}px`;
+        tip.style.top = `${Math.max(4, param.point.y - 30)}px`;
+      });
       chartRef.current = chart;
       seriesRef.current = series;
       marksRef.current = createSeriesMarkers(series, []);
@@ -259,6 +343,9 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
       chartRef.current = null;
       seriesRef.current = null;
       vwapRef.current = null;
+      ticksRef.current = null;
+      tipRef.current?.remove();
+      tipRef.current = null;
       levelRef.current = { lines: [], sig: "", series: null };
       marksRef.current = null;
       lineRef.current = null;
@@ -398,6 +485,12 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vwapSig, theme]);
 
+  const tickSig = ticks.map((tick) => `${tick.time}:${tick.price.toFixed(3)}:${tick.side}`).join("|");
+  useEffect(() => {
+    ticksRef.current?.set(ticks);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tickSig, theme]);
+
   return <div ref={host} className="pr-chart" />;
 });
 
@@ -425,8 +518,9 @@ function paint(
     time: mark.time as UTCTimestamp,
     position: mark.side === "buy" ? ("belowBar" as const) : ("aboveBar" as const),
     shape: mark.side === "buy" ? ("arrowUp" as const) : ("arrowDown" as const),
-    color: mark.side === "buy" ? getComputedStyle(document.documentElement).getPropertyValue("--up").trim() : getComputedStyle(document.documentElement).getPropertyValue("--down").trim(),
+    color: TRADE_COLORS[mark.side],
     text: mark.text ?? (mark.side === "buy" ? "B" : "S"),
+    ...(mark.id ? { id: mark.id } : {}),
     // Small, and always above or below the candle so it never covers the body.
     size: 0.6,
   }));

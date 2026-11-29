@@ -1845,3 +1845,5 @@ text.qz-mark-120 { fill: #d0607a; }
 .pr-logtrip.down td { color: var(--down); }
 @media (max-width: 640px) { .pr-logtable th, .pr-logtable td { padding: 5px 5px; font-size: 12px; } }
 .pr-moneytitle { margin: 8px 0 0; font-size: 15px; }
+.pr-chart { position: relative; }
+.pr-tradetip { position: absolute; z-index: 5; pointer-events: none; padding: 4px 8px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); color: var(--ink); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); }

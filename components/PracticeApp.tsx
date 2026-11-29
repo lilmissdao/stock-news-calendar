@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import market from "@/data/practice-market.json";
-import { PracticeChart, type ChartCandle, type ChartMark, type LevelLine, type PracticeChartHandle, type VwapPoint } from "@/components/PracticeChart";
+import { PracticeChart, type ChartCandle, type ChartMark, type FillTick, type LevelLine, type PracticeChartHandle, type VwapPoint } from "@/components/PracticeChart";
 import { PracticeHistory } from "@/components/PracticeHistory";
 import { MiniFiveChart } from "@/components/MiniFiveChart";
 import { addDayEntry, DAYLOG_KEY, deleteDayEntry, parseDayLog, type DayLog } from "@/lib/practice-daylog";
@@ -240,19 +240,46 @@ const TRADES_KEY = "snc-practice-trades:v1";
 function tradeMarks(fills: FillNote[], start: number, timeframe: string): ChartMark[] {
   const per = FRAME_MINUTES[timeframe];
   if (!per || !fills.length) return [];
-  const { numbers } = tradeTrips(fills);
-  const groups = new Map<string, { time: number; side: "buy" | "sell"; labels: string[] }>();
+  const { numbers, trips } = tradeTrips(fills);
+  const resultOf = (num: number) => {
+    const trip = trips[num - 1];
+    if (!trip || trip.close === null || !(trip.spent > 0) || !(trip.bought > 0)) return "open";
+    return pct(trip.got / trip.sold / (trip.spent / trip.bought) - 1);
+  };
+  const groups = new Map<string, { time: number; side: "buy" | "sell"; nums: number[]; labels: string[] }>();
   fills.forEach((fill, index) => {
     const time = start + Math.floor(fill.minute / per) * per * 60;
     const key = `${time}:${fill.side}`;
-    const group = groups.get(key) ?? { time, side: fill.side, labels: [] };
+    const group = groups.get(key) ?? { time, side: fill.side, nums: [], labels: [] };
     const label = `${numbers[index]}${fill.ticker === "SQQQ" ? " SQQQ" : ""}`;
-    if (!group.labels.includes(label)) group.labels.push(label);
+    if (!group.labels.includes(label)) {
+      group.labels.push(label);
+      group.nums.push(numbers[index]);
+    }
     groups.set(key, group);
   });
   return [...groups.values()]
     .sort((a, b) => a.time - b.time || (a.side === "buy" ? -1 : 1))
-    .map((group) => ({ time: group.time, side: group.side, text: `#${group.labels.join(",")}` }));
+    .map((group) => ({
+      time: group.time,
+      side: group.side,
+      text: `#${group.labels.join(",")}`,
+      id: `trade:${group.time}:${group.side}`,
+      tip: group.nums.map((num) => (group.nums.length > 1 ? `#${num} ${resultOf(num)}` : resultOf(num))).join(" · "),
+    }));
+}
+
+/** Each fill as a bar on its candle: TQQQ fills at their price, SQQQ fills at where TQQQ was at that moment. */
+function fillTicks(fills: FillNote[], start: number, timeframe: string): FillTick[] {
+  const per = FRAME_MINUTES[timeframe];
+  if (!per) return [];
+  return fills
+    .map((fill) => ({
+      time: start + Math.floor(fill.minute / per) * per * 60,
+      price: fill.ticker === "TQQQ" ? fill.price : fill.tqqqAt ?? 0,
+      side: fill.side,
+    }))
+    .filter((tick) => tick.price > 0);
 }
 const FRAME_MINUTES: Record<string, number> = { "1m": 1, "5m": 5, "15m": 15, "30m": 30 };
 
@@ -1050,6 +1077,7 @@ export function PracticeApp() {
                   ref={chartRef}
                   candles={candles as ChartCandle[]}
                   markers={showTrades ? tradeMarks(game.fills ?? [], session.day.start, game.timeframe) : NO_MARKS}
+                  ticks={showTrades ? fillTicks(game.fills ?? [], session.day.start, game.timeframe) : []}
                   theme={theme}
                   priorClose={null}
                   costLines={costLines}

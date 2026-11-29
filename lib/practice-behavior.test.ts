@@ -128,15 +128,20 @@ function tapeMovesAndMirrors() {
   const sqqq = { t: 0, o: 18.65, h: 18.8, l: 17.4, c: 17.9 };
   const up = subpath(tqqq, 11, 1);
   const down = subpath(sqqq, 11, -1);
-  const shape = sharedTape(11);
   assert.equal(up[0], tqqq.o);
   assert.equal(up[up.length - 1], tqqq.c);
   assert.equal(down[0], sqqq.o);
   assert.equal(down[down.length - 1], sqqq.c);
-  assert.equal(up[shape.hi], tqqq.h);
-  assert.equal(up[shape.lo], tqqq.l);
-  assert.equal(down[shape.hi], sqqq.l, "SQQQ mirrors the shared high");
-  assert.equal(down[shape.lo], sqqq.h, "SQQQ mirrors the shared low");
+  // Each minute plays out as several quicker moves, but the candle stays real: it tags the real high and low and
+  // never leaves them. (In play, SQQQ's path is TQQQ's mirrored: see mirroredPath.)
+  for (const [path, bar] of [[up, tqqq], [down, sqqq]] as const) {
+    assert.ok(Math.abs(Math.max(...path) - bar.h) < 1e-9, "tags the real high");
+    assert.ok(Math.abs(Math.min(...path) - bar.l) < 1e-9, "tags the real low");
+  }
+  // Busier: the price turns around many times inside the minute.
+  let turns = 0;
+  for (let i = 2; i < up.length; i += 1) if ((up[i] - up[i - 1]) * (up[i - 1] - up[i - 2]) < 0) turns += 1;
+  assert.ok(turns >= 30, `price should change direction often inside a minute (${turns})`);
   const cents = up.map((value) => Math.round(value * 100));
   let changes = 0;
   for (let i = 1; i < cents.length; i += 1) if (cents[i] !== cents[i - 1]) changes += 1;

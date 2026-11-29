@@ -531,7 +531,7 @@ export function subpath(bar: MinuteBar, seed: number, sign = 1, opening = false)
   const key = `${seed >>> 0}:${sign}:${opening ? 1 : 0}:${bar.o}:${bar.h}:${bar.l}:${bar.c}`;
   const hit = paths.get(key);
   if (hit) return hit;
-  const points = (opening && openingPath(bar, seed, sign >= 0 ? 1 : -1)) || makePath(bar, seed, sign >= 0 ? 1 : -1);
+  const points = (opening && openingPath(bar, seed, sign >= 0 ? 1 : -1)) || busyPath(bar, seed, sign >= 0 ? 1 : -1);
   if (paths.size > 48) paths.delete(paths.keys().next().value as string);
   paths.set(key, points);
   return points;
@@ -683,6 +683,63 @@ function runPath(bar: MinuteBar, seed: number, sign: number, plan: OpeningPlan, 
   // After the dip, never back past it.
   const dipAt = anchors.length === 4 ? plan.retreat : 0;
   for (let t = dipAt; t <= n; t += 1) points[t] = up ? Math.max(points[t], other) : Math.min(points[t], other);
+  return points;
+}
+
+/**
+ * How many quicker moves each minute plays out as. At 5 the price travels about as far per real second at 1x as
+ * the single candle shape did at 3x, while each candle still takes a real minute.
+ */
+export const MOVEMENT = 5;
+
+/**
+ * One minute as MOVEMENT shorter moves in a row. Each move is a full candle shape squeezed into its share of the
+ * minute; the first starts at the real open, the last ends at the real close, and one move each tags the real high
+ * and the real low, so the candle is unchanged.
+ */
+function busyPath(bar: MinuteBar, seed: number, sign: number): number[] {
+  const n = SUBTICKS;
+  const parts = MOVEMENT;
+  const low = Math.min(bar.l, bar.o, bar.c);
+  const high = Math.max(bar.h, bar.o, bar.c);
+  if (parts <= 1 || n % parts !== 0 || !(high - low > 1e-6)) return makePath(bar, seed, sign);
+  const rng = mulberry32((seed ^ 0x6a09e667) >>> 0);
+  // Where each move starts and ends: the real open, points inside the bar, the real close.
+  const stops = [bar.o];
+  for (let i = 1; i < parts; i += 1) stops.push(low + (high - low) * (0.15 + rng() * 0.7));
+  stops.push(bar.c);
+  // Which moves reach the real high and the real low.
+  const highPart = Math.floor(rng() * parts);
+  const lowPart = Math.floor(rng() * parts);
+  const step = n / parts;
+  const points: number[] = [];
+  for (let k = 0; k < parts; k += 1) {
+    const o = stops[k];
+    const c = stops[k + 1];
+    const top = Math.max(o, c);
+    const bottom = Math.min(o, c);
+    const h = k === highPart ? high : top + (high - top) * rng() * 0.6;
+    const l = k === lowPart ? low : bottom - (bottom - low) * rng() * 0.6;
+    const full = makePath({ t: bar.t, o, h, l, c }, (seed + 0x9e3779b9 * (k + 1)) >>> 0, sign);
+    // Squeeze the full shape into this move's share of the minute.
+    const from = points.length;
+    for (let i = k === 0 ? 0 : 1; i <= step; i += 1) points.push(full[Math.round((i * n) / step)]);
+    // Skipping points can step over the exact high or low tick, so set the nearest one to it.
+    // Only interior ticks: the minute's first and last ticks stay the real open and close.
+    const start = from + (k === 0 ? 1 : 0);
+    const end = points.length - (k === parts - 1 ? 1 : 0);
+    const pick = (best: (a: number, b: number) => boolean, skip: number) => {
+      let at = -1;
+      for (let i = start; i < end; i += 1) if (i !== skip && (at < 0 || best(points[i], points[at]))) at = i;
+      return at;
+    };
+    const hiAt = k === highPart ? pick((a, b) => a > b, -1) : -1;
+    if (hiAt >= 0) points[hiAt] = high;
+    const loAt = k === lowPart ? pick((a, b) => a < b, hiAt) : -1;
+    if (loAt >= 0) points[loAt] = low;
+  }
+  points[0] = bar.o;
+  points[n] = bar.c;
   return points;
 }
 

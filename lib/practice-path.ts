@@ -533,7 +533,12 @@ export function subpath(bar: MinuteBar, seed: number, sign = 1, opening = false)
   const key = `${seed >>> 0}:${sign}:${opening ? 1 : 0}:${bar.o}:${bar.h}:${bar.l}:${bar.c}`;
   const hit = paths.get(key);
   if (hit) return hit;
-  const points = (opening && openingPath(bar, seed, sign >= 0 ? 1 : -1)) || busyPath(bar, seed, sign >= 0 ? 1 : -1);
+  const dir = sign >= 0 ? 1 : -1;
+  // The 9:30 candle moves fastest: its opening shape (or many quick moves) with fast back-and-forth on top.
+  const plan = opening ? openingPlan(seed) : null;
+  const points = opening
+    ? openingBusy(openingPath(bar, seed, dir) ?? busyPath(bar, seed, dir, OPENING_MOVEMENT), bar, seed, plan ? [plan.spike, plan.retreat] : [])
+    : busyPath(bar, seed, dir);
   if (paths.size > 48) paths.delete(paths.keys().next().value as string);
   paths.set(key, points);
   return points;
@@ -689,19 +694,50 @@ function runPath(bar: MinuteBar, seed: number, sign: number, plan: OpeningPlan, 
 }
 
 /**
- * How many quicker moves each minute plays out as. At 12 the price travels about $0.04 per real second at 1x
- * (what 2x looked like with 5 moves), while each candle still takes a real minute.
+ * How many quicker moves each minute after 9:30 plays out as. At 8 the price travels about $0.03 per real second at
+ * 1x, while each candle still takes a real minute.
  */
-export const MOVEMENT = 12;
+export const MOVEMENT = 8;
+/** The 9:30 candle is the busiest of the day: this many quick moves when it has no special opening shape. */
+export const OPENING_MOVEMENT = 30;
+
+/**
+ * Fast back-and-forth laid over the 9:30 candle's path: a wiggle that changes direction about every 2 seconds, fading
+ * in and out at the minute's ends. It stays inside the real high and low, and the ticks where the path touches them
+ * are left alone, so the candle is unchanged.
+ */
+function openingBusy(path: number[], bar: MinuteBar, seed: number, keep: number[] = []): number[] {
+  const n = path.length - 1;
+  const low = Math.min(bar.l, bar.o, bar.c);
+  const high = Math.max(bar.h, bar.o, bar.c);
+  const span = high - low;
+  if (!(span > 1e-6) || n < 2) return path;
+  const rng = mulberry32((seed ^ 0x3c6ef372) >>> 0);
+  const knots = OPENING_MOVEMENT;
+  const marks = Array.from({ length: knots + 1 }, (_, i) => (i === 0 || i === knots ? 0 : rng() * 2 - 1));
+  const amp = span * 0.18;
+  const out = path.slice();
+  for (let t = 1; t < n; t += 1) {
+    if (Math.abs(path[t] - high) < 1e-9 || Math.abs(path[t] - low) < 1e-9) continue;
+    const x = (t / n) * knots;
+    const k = Math.floor(x);
+    // The opening shape's key moments (the spike and its retreat) stay exact, with the wiggle fading around them.
+    const near = keep.reduce((closest, at) => Math.min(closest, Math.abs(t - at)), Infinity);
+    const fade = Math.min(1, near / 8);
+    const wiggle = (marks[k] + (marks[Math.min(knots, k + 1)] - marks[k]) * (x - k)) * fade;
+    // Keep a hair inside the extremes so only the real touches print the high and low.
+    out[t] = Math.min(high - 1e-4, Math.max(low + 1e-4, path[t] + wiggle * amp));
+  }
+  return out;
+}
 
 /**
  * One minute as MOVEMENT shorter moves in a row. Each move is a full candle shape squeezed into its share of the
  * minute; the first starts at the real open, the last ends at the real close, and one move each tags the real high
  * and the real low, so the candle is unchanged.
  */
-function busyPath(bar: MinuteBar, seed: number, sign: number): number[] {
+function busyPath(bar: MinuteBar, seed: number, sign: number, parts = MOVEMENT): number[] {
   const n = SUBTICKS;
-  const parts = MOVEMENT;
   const low = Math.min(bar.l, bar.o, bar.c);
   const high = Math.max(bar.h, bar.o, bar.c);
   if (parts <= 1 || n % parts !== 0 || !(high - low > 1e-6)) return makePath(bar, seed, sign);

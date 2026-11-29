@@ -2,7 +2,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import type { IChartApi, IPriceLine, ISeriesApi, ISeriesMarkersPluginApi, LineStyle, LogicalRange, Time, UTCTimestamp } from "lightweight-charts";
-import { clock, growToInclude, priceWindow, seriesNeedsReset } from "@/lib/practice-path";
+import { clock, dollarWindow, growToInclude, priceWindow, seriesNeedsReset } from "@/lib/practice-path";
 
 export type ChartCandle = { t: number; o: number; h: number; l: number; c: number };
 export type ChartMark = { time: number; side: "buy" | "sell" };
@@ -85,7 +85,10 @@ function holdApply(applying: { current: boolean }, run: () => void) {
 
 function fitNow(chart: IChartApi, candles: ChartCandle[], host: HTMLElement | null, applying: { current: boolean }) {
   const scale = chart.priceScale("right");
-  const window = priceWindow(candles);
+  const recent = candles.slice(-20);
+  const window = recent.length
+    ? dollarWindow(Math.min(...recent.map((bar) => bar.l)), Math.max(...recent.map((bar) => bar.h)), recent[recent.length - 1].c)
+    : null;
   holdApply(applying, () => {
     chart.timeScale().applyOptions({ barSpacing: 16, rightOffset: 5, minBarSpacing: 8 });
     if (window) {
@@ -211,10 +214,13 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
         wickUpColor: pick("--up"),
         wickDownColor: pick("--down"),
         borderVisible: false,
-        autoscaleInfoProvider: () => {
+        // Always a $1 range, top to bottom, around the candles in view.
+        autoscaleInfoProvider: (base: () => { priceRange: { minValue: number; maxValue: number } | null } | null) => {
           const data = latest.current.candles;
-          const window = priceWindow(data);
-          if (!window) return null;
+          if (!data.length) return null;
+          const seen = base()?.priceRange;
+          const last = data[data.length - 1].c;
+          const window = dollarWindow(seen?.minValue ?? last, seen?.maxValue ?? last, last);
           return { priceRange: { minValue: window.from, maxValue: window.to } };
         },
       });

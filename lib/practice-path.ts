@@ -237,6 +237,23 @@ export function priceWindow(bars: { h: number; l: number; o?: number; c?: number
   return { from: low - pad, to: high + pad };
 }
 
+/** The practice chart always shows this many dollars from the bottom of the price axis to the top. */
+export const PRICE_SPAN = 1;
+
+/**
+ * A $1 price window: centered on the candles in view when they fit in $1, otherwise centered on the latest price so
+ * the live candle stays on screen.
+ */
+export function dollarWindow(low: number, high: number, last: number): PriceWindow {
+  const half = PRICE_SPAN / 2;
+  const fits = Number.isFinite(low) && Number.isFinite(high) && high - low <= PRICE_SPAN;
+  let mid = fits ? (low + high) / 2 : last;
+  if (!Number.isFinite(mid)) mid = last;
+  // Keep the latest price inside, with a little room at the edges.
+  if (Number.isFinite(last)) mid = Math.min(last + half - 0.05, Math.max(last - half + 0.05, mid));
+  return { from: mid - half, to: mid + half };
+}
+
 /** A price range widened to include the bar with a little headroom, or null when the bar already fits. */
 export function growToInclude(range: PriceWindow, bar: { h: number; l: number }): PriceWindow | null {
   const low = Math.min(range.from, range.to);

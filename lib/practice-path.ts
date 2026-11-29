@@ -339,8 +339,6 @@ const TAPE = {
   rightAt: [20, 33, 50, 57, 60],
   /** Share of candles that print the wrong wick first. */
   wrongFirst: 0.87,
-  /** A wrong-side wick smaller than this share of the range prints as a quick blip instead of a visit. */
-  blipWick: 0.12,
   /** Travel trims so a 1-second sample of the game matches the real per-second tape (which misses sub-second moves). */
   trim: 0.6,
   openingTrim: 0.72,
@@ -397,9 +395,9 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean): number[] {
     [0, bar.o],
     [secs, bar.c],
   ]);
-  // A tiny wrong-side wick is usually a quick blip in the real tape, under a second, rather than a visit.
-  const blip = tWrong > 0 && Math.abs(bar.o - wrong) < range * TAPE.blipWick;
-  if (!blip && !anchors.has(tWrong)) anchors.set(tWrong, wrong);
+  // The wrong-side wick is reached at the same even pace as the rest of the candle (a quick jab to it read as a
+  // sudden burst of speed).
+  if (tWrong > 0 && !anchors.has(tWrong)) anchors.set(tWrong, wrong);
   if (!anchors.has(tRight)) anchors.set(tRight, right);
   const knots = [...anchors.entries()].sort((a, b) => a[0] - b[0]);
   // How far the price travels this minute, from real candles of the same size.
@@ -414,13 +412,28 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean): number[] {
     const sum = weights.reduce((acc, value) => acc + value, 0);
     return weights.map((value) => (total * value) / sum);
   };
-  for (let k = 0; k < knots.length - 1; k += 1) {
-    const [t0, p0] = knots[k];
+  const legTravel = knots.slice(0, -1).map(([t0, p0], k) => {
     const [t1, p1] = knots[k + 1];
-    const ticks = (t1 - t0) * per;
+    return Math.max(Math.abs(p1 - p0), (target * (t1 - t0)) / secs, (t1 - t0) * TAPE.minSpeed);
+  });
+  // Each stretch gets time in proportion to the ground it covers, so the pace stays even through the candle rather
+  // than crawling in one stretch and racing in the next. The order of the high and low is kept.
+  const allTravel = legTravel.reduce((acc, value) => acc + value, 0);
+  const at = [0];
+  let covered = 0;
+  legTravel.forEach((value, k) => {
+    covered += value;
+    const left = legTravel.length - 1 - k;
+    const want = k === legTravel.length - 1 ? n : Math.round((n * covered) / allTravel);
+    at.push(Math.max(at[k] + 2, Math.min(n - 2 * left, want)));
+  });
+  for (let k = 0; k < knots.length - 1; k += 1) {
+    const p0 = knots[k][1];
+    const p1 = knots[k + 1][1];
+    const ticks = at[k + 1] - at[k];
     const net = p1 - p0;
     const sign = net > 0 ? 1 : net < 0 ? -1 : rng() < 0.5 ? 1 : -1;
-    const travel = Math.max(Math.abs(net), (target * (t1 - t0)) / secs, (t1 - t0) * TAPE.minSpeed);
+    const travel = legTravel[k];
     const back = (travel - Math.abs(net)) / 2;
     const pullbacks = back < 0.004 ? 0 : Math.max(1, Math.round(back / (TAPE.swing * (0.6 + 0.8 * rng()))));
     const forward = split(Math.abs(net) + back, pullbacks + 1);
@@ -447,18 +460,9 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean): number[] {
       const f = Math.min(1, (i - segStart) / Math.max(1e-9, segEnd - segStart));
       let value = base + moves[segment] * f;
       for (let bounce = 0; bounce < 6 && (value > high || value < low); bounce += 1) value = value > high ? 2 * high - value : 2 * low - value;
-      points[t0 * per + i] = Math.min(high, Math.max(low, value));
+      points[at[k] + i] = Math.min(high, Math.max(low, value));
     }
-    points[t1 * per] = p1;
-  }
-  if (blip) {
-    // A quick there-and-back to the real wrong-side wick, over about half a second, inside the second it printed.
-    const second = Math.max(1, Math.min(secs, tWrong));
-    const peak = (second - 1) * per + 3 + Math.floor(rng() * (per - 5));
-    [0.45, 0.8, 1, 0.8, 0.45].forEach((weight, i) => {
-      const t = peak - 2 + i;
-      points[t] += (wrong - points[t]) * weight;
-    });
+    points[at[k + 1]] = p1;
   }
   points[0] = bar.o;
   points[n] = bar.c;

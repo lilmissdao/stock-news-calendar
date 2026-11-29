@@ -16,8 +16,8 @@ import {
   type Ticker,
 } from "./practice-trade";
 
-export type Speed = 1 | 2 | 5 | 15;
-export const SPEEDS: Speed[] = [1, 2, 5, 15];
+export type Speed = 1 | 2 | 3 | 5 | 15;
+export const SPEEDS: Speed[] = [1, 2, 3, 5, 15];
 const CANDLE_MS = REAL_CANDLE_MS;
 
 /** Milliseconds between live sub-ticks, slowed by PLAYBACK_PACE. */

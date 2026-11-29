@@ -82,49 +82,66 @@ function toBar(bar: ChartCandle) {
 }
 
 type Bar = ReturnType<typeof toBar>;
-type Tween = { bar: Bar; from: number; shown: number; start: number; duration: number; last: number; frame: number };
-const tweens = new WeakMap<object, Tween>();
+type Follow = { bar: Bar; x: number; v: number; high: number; low: number; last: number; frame: number };
+const follows = new WeakMap<object, Follow>();
+// The price axis each chart is holding still (see autoscaleInfoProvider).
+const axes = new WeakMap<object, { from: number; to: number }>();
+// How quickly the drawn candle follows the game's price: a critically damped spring, about a sixth of a second behind, so it is always in motion.
+const FOLLOW_RATE = 13;
 
-/** Stops any glide on the forming candle (when the whole series is redrawn). */
+/** Stops the forming candle's follow (when the whole series is redrawn). */
 function stopTween(series: ISeriesApi<"Candlestick">) {
-  const tween = tweens.get(series);
-  if (tween?.frame) window.cancelAnimationFrame(tween.frame);
-  tweens.delete(series);
+  const follow = follows.get(series);
+  if (follow?.frame) window.cancelAnimationFrame(follow.frame);
+  follows.delete(series);
 }
 
 /**
- * Draws the forming candle gliding to its new price over the time since the last update, at the screen's frame rate,
- * instead of hopping there in one step a few times a second. The candle's real high and low are drawn as they're
- * reached, and every update still lands exactly on the game's price.
+ * Draws the forming candle smoothly following the game's price at the screen's frame rate, like a light spring, so
+ * it never hops or changes speed abruptly between the game's updates. The wick grows smoothly to the real high and
+ * low, and the candle lands exactly on the game's price when it settles or the next candle starts.
  */
 function glideTo(series: ISeriesApi<"Candlestick">, bar: Bar) {
   const now = performance.now();
-  const prior = tweens.get(series);
-  if (prior?.frame) window.cancelAnimationFrame(prior.frame);
+  const prior = follows.get(series);
   if (!prior || prior.bar.time !== bar.time) {
-    // A new candle (or the first): finish the previous one exactly, then start this one where it is.
+    if (prior?.frame) window.cancelAnimationFrame(prior.frame);
     if (prior && prior.bar.time < bar.time) series.update(prior.bar);
     series.update(bar);
-    tweens.set(series, { bar, from: bar.close, shown: bar.close, start: now, duration: 0, last: now, frame: 0 });
+    follows.set(series, { bar, x: bar.close, v: 0, high: bar.high, low: bar.low, last: now, frame: 0 });
     return;
   }
-  const duration = Math.max(40, Math.min(260, now - prior.last));
-  const tween: Tween = { bar, from: prior.shown, shown: prior.shown, start: now, duration, last: now, frame: 0 };
-  const held = { high: prior.bar.high, low: prior.bar.low };
-  tweens.set(series, tween);
+  prior.bar = bar;
+  if (prior.frame) return;
+  prior.last = now;
+  const follow = prior;
   const step = () => {
-    const progress = Math.min(1, (performance.now() - tween.start) / tween.duration);
-    tween.shown = tween.from + (bar.close - tween.from) * progress;
-    const done = progress >= 1;
+    const time = performance.now();
+    const dt = Math.min(0.05, (time - follow.last) / 1000);
+    follow.last = time;
+    const target = follow.bar;
+    const w = FOLLOW_RATE;
+    follow.v += (w * w * (target.close - follow.x) - 2 * w * follow.v) * dt;
+    follow.x += follow.v * dt;
+    const catchUp = Math.min(1, dt * w);
+    follow.high = Math.max(follow.x, follow.high + (target.high - follow.high) * catchUp);
+    follow.low = Math.min(follow.x, follow.low + (target.low - follow.low) * catchUp);
+    const settled = Math.abs(target.close - follow.x) < 1e-4 && Math.abs(follow.v) < 1e-3 && Math.abs(target.high - follow.high) < 1e-4 && Math.abs(target.low - follow.low) < 1e-4;
+    if (settled) {
+      follow.x = target.close;
+      follow.v = 0;
+      follow.high = target.high;
+      follow.low = target.low;
+    }
     try {
-      series.update(done ? bar : { ...bar, close: tween.shown, high: Math.max(held.high, tween.shown), low: Math.min(held.low, tween.shown) });
+      series.update(settled ? target : { ...target, close: follow.x, high: Math.max(follow.high, follow.x), low: Math.min(follow.low, follow.x) });
     } catch {
-      tweens.delete(series);
+      follows.delete(series);
       return;
     }
-    tween.frame = done ? 0 : window.requestAnimationFrame(step);
+    follow.frame = settled ? 0 : window.requestAnimationFrame(step);
   };
-  step();
+  follow.frame = window.requestAnimationFrame(step);
 }
 
 function applyMarkers(
@@ -340,7 +357,17 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
           if (!data.length) return null;
           const seen = base()?.priceRange;
           const last = data[data.length - 1].c;
+          const bar = data[data.length - 1];
+          // Hold the axis still while the forming candle stays comfortably inside it, so the chart doesn't shift
+          // every time the candle makes a new high or low; move it only when the price nears the top or bottom.
+          const held = host.current ? axes.get(host.current) : undefined;
+          if (held) {
+            const room = (held.to - held.from) * 0.06;
+            const coversView = !seen || (seen.minValue >= held.from && seen.maxValue <= held.to) || seen.maxValue - seen.minValue > held.to - held.from;
+            if (coversView && bar.h <= held.to - room && bar.l >= held.from + room) return { priceRange: { minValue: held.from, maxValue: held.to } };
+          }
           const window = dollarWindow(seen?.minValue ?? last, seen?.maxValue ?? last, last);
+          if (host.current) axes.set(host.current, window);
           return { priceRange: { minValue: window.from, maxValue: window.to } };
         },
       });
@@ -578,6 +605,7 @@ function paint(
       line.current = null;
     }
     stopTween(series);
+    if (host) axes.delete(host);
     series.setData(candles.map(toBar));
     applyMarkers(marks, markerData, markerSig, sig);
     const window = priceWindow(candles);

@@ -440,7 +440,7 @@ export function PracticeApp() {
   /** Why the last hotkey order didn't go through, shown under the ticker for a few seconds. */
   const [orderNote, setOrderNote] = useState<string | null>(null);
   /** The chart-order bar that pops up where the chart was clicked: that price and its height in the chart. */
-  const [ticket, setTicket] = useState<{ price: number; y: number } | null>(null);
+  const [ticket, setTicket] = useState<{ price: number; y: number; when: "below" | "above" } | null>(null);
   const lastOrder = useRef<{ order: WorkingOrder | undefined; fills: number }>({ order: undefined, fills: 0 });
   const gameRef = useRef<GameState | null>(null);
   const realisticRef = useRef(true);
@@ -636,10 +636,11 @@ export function PracticeApp() {
     const before = lastOrder.current;
     const now = { order: game?.order, fills: game?.fills.length ?? 0 };
     lastOrder.current = now;
-    if (!before.order || now.order || !game || now.fills <= before.fills) return;
+    if (!before.order || !game || now.fills <= before.fills) return;
     const fill = game.fills[game.fills.length - 1];
     const name = `${before.order.side === "buy" ? "Buy" : "Sell"} ${before.order.kind}`;
-    setOrderNote(`${name} filled: ${fill.side === "buy" ? "bought" : "sold"} ${fill.shares} ${fill.ticker} at ${formatCents(fill.price)}${fill.ticker === "SQQQ" && fill.tqqqAt ? ` (TQQQ ${formatCents(fill.tqqqAt)})` : ""}.`);
+    const what = `${fill.side === "buy" ? "bought" : "sold"} ${fill.shares} ${fill.ticker} at ${formatCents(fill.price)}${fill.ticker === "SQQQ" && fill.tqqqAt ? ` (TQQQ ${formatCents(fill.tqqqAt)})` : ""}`;
+    setOrderNote(now.order ? `${name} partly filled: ${what}. The price only touched your limit; the rest is still working.` : `${name} filled: ${what}.`);
   }, [game?.order, game?.fills.length]);
 
   useEffect(() => {
@@ -874,8 +875,20 @@ export function PracticeApp() {
       return;
     }
     const trigger = Math.round(spot.price * 100) / 100;
-    const when = trigger < at.TQQQ ? "below" : "above";
-    const order: WorkingOrder = { ticker, side, kind: orderKind(ticker, side, when), trigger, when, slip: fillCostPerShare(snapshot.cursor, realisticRef.current) };
+    // The order is exactly what its button said: limit or stop as of when the bar opened, even if the price has moved since.
+    const when = spot.when;
+    const kind = orderKind(ticker, side, when);
+    // A limit the market has already passed fills at once at the market; otherwise it joins the line at its price.
+    const past = when === "below" ? at.TQQQ <= trigger : at.TQQQ >= trigger;
+    const order: WorkingOrder = {
+      ticker,
+      side,
+      kind,
+      trigger,
+      when,
+      slip: fillCostPerShare(snapshot.cursor, realisticRef.current),
+      ...(kind === "limit" ? { queue: Math.random(), ...(past ? { marketable: true } : {}) } : {}),
+    };
     setOrderNote(null);
     setGame((state) => (state && state.phase === "play" && !state.order ? { ...state, order } : state));
   }
@@ -1342,7 +1355,7 @@ export function PracticeApp() {
                       setOrderNote("You have a working order on the chart. Cancel it first to place another.");
                       return;
                     }
-                    setTicket({ price, y });
+                    setTicket({ price, y, when: price < quote.TQQQ ? "below" : "above" });
                   }}
                   orderLine={
                     game.order
@@ -1359,7 +1372,7 @@ export function PracticeApp() {
                     price={ticket.price}
                     y={ticket.y}
                     ticker={game.ticker}
-                    below={ticket.price < quote.TQQQ}
+                    below={ticket.when === "below"}
                     canSell={game.positions[game.ticker].shares > 0}
                     onPlace={placeOrder}
                     onClose={() => setTicket(null)}
@@ -1431,6 +1444,7 @@ export function PracticeApp() {
                       <div className="pr-working" role="status">
                         <span>
                           <b>Working:</b> {game.order.side === "buy" ? "Buy" : "Sell"} {game.order.ticker} {game.order.kind} · 100% · when TQQQ hits {formatCents(game.order.trigger)}
+{game.order.filled ? ` · ${game.order.filled} sh filled, rest working` : ""}
                         </span>
                         <button type="button" className="text-btn" onClick={cancelOrder}>
                           Cancel order
@@ -1462,6 +1476,7 @@ export function PracticeApp() {
                   <div className="pr-working" role="status">
                     <span>
                       <b>Working:</b> {game.order.side === "buy" ? "Buy" : "Sell"} {game.order.ticker} {game.order.kind} · 100% · when TQQQ hits {formatCents(game.order.trigger)}
+{game.order.filled ? ` · ${game.order.filled} sh filled, rest working` : ""}
                     </span>
                     <button type="button" className="text-btn" onClick={cancelOrder}>
                       Cancel order

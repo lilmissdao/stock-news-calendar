@@ -651,5 +651,33 @@ console.log("practice behavior ok");
   const later = stepMinute(far, tq, sq, day.date, 0);
   assert.ok(later.order, "still working when the price never gets there");
   assert.equal(restartDay(later).order, undefined, "Reset clears a working order");
+  // A sell limit whose price the market is already above fills right away, at the better market price, with no slippage.
+  const bought = tradeForBuys({ ...base, cursor: 1, tick: 0 }, "TQQQ", "buy", 1, tq[1].o);
+  const passed = { ...bought, order: { ticker: "TQQQ" as const, side: "sell" as const, kind: "limit" as const, trigger: 1, when: "above" as const, slip: 0.02, marketable: true } };
+  const sold = engineForOrders.tickForward(passed, tq, sq, day.date, 0);
+  assert.equal(sold.order, undefined, "filled at once");
+  const sale = sold.fills[sold.fills.length - 1];
+  assert.ok(sale.price > 1, "at the market price, not the far-off limit");
+  assert.equal(sale.slippage, 0, "limit orders pay no slippage");
+  // A buy limit the price only touches (its exact low) and then leaves: the place in line decides.
+  const touchMinute = tq.findIndex((bar, i) => i > 2 && bar.o - bar.l > 0.05 && bar.c - bar.l > 0.03);
+  assert.ok(touchMinute > 0, "a minute that dips and comes back");
+  const exactLow = tq[touchMinute].l;
+  const touchOnly = (queue: number) => {
+    let s2: GameState = { ...base, cursor: touchMinute, tick: 0, order: { ticker: "TQQQ", side: "buy", kind: "limit", trigger: exactLow, when: "below", slip: 0, queue } };
+    s2 = stepMinute(s2, tq, sq, day.date, 0);
+    return s2;
+  };
+  const none = touchOnly(0.1);
+  assert.equal(none.fills.length, 0, "back of the line: a touch doesn't fill");
+  assert.ok(none.order, "and the order keeps working");
+  const partial = touchOnly(0.5);
+  assert.equal(partial.fills.length, 1, "middle of the line: part fills");
+  assert.ok(partial.order && (partial.order.filled ?? 0) > 0, "the rest keeps working");
+  assert.equal(partial.fills[0].price, exactLow, "at the limit");
+  assert.ok(partial.cash > partial.fills[0].price * 10, "not all the cash went in");
+  const full = touchOnly(0.9);
+  assert.equal(full.order, undefined, "front of the line: all of it fills");
+  assert.ok(full.cash < exactLow, "100% in");
   console.log("chart orders ok");
 }

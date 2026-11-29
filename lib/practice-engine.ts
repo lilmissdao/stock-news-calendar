@@ -74,7 +74,18 @@ export type WorkingOrder = {
   /** Trigger when TQQQ is at or below the price ("below") or at or above it ("above"). */
   when: "below" | "above";
   slip: number;
+  /** Limits: the price was already past the limit when it was placed, so it fills at once at the market. */
+  marketable?: boolean;
+  /** Limits: where this order sits in line at its price, 0 (front) to 1 (back). Decides fills when the price only touches it. */
+  queue?: number;
+  /** Limits: the price has reached the limit without trading through it yet. */
+  touched?: boolean;
+  /** Shares filled so far (a partly filled limit keeps working for the rest). */
+  filled?: number;
 };
+
+/** A limit that only gets touched: about a third of the time nothing fills, a third part of it, a third all of it. */
+export const TOUCH_FILL = { none: 0.35, partial: 0.7 };
 
 /** Limit or stop, from where the order sits: buying on a drop in the ticker is a limit, buying on a rise a stop. */
 export function orderKind(ticker: Ticker, side: "buy" | "sell", when: "below" | "above"): "limit" | "stop" {
@@ -406,18 +417,43 @@ function fillOrder(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[], date:
   const order = state.order;
   if (!order || state.phase !== "play") return state;
   const prices = livePrices(state, tqqq, sqqq);
-  const hit = order.when === "below" ? prices.t <= order.trigger : prices.t >= order.trigger;
-  if (!hit) return state;
   const quote = order.ticker === "TQQQ" ? prices.t : prices.s;
-  const price =
-    order.kind === "limit"
-      ? order.ticker === "TQQQ"
-        ? order.trigger
-        : quote
-      : order.side === "buy"
-        ? quote + order.slip
-        : Math.max(0.01, quote - order.slip);
-  return trade({ ...state, order: undefined }, order.ticker, order.side, 1, price, date, order.kind === "stop" ? order.slip : 0, prices.t);
+  // How far TQQQ is past the order's price, in dollars (negative: not there yet).
+  const through = order.when === "below" ? order.trigger - prices.t : prices.t - order.trigger;
+  if (order.kind === "stop") {
+    if (through < 0) return state;
+    // A stop becomes a market order: it pays the spread and slippage.
+    const price = order.side === "buy" ? quote + order.slip : Math.max(0.01, quote - order.slip);
+    return trade({ ...state, order: undefined }, order.ticker, order.side, 1, price, date, order.slip, prices.t);
+  }
+  // Limits never pay the spread. The fill price is the limit (for SQQQ, its price when TQQQ is at the limit).
+  const atLimit = order.ticker === "TQQQ" ? order.trigger : quote;
+  const fillAll = (price: number) => trade({ ...state, order: undefined }, order.ticker, order.side, 1, price, date, 0, prices.t);
+  if (order.marketable) {
+    // Already past the limit when placed: fills at once, at the market, which is better than the limit.
+    return fillAll(order.ticker === "TQQQ" ? (order.side === "buy" ? Math.min(order.trigger, quote) : Math.max(order.trigger, quote)) : quote);
+  }
+  // Traded through by a cent or more: everyone at the limit gets filled.
+  if (through >= 0.01) return fillAll(atLimit);
+  // Reached the limit but not through it: wait and see.
+  if (through >= 0) return order.touched ? state : { ...state, order: { ...order, touched: true } };
+  // Touched, then pulled a cent away without trading through: whether it fills depends on the place in line.
+  if (!order.touched || through > -0.01) return state;
+  const queue = order.queue ?? 0.5;
+  const nextQueue = (queue * 7.31 + 0.381) % 1;
+  if (queue < TOUCH_FILL.none) return { ...state, order: { ...order, touched: false, queue: nextQueue } };
+  if (queue >= TOUCH_FILL.partial) return fillAll(atLimit);
+  // Part of it fills (20–80%); the rest stays working at the same price.
+  const share = 0.2 + ((queue - TOUCH_FILL.none) / (TOUCH_FILL.partial - TOUCH_FILL.none)) * 0.6;
+  const whole =
+    order.side === "buy"
+      ? Math.floor(Math.min(state.cash, state.cash + state.positions[order.ticker].shares * atLimit) / atLimit)
+      : state.positions[order.ticker].shares;
+  const part = Math.max(1, Math.floor(whole * share));
+  if (part >= whole) return fillAll(atLimit);
+  const traded = trade(state, order.ticker, order.side, { shares: part }, atLimit, date, 0, prices.t);
+  if (traded === state) return { ...state, order: undefined };
+  return { ...traded, order: { ...order, touched: false, queue: nextQueue, filled: (order.filled ?? 0) + part } };
 }
 
 export function stepMinute(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[], date: string, hold: number): GameState {

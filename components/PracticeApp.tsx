@@ -55,12 +55,13 @@ import { fillCostPerShare, slippedPrice, type FillNote, type Ticker } from "@/li
 const REALISTIC_KEY = "snc-practice-realistic";
 const STORAGE_KEY = "snc-practice:v1";
 const CHART_KEY = "snc-practice-chart-h";
-const PRESET_KEY = "snc-practice-hotkey-shares";
+/** Hotkey size as a percent: of cash for Shift+B buys, of the shares held for Shift+S sells. */
+const PRESET_KEY = "snc-practice-hotkey-pct";
 const DEFAULT_PRESET = 100;
 
 function coercePreset(raw: unknown): number {
-  const value = Math.floor(Number(raw));
-  return Number.isFinite(value) && value >= 1 ? Math.min(value, 1_000_000) : DEFAULT_PRESET;
+  const value = Math.round(Number(raw));
+  return Number.isFinite(value) && value >= 1 ? Math.min(value, 100) : DEFAULT_PRESET;
 }
 
 /** True when the key press is meant for a text box, so hotkeys stay out of the way. */
@@ -455,7 +456,7 @@ export function PracticeApp() {
     }
   }, []);
 
-  // Robinhood Legend–style hotkeys: Shift+B buy preset, Shift+S sell preset, Shift+Alt+F or Ctrl+Alt+F close all.
+  // Robinhood Legend–style hotkeys: Shift+B buy the preset % of cash, Shift+S sell the preset % of shares held, Shift+Alt+F or Ctrl+Alt+F close all.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.repeat || typingInField(event.target)) return;
@@ -468,10 +469,10 @@ export function PracticeApp() {
         keys.flatten();
       } else if (plainShift && event.code === "KeyB") {
         event.preventDefault();
-        keys.act("buy", { shares: keys.preset });
+        keys.act("buy", keys.preset / 100);
       } else if (plainShift && event.code === "KeyS") {
         event.preventDefault();
-        keys.act("sell", { shares: keys.preset });
+        keys.act("sell", keys.preset / 100);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -1391,26 +1392,37 @@ function HotkeyBar({ preset, onPreset }: { preset: number; onPreset: (value: num
   const commit = () => onPreset(Number(draft));
   return (
     <div className="pr-hotkeys">
-      <label>
-        Hotkey shares
-        <input
-          type="number"
-          inputMode="numeric"
-          min={1}
-          step={1}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              commit();
-              event.currentTarget.blur();
-            }
-          }}
-        />
-      </label>
+      <span className="pr-hotkeys-size">
+        Hotkey size
+        {[50, 100].map((value) => (
+          <button key={value} type="button" className="text-btn" aria-pressed={preset === value} onClick={() => onPreset(value)}>
+            {value}%
+          </button>
+        ))}
+        <label className="pr-hotkeys-pct">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={100}
+            step={1}
+            aria-label="Hotkey size in percent"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                commit();
+                event.currentTarget.blur();
+              }
+            }}
+          />
+          %
+        </label>
+      </span>
       <span className="pr-hotkeys-keys">
-        <kbd>Shift</kbd>+<kbd>B</kbd> buy · <kbd>Shift</kbd>+<kbd>S</kbd> sell · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd> or <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd> close all
+        <kbd>Shift</kbd>+<kbd>B</kbd> buy {preset}% of cash · <kbd>Shift</kbd>+<kbd>S</kbd> sell {preset}% of shares · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd> or{" "}
+        <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd> close all
       </span>
     </div>
   );

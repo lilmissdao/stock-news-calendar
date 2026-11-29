@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import market from "@/data/practice-market.json";
-import { PracticeChart, type ChartCandle, type ChartMark, type PracticeChartHandle } from "@/components/PracticeChart";
+import { PracticeChart, type ChartCandle, type ChartMark, type LevelLine, type PracticeChartHandle, type VwapPoint } from "@/components/PracticeChart";
 import { PracticeHistory } from "@/components/PracticeHistory";
 import { MiniFiveChart } from "@/components/MiniFiveChart";
 import { addDayEntry, DAYLOG_KEY, deleteDayEntry, parseDayLog, type DayLog } from "@/lib/practice-daylog";
@@ -69,7 +69,7 @@ function typingInField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT";
 }
-const BOOK = market as PracticeMarket;
+const BOOK = market as unknown as PracticeMarket;
 const SESSION_DATES = BOOK.days.map((day) => day.date);
 const FRAMES: Timeframe[] = ["1m", "5m", "15m", "30m", "1D"];
 
@@ -108,8 +108,8 @@ function dayStarted(state: GameState): boolean {
 }
 
 function sessionWindow(day: (typeof BOOK.days)[number]): { open: number; close: number; date: string } {
-  // The 10:00 close: the 30th real 1-minute bar, or the 6th bar of an older 5-minute book.
-  const closeBar = (day.tqqq.length <= SESSION_MINUTES ? day.tqqq[day.tqqq.length - 1] : day.tqqq[5]) ?? day.tqqq[day.tqqq.length - 1];
+  // The day's close: its last real 1-minute bar (4:00 PM, or 1:00 PM on a half day).
+  const closeBar = day.tqqq[Math.min(day.tqqq.length, SESSION_MINUTES) - 1];
   return { open: day.tqqq[0][0], close: closeBar[3], date: day.date };
 }
 
@@ -221,7 +221,65 @@ function fallbackLevel(session: ReturnType<typeof buildSession>, ticker: Ticker,
   return tOpen > 0 && sOpen > 0 ? tOpen * (2 - avgCost / sOpen) : 0;
 }
 
+/** The day's closing time as text: "4:00", or "1:00" on a half day. */
+function sessionEnd(date: string): string {
+  const day = BOOK.days.find((entry) => entry.date === date);
+  const minutes = day ? Math.min(day.tqqq.length, SESSION_MINUTES) : SESSION_MINUTES;
+  const total = 9 * 60 + 30 + minutes;
+  const hour = Math.floor(total / 60);
+  return `${hour > 12 ? hour - 12 : hour}:${String(total % 60).padStart(2, "0")}`;
+}
+
+const VWAP_KEY = "snc-practice-vwap:v1";
+const FRAME_MINUTES: Record<string, number> = { "1m": 1, "5m": 5, "15m": 15, "30m": 30 };
+
+/** Prior close, high and low, and the pre-market high and low, for TQQQ (the chart). */
+function levelLines(day: (typeof BOOK.days)[number]): LevelLine[] {
+  const lines: LevelLine[] = [];
+  if (day.prior) {
+    lines.push({ price: day.prior.tqqq[3], title: "PC", tone: "prior" });
+    lines.push({ price: day.prior.tqqq[1], title: "PDH", tone: "prior" });
+    lines.push({ price: day.prior.tqqq[2], title: "PDL", tone: "prior" });
+  }
+  if (day.pre?.tqqq) {
+    lines.push({ price: day.pre.tqqq[0], title: "PMH", tone: "pre" });
+    lines.push({ price: day.pre.tqqq[1], title: "PML", tone: "pre" });
+  }
+  return lines;
+}
+
+/** TQQQ's VWAP through each finished minute of the day (typical price weighted by volume), or null without volume. */
+function vwapByMinute(day: (typeof BOOK.days)[number]): number[] | null {
+  const vol = day.vol?.tqqq;
+  if (!vol || vol.length < day.tqqq.length) return null;
+  const out: number[] = [];
+  let pv = 0;
+  let volume = 0;
+  day.tqqq.forEach((bar, i) => {
+    pv += ((bar[1] + bar[2] + bar[3]) / 3) * (vol[i] ?? 0);
+    volume += vol[i] ?? 0;
+    out.push(volume > 0 ? pv / volume : bar[3]);
+  });
+  return out;
+}
+
+/** One VWAP point per candle on screen, using only minutes that have finished (no peeking at the forming one). */
+function vwapPoints(candles: { t: number }[], start: number, cursor: number, timeframe: string, series: number[] | null): VwapPoint[] {
+  const per = FRAME_MINUTES[timeframe];
+  if (!series || !per) return [];
+  const points: VwapPoint[] = [];
+  for (const candle of candles) {
+    const first = Math.round((candle.t - start) / 60);
+    const last = Math.min(first + per - 1, cursor - 1);
+    if (last < 0 || last >= series.length) continue;
+    points.push({ time: candle.t, value: series[last] });
+  }
+  return points;
+}
+
 function priorClose(index: number, ticker: Ticker): number | null {
+  const own = BOOK.days[index]?.prior;
+  if (own) return (ticker === "TQQQ" ? own.tqqq : own.sqqq)[3];
   if (index <= 0) return null;
   const before = BOOK.days[index - 1];
   // The prior day's real 4:00 PM close, from its daily bar; older 5-minute books ran to the close.
@@ -297,6 +355,15 @@ export function PracticeApp() {
   const [cycle, setCycle] = useState<CycleFile | null>(null);
   const [chartH, setChartH] = useState<number | null>(null);
   const [full, setFull] = useState(false);
+  /** Show the VWAP line on the chart; remembered on this device. */
+  const [showVwap, setShowVwap] = useState(false);
+  useEffect(() => {
+    try {
+      setShowVwap(localStorage.getItem(VWAP_KEY) === "1");
+    } catch {
+      /* Private mode can refuse storage. */
+    }
+  }, []);
   const [resetArmed, setResetArmed] = useState(false);
   const [preset, setPreset] = useState(DEFAULT_PRESET);
   const hotkeys = useRef<{ act: (side: "buy" | "sell", size: TradeSize) => void; flatten: () => void; preset: number } | null>(null);
@@ -419,7 +486,7 @@ export function PracticeApp() {
     }
   }, [dayLog]);
 
-  // A day played to 10:00 goes into the day log once, with its real session date.
+  // A day played to the close goes into the day log once, with its real session date.
   const finishedKey =
     game && game.phase === "day" && game.batchDays.length
       ? `${game.startedAt}|${game.batchStart}|${game.day}|${game.batchDays[game.batchDays.length - 1].date}|${game.batchDays.length}`
@@ -434,7 +501,7 @@ export function PracticeApp() {
             {
               date: last.date,
               outcome: "finished",
-              stoppedAt: "10:00:00",
+              stoppedAt: `${sessionEnd(last.date)}:00`,
               startCash: game.dayStartEquity,
               endEquity: last.equity,
               dollars: last.dollars,
@@ -532,6 +599,9 @@ export function PracticeApp() {
   const candles = chartBars(session.TQQQ, game.cursor, game.tick, game.seeds[game.day] || 1, 1, game.timeframe);
   const fiveCandles = chartBars(session.TQQQ, game.cursor, game.tick, game.seeds[game.day] || 1, 1, "5m");
   const costLines = entryLines(session, game.positions, game.fills);
+  const levels = levelLines(session.day);
+  const vwapSeriesToday = vwapByMinute(session.day);
+  const vwap = showVwap ? vwapPoints(candles as { t: number }[], session.day.start, game.cursor, game.timeframe, vwapSeriesToday) : null;
   const shown = session.TQQQ[Math.min(game.cursor, session.TQQQ.length - 1)];
   const asOf = shown ? clock(shown.t + (game.tick >= SUBTICKS ? 60 : 0)) : "";
   const liveTime = shown ? clockSeconds(shown.t + (Math.min(game.tick, SUBTICKS) * 60) / SUBTICKS) : "";
@@ -796,11 +866,11 @@ export function PracticeApp() {
             <div className="pr-bar">
               <div className="pr-now">
                 <strong className="pr-price">{formatCents(price)}</strong>
-                <p className="pr-left">{game.phase === "play" ? minuteLeft(game.tick, game.speed) : "9:30–10:00"}</p>
+                <p className="pr-left">{game.phase === "play" ? minuteLeft(game.tick, game.speed) : `9:30–${sessionEnd(session.day.date)}`}</p>
                 <p className="pr-day">
                   {game.phase === "play" ? `Day ${game.day + 1} of ${game.batchDaysTotal} · ${prettyDate(session.day.date)}` : prettyDate(session.day.date)}
                   <span>{game.phase === "play" ? asOf : `Day ${game.day + 1} of ${game.batchDaysTotal}${asOf ? ` · ${asOf}` : ""}`}</span>
-                  <span>9:30–10:00{prior !== null ? ` · Prior ${formatCents(prior)}` : ""}</span>
+                  <span>9:30–{sessionEnd(session.day.date)}{prior !== null ? ` · Prior ${formatCents(prior)}` : ""}</span>
                 </p>
               </div>
               <strong className={today >= 0 ? "up" : "down"}>
@@ -901,6 +971,23 @@ export function PracticeApp() {
                     </button>
                   ))}
                 </div>
+                <div className="pr-toggle" role="group" aria-label="Indicators">
+                  <button
+                    type="button"
+                    aria-pressed={showVwap}
+                    onClick={() => {
+                      const next = !showVwap;
+                      setShowVwap(next);
+                      try {
+                        localStorage.setItem(VWAP_KEY, next ? "1" : "0");
+                      } catch {
+                        /* Private mode can refuse storage. */
+                      }
+                    }}
+                  >
+                    VWAP
+                  </button>
+                </div>
                 <span className="pr-chartnote">
                   TQQQ chart
                   {costLines.map((line) => (
@@ -923,8 +1010,10 @@ export function PracticeApp() {
                   candles={candles as ChartCandle[]}
                   markers={NO_MARKS}
                   theme={theme}
-                  priorClose={prior}
+                  priorClose={null}
                   costLines={costLines}
+                  levels={levels}
+                  vwap={vwap}
                   seriesId={`TQQQ-${game.timeframe}`}
                   onScale={onScale}
                 />
@@ -1080,7 +1169,7 @@ export function PracticeApp() {
               <BatchReview game={game} onNext={goNext} onReset={askNew} />
             ) : null}
             <p className="chart-note">
-              {BOOK.source}. Snapshot {BOOK.fetchedAt.slice(0, 10)}. Each day is 9:30–10:00 AM ET. Every 1-minute candle’s close, high, and low are real; the price path inside each minute is simulated, and each candle opens at the previous close.
+              {BOOK.source}. Snapshot {BOOK.fetchedAt.slice(0, 10)}. Each day runs 9:30 AM to the 4:00 PM close (1:00 PM on half days), ET. Every 1-minute candle’s close, high, and low are real; the price path inside each minute is simulated, and each candle opens at the previous close.
             </p>
             <p className="pr-stamp">
               Build {process.env.NEXT_PUBLIC_COMMIT_SHA || "local"} · {process.env.NEXT_PUBLIC_BUILD_TIME || "dev"} ·{" "}
@@ -1219,7 +1308,7 @@ function DayReview({ game, onNext, onReview }: { game: GameState; onNext: () => 
         Day {game.day + 1} of {game.batchDaysTotal} · {dollars(last.dollars)} · {pct(last.pct)}
       </p>
       <p className="pr-note">
-        Sold flat at 10:00. Fees {formatCents(last.fees)}. Slippage {slippageText(last.slippage)}. This result is the 9:30–10:00 window.
+        Sold flat at the close. Fees {formatCents(last.fees)}. Slippage {slippageText(last.slippage)}. This result is the full session.
       </p>
       <button type="button" className="pr-next" onClick={onNext}>
         Next day
@@ -1265,7 +1354,7 @@ function BatchReview({ game, onNext, onReset }: { game: GameState; onNext: () =>
         <Stat label="Slippage" value={slippageText(batch.slippage)} />
         <Stat label="Hold TQQQ" value={dollars(batch.holdTqqq - batch.startEquity)} tone={batch.holdTqqq - batch.startEquity} />
       </dl>
-      <p className="pr-note">Hold TQQQ buys the 9:30 open and sells at 10:00 each day.</p>
+      <p className="pr-note">Hold TQQQ buys the 9:30 open and sells at the close each day.</p>
       <h3>Overall</h3>
       <p className="pr-lead">
         {dollars(latest - origin)} · {pct(origin ? latest / origin - 1 : 0)} from {formatWholeDollars(origin)}

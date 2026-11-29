@@ -3,11 +3,17 @@ export type Ohlc = [number, number, number, number];
 export type PracticeDay = {
   date: string;
   start: number;
-  /** Thirty real 1-minute bars, 9:30 through 9:59 ET. */
+  /** Real 1-minute bars from 9:30 ET to the close (390 on a full day, 210 on a half day; older books held 30). */
   tqqq: Ohlc[];
   sqqq: Ohlc[];
+  /** Shares traded each minute, lined up with the bars, for VWAP. */
+  vol?: { tqqq: number[]; sqqq: number[] };
+  /** Pre-market high and low (4:00–9:29 ET), or null if nothing traded. */
+  pre?: { tqqq: [number, number] | null; sqqq: [number, number] | null };
   /** Real daily bar for the 1D chart. */
   daily?: { tqqq: Ohlc; sqqq: Ohlc };
+  /** The prior trading day's daily bar, for the prior close, high and low lines. */
+  prior?: { tqqq: Ohlc; sqqq: Ohlc };
 };
 
 export type PracticeMarket = {

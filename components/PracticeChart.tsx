@@ -8,6 +8,11 @@ export type ChartCandle = { t: number; o: number; h: number; l: number; c: numbe
 export type ChartMark = { time: number; side: "buy" | "sell" };
 export type CostLine = { kind: "tqqq" | "sqqq"; price: number };
 const NO_COST_LINES: CostLine[] = [];
+/** A fixed level drawn across the chart with a tag on the price axis, like the prior close or pre-market high. */
+export type LevelLine = { price: number; title: string; tone: "prior" | "pre" };
+const NO_LEVELS: LevelLine[] = [];
+/** VWAP at each candle's time, or null to hide it. */
+export type VwapPoint = { time: number; value: number };
 export type PracticeChartHandle = {
   zoom: (factor: number) => void;
   auto: () => void;
@@ -108,10 +113,16 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
   priorClose: number | null;
   /** Average entry of each open position, drawn as a dashed line with no right-axis tag. */
   costLines?: CostLine[];
+  /** Prior-day and pre-market levels. */
+  levels?: LevelLine[];
+  /** VWAP line, one point per candle; null hides it. */
+  vwap?: VwapPoint[] | null;
   seriesId: string;
   /** Pixels per dollar on the price axis, reported whenever the view changes. */
   onScale?: (pxPerDollar: number) => void;
-}>(function PracticeChart({ candles, markers, theme, priorClose, costLines = NO_COST_LINES, seriesId, onScale }, ref) {
+}>(function PracticeChart({ candles, markers, theme, priorClose, costLines = NO_COST_LINES, levels = NO_LEVELS, vwap = null, seriesId, onScale }, ref) {
+  const vwapRef = useRef<ISeriesApi<"Line"> | null>(null);
+  const levelRef = useRef<{ lines: IPriceLine[]; sig: string; series: ISeriesApi<"Candlestick"> | null }>({ lines: [], sig: "", series: null });
   const host = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -157,7 +168,7 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
     if (!el) return;
     let dead = false;
     let chart: IChartApi | null = null;
-    void import("lightweight-charts").then(({ CandlestickSeries, ColorType, createChart, createSeriesMarkers }) => {
+    void import("lightweight-charts").then(({ CandlestickSeries, ColorType, createChart, createSeriesMarkers, LineSeries }) => {
       if (dead || !host.current) return;
       const style = getComputedStyle(document.documentElement);
       const pick = (name: string) => style.getPropertyValue(name).trim();
@@ -170,7 +181,7 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
           attributionLogo: false,
         },
         grid: { vertLines: { color: pick("--line") }, horzLines: { color: pick("--line") } },
-        rightPriceScale: { borderColor: pick("--line") },
+        rightPriceScale: { borderColor: pick("--line"), scaleMargins: { top: 0.02, bottom: 0.02 } },
         handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
         handleScale: {
           mouseWheel: true,
@@ -224,6 +235,15 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
           return { priceRange: { minValue: window.from, maxValue: window.to } };
         },
       });
+      // VWAP: drawn behind nothing in particular and kept out of the price range, which stays at $1.
+      vwapRef.current = chart.addSeries(LineSeries, {
+        color: "#d0609a",
+        lineWidth: 2,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+        autoscaleInfoProvider: () => null,
+      });
       chartRef.current = chart;
       seriesRef.current = series;
       marksRef.current = createSeriesMarkers(series, []);
@@ -238,6 +258,8 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
       chart?.remove();
       chartRef.current = null;
       seriesRef.current = null;
+      vwapRef.current = null;
+      levelRef.current = { lines: [], sig: "", series: null };
       marksRef.current = null;
       lineRef.current = null;
       barsRef.current = null;
@@ -330,6 +352,51 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
     bag.series = series;
     bag.sig = `${costSig}#${theme}`;
   });
+
+  // Prior-day and pre-market levels: dashed lines with their tag on the price axis.
+  const levelSig = levels.map((level) => `${level.title}:${level.price.toFixed(4)}`).join("|");
+  useEffect(() => {
+    const series = seriesRef.current;
+    if (!series) return;
+    const bag = levelRef.current;
+    if (bag.series === series && bag.sig === `${levelSig}#${theme}`) return;
+    if (bag.series === series) {
+      for (const line of bag.lines) {
+        try {
+          series.removePriceLine(line);
+        } catch {
+          /* already gone */
+        }
+      }
+    }
+    const css = getComputedStyle(document.documentElement);
+    const ink = css.getPropertyValue("--ink-soft").trim() || "#8a8478";
+    bag.lines = levels.map((level) =>
+      series.createPriceLine({
+        price: level.price,
+        color: level.tone === "pre" ? "#2f9e8f" : ink,
+        lineWidth: 1,
+        lineStyle: (level.tone === "pre" ? 3 : 2) as LineStyle,
+        axisLabelVisible: true,
+        title: level.title,
+      }),
+    );
+    bag.series = series;
+    bag.sig = `${levelSig}#${theme}`;
+  });
+
+  // VWAP points follow the candles; an empty list hides the line.
+  const vwapSig = vwap ? `${vwap.length}:${vwap[vwap.length - 1]?.value.toFixed(4) ?? ""}:${vwap[0]?.time ?? ""}` : "off";
+  useEffect(() => {
+    const line = vwapRef.current;
+    if (!line) return;
+    try {
+      line.setData((vwap ?? []).map((point) => ({ time: point.time as UTCTimestamp, value: point.value })));
+    } catch {
+      /* chart is being rebuilt */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vwapSig, theme]);
 
   return <div ref={host} className="pr-chart" />;
 });

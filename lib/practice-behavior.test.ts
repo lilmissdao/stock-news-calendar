@@ -178,7 +178,7 @@ function historyDeleteLeavesTheRest() {
 }
 
 function switchKeepsTheLiveCandle() {
-  const book = market as PracticeMarket;
+  const book = market as unknown as PracticeMarket;
   const session = buildSession(book.days[4], 99);
   const tqqq = session.TQQQ.slice(0, 30);
   const sqqq = session.SQQQ.slice(0, 30);
@@ -217,7 +217,7 @@ function switchKeepsTheLiveCandle() {
 }
 
 function openingCandleSpikesThenRetreats() {
-  const book = market as PracticeMarket;
+  const book = market as unknown as PracticeMarket;
   let shaped = 0;
   let tried = 0;
   for (const day of book.days) {
@@ -276,7 +276,7 @@ function openingCandleSpikesThenRetreats() {
 }
 
 function scaleStaysOnTheTicker() {
-  const book = market as PracticeMarket;
+  const book = market as unknown as PracticeMarket;
   const session = buildSession(book.days[4], 99);
   const sqqq = session.SQQQ.slice(0, 30);
   const frames: Timeframe[] = ["1m", "5m", "15m", "30m", "1D"];
@@ -364,9 +364,11 @@ function mulberry32(seed: number): () => number {
 }
 
 function realMinutesAreUsedAsIs() {
-  const book = market as PracticeMarket;
+  const book = market as unknown as PracticeMarket;
   for (const day of book.days) {
-    assert.equal(day.tqqq.length, 30, `${day.date} has thirty real 1-minute bars`);
+    assert.ok(day.tqqq.length === 390 || day.tqqq.length === 210, `${day.date} runs to the 4:00 close, or 1:00 on a half day (${day.tqqq.length})`);
+    assert.equal(day.sqqq.length, day.tqqq.length, `${day.date} has a SQQQ bar for every TQQQ bar`);
+    assert.equal(day.vol?.tqqq.length, day.tqqq.length, `${day.date} has volume for every minute`);
     const session = buildSession(day, 1);
     session.TQQQ.forEach((bar, index) => {
       assert.equal(bar.c, day.tqqq[index][3], `${day.date} ${index} TQQQ close is the real close`);
@@ -378,7 +380,7 @@ function realMinutesAreUsedAsIs() {
 }
 
 function shuffleUsesEveryDayBeforeRepeating() {
-  const book = market as PracticeMarket;
+  const book = market as unknown as PracticeMarket;
   const total = book.days.length;
   assert.ok(total >= 20, `the book holds the real 1-minute sessions Yahoo keeps, ${total}`);
   const dates = book.days.map((day) => day.date);
@@ -413,7 +415,7 @@ function shuffleUsesEveryDayBeforeRepeating() {
 }
 
 function dealtSessionAdvancesTheBatch() {
-  const book = market as PracticeMarket;
+  const book = market as unknown as PracticeMarket;
   const count = book.days.length;
   let game = newGame(count, () => 0, 1, 3);
   assert.equal(game.session, 3);

@@ -14,8 +14,8 @@ export type Timeframe = "1m" | "5m" | "15m" | "30m" | "1D";
 const FRAME_MINUTES: Record<Timeframe, number> = { "1m": 1, "5m": 5, "15m": 15, "30m": 30, "1D": 390 };
 /** One sub-tick per real second at 1x. A 1-minute candle takes 60 seconds to reach its close. */
 export const SUBTICKS = 480;
-/** 9:30–10:00 AM ET. Six real 5-minute bars. */
-export const SESSION_MINUTES = 30;
+/** The most minutes a practice day can have: 9:30 AM to 4:00 PM ET. Half days are shorter (their bars end at 1:00 PM). */
+export const SESSION_MINUTES = 390;
 
 type Rng = () => number;
 
@@ -282,7 +282,7 @@ export function seriesNeedsReset(previousId: string | null, nextId: string, prev
   return previous[previous.length - 1].t !== next[next.length - 1].t;
 }
 
-/** Completed minutes in the 9:30–10:00 window, plus the candle that is still forming. */
+/** Completed minutes in the session, plus the candle that is still forming. */
 export function chartBars(minutes: MinuteBar[], cursor: number, tick: number, daySeed: number, sign: number, timeframe: Timeframe): MinuteBar[] {
   if (minutes.length === 0) return [];
   const last = Math.min(minutes.length, SESSION_MINUTES) - 1;

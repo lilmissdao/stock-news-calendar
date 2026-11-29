@@ -4,7 +4,7 @@ export const DAYLOG_KEY = "snc-practice-daylog:v1";
 const MAX_ENTRIES = 500;
 
 /**
- * One attempt at one practice day: a day played to 10:00, or a day cut short with Reset.
+ * One attempt at one practice day: a day played to the close, or a day cut short with Reset.
  * Each attempt is its own entry, so replaying a day after Reset adds a second entry for the same date.
  */
 export type DayLogEntry = {
@@ -14,7 +14,7 @@ export type DayLogEntry = {
   /** The simulated session's date, e.g. "2026-11-18". */
   date: string;
   outcome: "finished" | "reset";
-  /** Market time the attempt stopped at, e.g. "9:42:15", or "10:00:00" for a finished day. */
+  /** Market time the attempt stopped at, e.g. "9:42:15", or the closing time (e.g. "4:00:00") for a finished day. */
   stoppedAt: string;
   startCash: number;
   /** Cash plus open shares at the last price when the attempt stopped. */

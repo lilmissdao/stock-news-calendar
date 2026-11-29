@@ -340,7 +340,7 @@ function signedCents(value: number): string {
   return value > 0 ? `+${text}` : value < 0 ? `-${text}` : text;
 }
 
-/** Every attempt at a practice day, newest first: days played to 10:00 and days stopped with Reset. */
+/** Every attempt at a practice day, newest first: days played to the close and days stopped with Reset. */
 function DaysPlayed({ entries, onDelete }: { entries: DayLogEntry[]; onDelete: (id: string) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -359,7 +359,7 @@ function DaysPlayed({ entries, onDelete }: { entries: DayLogEntry[]; onDelete: (
                 <span>
                   <strong>{longDate(entry.date)}</strong>
                   <span className="pr-note">
-                    {entry.outcome === "finished" ? "Played to 10:00" : `Reset at ${entry.stoppedAt}`}
+                    {entry.outcome === "finished" ? "Played to the close" : `Reset at ${entry.stoppedAt}`}
                     {attempt > 1 ? ` · attempt ${attempt}` : ""} · played {prettyPlayed(entry.recordedAt)}
                   </span>
                 </span>

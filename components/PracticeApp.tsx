@@ -32,6 +32,8 @@ import {
   type GameState,
   type TradeSize,
   restartDay,
+  orderKind,
+  type WorkingOrder,
   replayFinishedDay,
   type Speed,
 } from "@/lib/practice-engine";
@@ -437,6 +439,9 @@ export function PracticeApp() {
   const [realistic, setRealistic] = useState(true);
   /** Why the last hotkey order didn't go through, shown under the ticker for a few seconds. */
   const [orderNote, setOrderNote] = useState<string | null>(null);
+  /** The chart-order bar that pops up where the chart was clicked: that price and its height in the chart. */
+  const [ticket, setTicket] = useState<{ price: number; y: number } | null>(null);
+  const lastOrder = useRef<{ order: WorkingOrder | undefined; fills: number }>({ order: undefined, fills: 0 });
   const gameRef = useRef<GameState | null>(null);
   const realisticRef = useRef(true);
   const [notice, setNotice] = useState<string | null>(null);
@@ -626,6 +631,17 @@ export function PracticeApp() {
     );
   }, [finishedKey, dayLog?.lastFinishedKey]);
 
+  // Say when a chart order fills.
+  useEffect(() => {
+    const before = lastOrder.current;
+    const now = { order: game?.order, fills: game?.fills.length ?? 0 };
+    lastOrder.current = now;
+    if (!before.order || now.order || !game || now.fills <= before.fills) return;
+    const fill = game.fills[game.fills.length - 1];
+    const name = `${before.order.side === "buy" ? "Buy" : "Sell"} ${before.order.kind}`;
+    setOrderNote(`${name} filled: ${fill.side === "buy" ? "bought" : "sold"} ${fill.shares} ${fill.ticker} at ${formatCents(fill.price)}${fill.ticker === "SQQQ" && fill.tqqqAt ? ` (TQQQ ${formatCents(fill.tqqqAt)})` : ""}.`);
+  }, [game?.order, game?.fills.length]);
+
   useEffect(() => {
     if (!history) return;
     try {
@@ -790,7 +806,7 @@ export function PracticeApp() {
     setOrderNote(null);
     setGame((state) =>
       state && state.phase === "play"
-        ? (["TQQQ", "SQQQ"] as Ticker[]).reduce((next, ticker) => (next.positions[ticker].shares > 0 ? applyFill(next, "sell", 1, ticker, slip, at) : next), state)
+        ? (["TQQQ", "SQQQ"] as Ticker[]).reduce((next, ticker) => (next.positions[ticker].shares > 0 ? applyFill(next, "sell", 1, ticker, slip, at) : next), { ...state, order: undefined } as GameState)
         : state,
     );
   }
@@ -809,6 +825,10 @@ export function PracticeApp() {
     const snapshot = gameRef.current;
     if (!snapshot || snapshot.phase !== "play") return;
     const ticker = snapshot.ticker;
+    if (snapshot.order) {
+      setOrderNote("You have a working order on the chart. Cancel it first to place another.");
+      return;
+    }
     const at = quotesNow(snapshot);
     // Say why an order can't fill instead of silently doing nothing.
     if (side === "sell" && snapshot.positions[ticker].shares <= 0) {
@@ -832,6 +852,38 @@ export function PracticeApp() {
   }
 
   hotkeys.current = { act, flatten, preset };
+
+  /** Place a 100% limit or stop order at the clicked price, as on Robinhood Legend's chart. */
+  function placeOrder(side: "buy" | "sell") {
+    const snapshot = gameRef.current;
+    const spot = ticket;
+    setTicket(null);
+    if (!snapshot || snapshot.phase !== "play" || !spot) return;
+    if (snapshot.order) {
+      setOrderNote("You have a working order on the chart. Cancel it first to place another.");
+      return;
+    }
+    const ticker = snapshot.ticker;
+    const at = quotesNow(snapshot);
+    if (side === "buy" && !(snapshot.cash >= at[ticker])) {
+      setOrderNote(`Not enough cash to buy ${ticker}.`);
+      return;
+    }
+    if (side === "sell" && snapshot.positions[ticker].shares <= 0) {
+      setOrderNote(`You don’t hold any ${ticker} to sell.`);
+      return;
+    }
+    const trigger = Math.round(spot.price * 100) / 100;
+    const when = trigger < at.TQQQ ? "below" : "above";
+    const order: WorkingOrder = { ticker, side, kind: orderKind(ticker, side, when), trigger, when, slip: fillCostPerShare(snapshot.cursor, realisticRef.current) };
+    setOrderNote(null);
+    setGame((state) => (state && state.phase === "play" && !state.order ? { ...state, order } : state));
+  }
+
+  function cancelOrder() {
+    setGame((state) => (state ? { ...state, order: undefined } : state));
+    setOrderNote("Order canceled.");
+  }
 
   function chooseSpeed(speed: Speed) {
     rememberSpeed(speed);
@@ -1284,7 +1336,35 @@ export function PracticeApp() {
                   vwap={vwap}
                   seriesId={replay ? `TQQQ-${game.timeframe}-replay` : `TQQQ-${game.timeframe}`}
                   onScale={onScale}
+                  onPriceClick={(price, y) => {
+                    if (replay || game.phase !== "play") return;
+                    if (game.order) {
+                      setOrderNote("You have a working order on the chart. Cancel it first to place another.");
+                      return;
+                    }
+                    setTicket({ price, y });
+                  }}
+                  orderLine={
+                    game.order
+                      ? {
+                          price: game.order.trigger,
+                          side: game.order.side,
+                          label: `${game.order.side === "buy" ? "Buy" : "Sell"}${game.order.ticker === "SQQQ" ? " SQQQ" : ""} ${game.order.kind} 100%`,
+                        }
+                      : null
+                  }
                 />
+                {ticket && !game.order ? (
+                  <OrderTicket
+                    price={ticket.price}
+                    y={ticket.y}
+                    ticker={game.ticker}
+                    below={ticket.price < quote.TQQQ}
+                    canSell={game.positions[game.ticker].shares > 0}
+                    onPlace={placeOrder}
+                    onClose={() => setTicket(null)}
+                  />
+                ) : null}
                 {full ? (
                   <button type="button" className="pr-skip pr-fullskip" onClick={() => askSkip()}>
                     Skip day
@@ -1347,6 +1427,16 @@ export function PracticeApp() {
                     <p className="pr-book">
                       TQQQ {formatCents(quote.TQQQ)} · {game.positions.TQQQ.shares} sh | SQQQ {formatCents(quote.SQQQ)} · {game.positions.SQQQ.shares} sh
                     </p>
+                    {game.order ? (
+                      <div className="pr-working" role="status">
+                        <span>
+                          <b>Working:</b> {game.order.side === "buy" ? "Buy" : "Sell"} {game.order.ticker} {game.order.kind} · 100% · when TQQQ hits {formatCents(game.order.trigger)}
+                        </span>
+                        <button type="button" className="text-btn" onClick={cancelOrder}>
+                          Cancel order
+                        </button>
+                      </div>
+                    ) : null}
                     {orderNote ? <p className="pr-note pr-order-note" role="status">{orderNote}</p> : null}
                     <OrderPad shares={position.shares} onAct={act} />
                     <HotkeyBar preset={preset} onPreset={choosePreset} />
@@ -1368,6 +1458,16 @@ export function PracticeApp() {
                 <p className="pr-book">
                   TQQQ {formatCents(quote.TQQQ)} · {game.positions.TQQQ.shares} sh | SQQQ {formatCents(quote.SQQQ)} · {game.positions.SQQQ.shares} sh
                 </p>
+                {game.order ? (
+                  <div className="pr-working" role="status">
+                    <span>
+                      <b>Working:</b> {game.order.side === "buy" ? "Buy" : "Sell"} {game.order.ticker} {game.order.kind} · 100% · when TQQQ hits {formatCents(game.order.trigger)}
+                    </span>
+                    <button type="button" className="text-btn" onClick={cancelOrder}>
+                      Cancel order
+                    </button>
+                  </div>
+                ) : null}
                 {orderNote ? <p className="pr-note pr-order-note" role="status">{orderNote}</p> : null}
                 <OrderPad shares={position.shares} onAct={act} />
                 <HotkeyBar preset={preset} onPreset={choosePreset} />
@@ -1486,6 +1586,55 @@ function slippageText(value: number | undefined): string {
   return typeof value === "number" && Number.isFinite(value) ? formatCents(value) : "—";
 }
 
+
+/**
+ * The bar that pops up where the chart was clicked, as on Robinhood Legend: a 100% buy, and a 100% sell when
+ * holding, at that price. Below the price a buy is a limit and a sell a stop; above it the other way round (for
+ * SQQQ, which moves against the TQQQ chart, the reverse).
+ */
+function OrderTicket({
+  price,
+  y,
+  ticker,
+  below,
+  canSell,
+  onPlace,
+  onClose,
+}: {
+  price: number;
+  y: number;
+  ticker: Ticker;
+  below: boolean;
+  canSell: boolean;
+  onPlace: (side: "buy" | "sell") => void;
+  onClose: () => void;
+}) {
+  const when = below ? "below" : "above";
+  const name = (side: "buy" | "sell") => `${side === "buy" ? "Buy" : "Sell"}${ticker === "SQQQ" ? " SQQQ" : ""} ${orderKind(ticker, side, when)}`;
+  useEffect(() => {
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [onClose]);
+  return (
+    <div className="pr-ticket" style={{ top: Math.max(4, y - 18) }} role="group" aria-label={`Chart order at ${formatCents(price)}`}>
+      <span className="pr-ticket-price">{formatCents(price)}</span>
+      <button type="button" className="pr-ticket-buy" onClick={() => onPlace("buy")}>
+        {name("buy")} 100%
+      </button>
+      {canSell ? (
+        <button type="button" className="pr-ticket-sell" onClick={() => onPlace("sell")}>
+          {name("sell")} 100%
+        </button>
+      ) : null}
+      <button type="button" className="pr-ticket-x" aria-label="Close" onClick={onClose}>
+        ×
+      </button>
+    </div>
+  );
+}
 
 /** Tap buttons for phones: buy 50% or 100% of the account (capped at the cash left), or sell 50% or 100% of the account (capped at the shares held), in whichever ticker is selected. */
 function OrderPad({ shares, onAct }: { shares: number; onAct: (side: "buy" | "sell", fraction: number) => void }) {

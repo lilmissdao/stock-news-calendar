@@ -59,6 +59,28 @@ export function minuteLeft(tick: number, speed: Speed): string {
   return `${mins}:${String(secs).padStart(2, "0")} left in this minute`;
 }
 export type Phase = "play" | "day" | "batch";
+
+/**
+ * A chart order, as in Robinhood Legend: placed by clicking a price on the TQQQ chart, always 100%, filled by the
+ * game when TQQQ reaches `trigger` from the side it was placed. A limit fills at its price (TQQQ) or at SQQQ's
+ * price at that moment, with no spread; a stop becomes a market order then and pays `slip` per share.
+ */
+export type WorkingOrder = {
+  ticker: Ticker;
+  side: "buy" | "sell";
+  kind: "limit" | "stop";
+  /** TQQQ chart price that triggers it. */
+  trigger: number;
+  /** Trigger when TQQQ is at or below the price ("below") or at or above it ("above"). */
+  when: "below" | "above";
+  slip: number;
+};
+
+/** Limit or stop, from where the order sits: buying on a drop in the ticker is a limit, buying on a rise a stop. */
+export function orderKind(ticker: Ticker, side: "buy" | "sell", when: "below" | "above"): "limit" | "stop" {
+  const tickerFalls = ticker === "TQQQ" ? when === "below" : when === "above";
+  return side === "buy" ? (tickerFalls ? "limit" : "stop") : tickerFalls ? "stop" : "limit";
+}
 export type Marker = { minute: number; ticker: Ticker; side: "buy" | "sell" };
 export type DayResult = { date: string; dollars: number; pct: number; equity: number; drawdown: number; fees: number; slippage?: number };
 export type BatchSummary = {
@@ -105,6 +127,8 @@ export type GameState = {
   markers: Marker[];
   fills: FillNote[];
   batchTrades: ClosedTrade[];
+  /** A limit or stop order waiting on the chart (100% of the account or of the shares held), if any. */
+  order?: WorkingOrder;
   /** Counts replays of a finished day, so each finish is logged separately. */
   attempt?: number;
   /** How many batch trades existed when the day on screen started, so Reset can drop just today's. */
@@ -319,7 +343,7 @@ function finishDay(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[], date:
   };
   const batchDays = [...state.batchDays, result];
   const history = { ...state.history, equity: [...state.history.equity, { label: date, value: equity }] };
-  return { ...flat, phase: "day", playing: false, batchDays, history, batchHold: holdTqqq };
+  return { ...flat, phase: "day", playing: false, batchDays, history, batchHold: holdTqqq, order: undefined };
 }
 
 export function summarizeBatch(
@@ -369,16 +393,44 @@ export function tickForward(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar
   const last = Math.min(tqqq.length, SESSION_MINUTES) - 1;
   const cursor = Math.min(state.cursor, last);
   if (state.tick < SUBTICKS) {
-    const next = track({ ...state, cursor, tick: state.tick + 1 }, tqqq, sqqq);
+    const next = track(fillOrder({ ...state, cursor, tick: state.tick + 1 }, tqqq, sqqq, date), tqqq, sqqq);
     if (next.cursor >= last && next.tick >= SUBTICKS) return finishDay(next, tqqq, sqqq, date, hold);
     return next;
   }
   if (cursor >= last) return finishDay({ ...state, cursor, tick: SUBTICKS }, tqqq, sqqq, date, hold);
-  return track({ ...state, cursor: cursor + 1, tick: 0 }, tqqq, sqqq);
+  return track(fillOrder({ ...state, cursor: cursor + 1, tick: 0 }, tqqq, sqqq, date), tqqq, sqqq);
+}
+
+/** Fill the working order if TQQQ has reached its price at this tick. An order that can't fill (no cash, no shares) is dropped. */
+function fillOrder(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[], date: string): GameState {
+  const order = state.order;
+  if (!order || state.phase !== "play") return state;
+  const prices = livePrices(state, tqqq, sqqq);
+  const hit = order.when === "below" ? prices.t <= order.trigger : prices.t >= order.trigger;
+  if (!hit) return state;
+  const quote = order.ticker === "TQQQ" ? prices.t : prices.s;
+  const price =
+    order.kind === "limit"
+      ? order.ticker === "TQQQ"
+        ? order.trigger
+        : quote
+      : order.side === "buy"
+        ? quote + order.slip
+        : Math.max(0.01, quote - order.slip);
+  return trade({ ...state, order: undefined }, order.ticker, order.side, 1, price, date, order.kind === "stop" ? order.slip : 0, prices.t);
 }
 
 export function stepMinute(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[], date: string, hold: number): GameState {
   if (state.phase !== "play" || tqqq.length === 0) return state;
+  if (state.order) {
+    // A working order is checked at every tick of the minute, so stepping can't skip over its price.
+    const target = state.tick < SUBTICKS ? state.cursor : state.cursor + 1;
+    let next = state;
+    while (next.phase === "play" && next.order && !(next.cursor >= target && next.tick >= SUBTICKS)) next = tickForward(next, tqqq, sqqq, date, hold);
+    if (next.phase !== "play" || next.order) return next;
+    if (next.cursor >= target && next.tick >= SUBTICKS) return next;
+    return stepMinute(next, tqqq, sqqq, date, hold);
+  }
   const last = Math.min(tqqq.length, SESSION_MINUTES) - 1;
   const cursor = Math.min(state.cursor, last);
   if (state.tick < SUBTICKS) {
@@ -435,6 +487,7 @@ export function restartDay(state: GameState): GameState {
     cursor: 0,
     tick: 0,
     playing: false,
+    order: undefined,
     dayFees: 0,
     daySlippage: 0,
     dayPeak: state.dayStartEquity,
@@ -483,6 +536,7 @@ function resetDay(state: GameState, session: number, day: number): GameState {
     cursor: 0,
     tick: 0,
     playing: false,
+    order: undefined,
     phase: "play",
     dayStartEquity: state.cash,
     dayTradesFrom: state.batchTrades.length,

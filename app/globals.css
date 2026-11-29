@@ -1880,3 +1880,12 @@ text.qz-mark-120 { fill: #d0607a; }
 /* Real tape: days whose first half hour replays recorded second-by-second prices */
 .pr-realtape, .pr-day .pr-realtape { color: var(--up); font-weight: 700; }
 .pr-picker-tape { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--up); }
+
+/* Chart orders (Robinhood Legend style): click a price, place a 100% limit or stop */
+.pr-ticket { position: absolute; z-index: 6; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 10px; background: var(--bg-elev); border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); white-space: nowrap; }
+.pr-ticket button { min-height: 32px; padding: 0 10px; border-radius: 8px; border: 0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.pr-ticket-price { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 13px; padding: 0 4px; }
+.pr-ticket-buy { background: #3d8bd9; color: #fff; }
+.pr-ticket-sell { background: #e3a33a; color: #1d1a16; }
+.pr-ticket-x { background: transparent; color: var(--ink-soft); font-size: 18px !important; padding: 0 6px !important; }
+.pr-working { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-elev); font-size: 14px; }

@@ -10,6 +10,7 @@ import { fillCostPerShare, SPREAD_PER_SHARE, buyShares, catFee, fillDelayMs, sec
 import { avgDailyReturn, rowFromGame, rowSlippage } from "./practice-history";
 import { perSecond } from "./practice-seconds";
 import { newGame as newGameForBuys, trade as tradeForBuys } from "./practice-engine";
+import * as engineForOrders from "./practice-engine";
 
 const price = 50;
 
@@ -616,4 +617,39 @@ console.log("practice behavior ok");
   state = tradeForBuys(state, "TQQQ", "sell", 0.5, 50);
   assert.equal(state.positions.TQQQ.shares, 0, "half in, Sell 50% sells it all");
   console.log("buys and sells ok");
+}
+
+// Chart orders: a 100% limit or stop waits until TQQQ reaches its price, then fills.
+{
+  const { stepMinute, orderKind } = engineForOrders;
+  const day = (market as unknown as PracticeMarket).days[0] as PracticeDay;
+  const paths = buildSession(day, 1);
+  const tq = paths.TQQQ.slice(0, SESSION_MINUTES);
+  const sq = paths.SQQQ.slice(0, SESSION_MINUTES);
+  const base = newGameForBuys(1);
+  // First minute after 9:30 whose low is at least 3 cents below its open: a buy limit there must fill at exactly that price.
+  const minute = tq.findIndex((bar, i) => i > 0 && bar.o - bar.l > 0.03);
+  assert.ok(minute > 0, "a minute that dips");
+  const target = Math.round((tq[minute].l + 0.01) * 100) / 100;
+  let state: GameState = { ...base, cursor: minute, tick: 0, order: { ticker: "TQQQ", side: "buy", kind: orderKind("TQQQ", "buy", "below"), trigger: target, when: "below", slip: 0.01 } };
+  assert.equal(state.order?.kind, "limit", "buying below the price is a limit");
+  state = stepMinute(state, tq, sq, day.date, 0);
+  assert.equal(state.order, undefined, "the limit filled during the minute (stepping can't skip it)");
+  assert.equal(state.fills.length, 1);
+  assert.equal(state.fills[0].price, target, "a TQQQ limit fills at its price");
+  assert.ok(state.cash < state.fills[0].price, "100%: all the cash went in");
+  // A sell stop below the price then sells everything when TQQQ falls to it.
+  assert.equal(orderKind("TQQQ", "sell", "below"), "stop");
+  assert.equal(orderKind("SQQQ", "buy", "above"), "limit", "SQQQ falls when TQQQ rises, so buying it there is a limit");
+  const lowLater = Math.min(...tq.slice(minute + 1, minute + 30).map((bar) => bar.l));
+  state = { ...state, order: { ticker: "TQQQ", side: "sell", kind: "stop", trigger: Math.round((lowLater + 0.02) * 100) / 100, when: "below", slip: 0.01 } };
+  for (let i = 0; i < 30 && state.order; i += 1) state = stepMinute(state, tq, sq, day.date, 0);
+  assert.equal(state.order, undefined, "the stop triggered");
+  assert.equal(state.positions.TQQQ.shares, 0, "100% sold");
+  // An order that never gets hit stays working, and Reset clears it.
+  const far = { ...base, cursor: 1, tick: 0, order: { ticker: "TQQQ" as const, side: "buy" as const, kind: "limit" as const, trigger: 0.5, when: "below" as const, slip: 0 } };
+  const later = stepMinute(far, tq, sq, day.date, 0);
+  assert.ok(later.order, "still working when the price never gets there");
+  assert.equal(restartDay(later).order, undefined, "Reset clears a working order");
+  console.log("chart orders ok");
 }

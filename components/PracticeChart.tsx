@@ -244,7 +244,14 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
   seriesId: string;
   /** Pixels per dollar on the price axis, reported whenever the view changes. */
   onScale?: (pxPerDollar: number) => void;
-}>(function PracticeChart({ candles, markers, theme, priorClose, costLines = NO_COST_LINES, levels = NO_LEVELS, vwap = null, ticks = NO_TICKS, seriesId, onScale }, ref) {
+  /** A click on the chart (not on a trade mark): the price there and its height in the chart, for chart orders. */
+  onPriceClick?: (price: number, y: number) => void;
+  /** The working chart order, drawn as a labeled line. */
+  orderLine?: { price: number; label: string; side: "buy" | "sell" } | null;
+}>(function PracticeChart({ candles, markers, theme, priorClose, costLines = NO_COST_LINES, levels = NO_LEVELS, vwap = null, ticks = NO_TICKS, seriesId, onScale, onPriceClick, orderLine = null }, ref) {
+  const clickRef = useRef(onPriceClick);
+  clickRef.current = onPriceClick;
+  const orderRef = useRef<{ line: IPriceLine | null; sig: string; series: ISeriesApi<"Candlestick"> | null }>({ line: null, sig: "", series: null });
   const ticksRef = useRef<FillTicks | null>(null);
   const tipRef = useRef<HTMLDivElement | null>(null);
   const vwapRef = useRef<ISeriesApi<"Line"> | null>(null);
@@ -389,6 +396,14 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
       tip.hidden = true;
       host.current.appendChild(tip);
       tipRef.current = tip;
+      chart.subscribeClick((param) => {
+        if (!param.point) return;
+        // A click on a numbered trade mark shows its result instead; anything else (price lines included) places an order.
+        const hovered = param.hoveredObjectId;
+        if (typeof hovered === "string" && latest.current.markers.some((mark) => mark.id === hovered)) return;
+        const price = series.coordinateToPrice(param.point.y);
+        if (price !== null && Number.isFinite(price)) clickRef.current?.(price, param.point.y);
+      });
       chart.subscribeCrosshairMove((param) => {
         const id = typeof param.hoveredObjectId === "string" ? param.hoveredObjectId : "";
         const mark = id ? latest.current.markers.find((entry) => entry.id === id) : undefined;
@@ -557,6 +572,35 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vwapSig, theme]);
+
+  // The working chart order: one labeled line, in the buy or sell color, with its price tag on the axis.
+  const orderSig = orderLine ? `${orderLine.price.toFixed(4)}:${orderLine.label}:${orderLine.side}` : "";
+  useEffect(() => {
+    const series = seriesRef.current;
+    if (!series) return;
+    const bag = orderRef.current;
+    if (bag.series === series && bag.sig === orderSig) return;
+    if (bag.series === series && bag.line) {
+      try {
+        series.removePriceLine(bag.line);
+      } catch {
+        /* already gone */
+      }
+    }
+    bag.line = orderLine
+      ? series.createPriceLine({
+          price: orderLine.price,
+          color: TRADE_COLORS[orderLine.side],
+          lineWidth: 2,
+          lineStyle: 0 as LineStyle,
+          axisLabelVisible: true,
+          title: orderLine.label,
+        })
+      : null;
+    bag.series = series;
+    bag.sig = orderSig;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderSig, candles.length > 0]);
 
   const tickSig = ticks.map((tick) => `${tick.time}:${tick.price.toFixed(3)}:${tick.side}`).join("|");
   useEffect(() => {

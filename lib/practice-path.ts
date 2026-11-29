@@ -348,7 +348,7 @@ const TAPE = {
   openingTrim: 0.72,
   /** How much each second's move leans toward the last one's direction (the real tape continues 53% of the time). */
   lean: 0.2,
-  flicker: 0.35,
+  flicker: 0.92,
   wiggle: 0.15,
 };
 const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
@@ -464,19 +464,22 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean): number[] {
     const first = (s - 1) * per + 1;
     for (let t = first; t <= s * per; t += 1) points[t] = from;
     const move = to - from;
-    if (Math.abs(move) < 1e-9) {
+    // A quiet second (no move, or less than a cent, which the screen can't show) usually still trades a cent
+    // either side and back, as the bid and ask bounce.
+    if (Math.abs(move) < 0.005) {
       if (rng() < TAPE.flicker) {
-        const at = first + Math.floor(rng() * (per - 2));
-        const len = 1 + Math.floor(rng() * 2);
+        const at = first + Math.floor(rng() * (per - 3));
+        const len = 1 + Math.floor(rng() * 3);
         const side = rng() < 0.5 ? 1 : -1;
         for (let t = at; t < at + len; t += 1) points[t] = inside(from + side * 0.01);
       }
+      if (to !== from) points[s * per] = to;
       continue;
     }
+    // The cent steps are spread through the second, not bunched together.
     const steps = Math.max(1, Math.min(per - 1, Math.round(Math.abs(move) / 0.01)));
-    const spots = new Set<number>();
-    while (spots.size < steps) spots.add(first + Math.floor(rng() * (per - 1)));
-    const at = [...spots].sort((a, b) => a - b);
+    const gap = (per - 1) / steps;
+    const at = Array.from({ length: steps }, (_, i) => first + Math.min(per - 2, Math.floor(i * gap + rng() * gap)));
     let k = 0;
     for (let t = first; t <= s * per; t += 1) {
       if (k < at.length && t === at[k]) k += 1;

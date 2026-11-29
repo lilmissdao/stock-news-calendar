@@ -3,7 +3,7 @@ import { drawSession, emptyCycle, freshLeft, uniformIndex } from "./practice-cyc
 import { fastForward, holdTqqqValue, minuteLeft, newGame, nextDay, openBatchReview, skipDay, ticksDue, trade, type GameState, restartDay } from "./practice-engine";
 import { deleteAllHistory, deleteGame, emptyHistory, type ArchivedGame } from "./practice-history";
 import market from "../public/practice-market.json";
-import { recordedBars, buildSession, candleInView, chartBars, clock, growToInclude, minuteSeed, secondsLeft, openingPlan, priceWindow, seriesNeedsReset, SESSION_MINUTES, sharedTape, subpath, SUBTICKS, type Timeframe } from "./practice-path";
+import { recordedBars, buildSession, candleInView, chartBars, clock, growToInclude, minuteSeed, secondsLeft, priceWindow, seriesNeedsReset, SESSION_MINUTES, subpath, SUBTICKS, type Timeframe } from "./practice-path";
 import { addDayEntry, attemptNumbers, deleteDayEntry, emptyDayLog, parseDayLog } from "./practice-daylog";
 import { mergePracticeDays, type PracticeDay, type PracticeMarket } from "./practice-market";
 import { fillCostPerShare, SPREAD_PER_SHARE, buyShares, catFee, fillDelayMs, secFee, sellFees, sellShares, slipPerShare, slippedPrice, tafFee } from "./practice-trade";
@@ -139,9 +139,11 @@ function tapeMovesAndMirrors() {
     assert.ok(Math.abs(Math.min(...path) - bar.l) < 1e-9, "tags the real low");
   }
   // Busier: the price turns around many times inside the minute.
+  // The price holds inside each second and steps like a real tape; count turns between actual moves.
+  const steps = up.slice(1).map((value, i) => value - up[i]).filter((step) => step !== 0);
   let turns = 0;
-  for (let i = 2; i < up.length; i += 1) if ((up[i] - up[i - 1]) * (up[i - 1] - up[i - 2]) < 0) turns += 1;
-  assert.ok(turns >= 30, `price should change direction often inside a minute (${turns})`);
+  for (let i = 1; i < steps.length; i += 1) if (steps[i] * steps[i - 1] < 0) turns += 1;
+  assert.ok(turns >= 15, `price should change direction often inside a minute (${turns})`);
   const cents = up.map((value) => Math.round(value * 100));
   let changes = 0;
   for (let i = 1; i < cents.length; i += 1) if (cents[i] !== cents[i - 1]) changes += 1;
@@ -221,20 +223,22 @@ function switchKeepsTheLiveCandle() {
   assert.equal(seriesNeedsReset("TQQQ-1m", "TQQQ-1m", before, after), false, "the same ticker keeps updating the live candle");
 }
 
-function openingCandleSpikesThenRetreats() {
+/**
+ * Every candle's path keeps the real open, high, low and close, and across the recorded days it moves like the real
+ * per-second tape (public/practice-seconds): similar color flips, wrong-side wick first, and travel.
+ */
+function candlesMoveLikeTheRealTape() {
   const book = market as unknown as PracticeMarket;
-  let shaped = 0;
-  let tried = 0;
-  for (const day of book.days) {
-    for (let daySeed = 1; daySeed <= 40; daySeed += 1) {
+  let flips = 0;
+  let candles = 0;
+  let wrongFirst = 0;
+  let wrongTried = 0;
+  for (const day of book.days.slice(0, 24)) {
+    for (let daySeed = 1; daySeed <= 3; daySeed += 1) {
       const session = buildSession(day, daySeed);
-      const seed = minuteSeed(daySeed, 0);
-      const plan = openingPlan(seed);
-      for (const [bar, sign] of [
-        [session.TQQQ[0], 1],
-        [session.SQQQ[0], -1],
-      ] as const) {
-        const path = subpath(bar, seed, sign, true);
+      for (let minute = 0; minute < 30; minute += 1) {
+        const bar = session.TQQQ[minute];
+        const path = subpath(bar, minuteSeed(daySeed, minute), 1, minute === 0, minute);
         const high = Math.max(bar.h, bar.o, bar.c);
         const low = Math.min(bar.l, bar.o, bar.c);
         assert.equal(path.length, SUBTICKS + 1);
@@ -242,42 +246,29 @@ function openingCandleSpikesThenRetreats() {
         assert.equal(path[SUBTICKS], bar.c, "closes at the real close");
         assert.ok(Math.abs(Math.max(...path) - high) < 1e-9, "tags the real high");
         assert.ok(Math.abs(Math.min(...path) - low) < 1e-9, "tags the real low");
-        assert.ok(path.every((price) => Number.isFinite(price) && price >= low - 1e-9 && price <= high + 1e-9));
-        if (sign !== 1 || !plan) continue;
-        const up = Math.abs(bar.c - bar.o) >= (high - low) * 0.08 ? bar.c > bar.o : high - bar.o >= bar.o - low;
-        const peak = up ? high : low;
-        const move = Math.abs(peak - bar.o);
-        if (!(move > 0.005)) continue;
-        tried += 1;
-        if (plan.kind === "run") {
-          const other = up ? low : high;
-          const firstOther = path.findIndex((price) => Math.abs(price - other) < 1e-9);
-          const firstPeak = path.findIndex((price) => Math.abs(price - peak) < 1e-9);
-          assert.ok(firstOther <= firstPeak, "dips to the short wick before running to the far one");
-          assert.ok(path.slice(firstOther).every((price) => (up ? price >= other - 1e-9 : price <= other + 1e-9)), "never back past the dip");
-          shaped += 1;
-          continue;
+        if (minute === 0) continue;
+        // Sampled once a second, like the recording.
+        const secs = Array.from({ length: 61 }, (_, i) => path[i * (SUBTICKS / 60)]);
+        let side = 0;
+        for (const x of secs.slice(1)) {
+          const sign = x > bar.o + 1e-9 ? 1 : x < bar.o - 1e-9 ? -1 : 0;
+          if (sign && side && sign !== side) flips += 1;
+          if (sign) side = sign;
         }
-        assert.equal(path[plan.spike], peak, "spikes to the extreme early");
-        const kept = Math.abs(path[plan.retreat] - bar.o);
-        const other = up ? low : high;
-        const roomBack = Math.abs(other - peak);
-        assert.ok(Math.abs(peak - path[plan.retreat]) >= Math.min(move * 0.6, roomBack) - 1e-9, "gives back most of the spike");
-        assert.ok(kept <= Math.max(move * 0.4, Math.abs(other - bar.o)) + 1e-9);
-        shaped += 1;
+        candles += 1;
+        const up = bar.c > bar.o;
+        const room = up ? bar.o - low : high - bar.o;
+        if (room > (high - low) * 0.2) {
+          wrongTried += 1;
+          if (up ? path.indexOf(low) < path.indexOf(high) : path.indexOf(high) < path.indexOf(low)) wrongFirst += 1;
+        }
       }
     }
   }
-  assert.ok(shaped > 0 && shaped === tried);
-  let on = 0;
-  for (let seed = 1; seed <= 2000; seed += 1) if (openingPlan(minuteSeed(seed, 0))) on += 1;
-  assert.ok(on / 2000 > 0.6 && on / 2000 < 0.8, `an opening shape should be more common than not, but not always (${on / 2000})`);
-  let runs = 0;
-  for (let seed = 1; seed <= 2000; seed += 1) if (openingPlan(minuteSeed(seed, 0))?.kind === "run") runs += 1;
-  assert.ok(runs / 2000 > 0.25 && runs / 2000 < 0.45, `dip-then-run should be about a third of opening minutes (${runs / 2000})`);
-  // Only the first minute: later minutes ignore the opening shape.
-  const later = buildSession(book.days[0], 7).TQQQ[3];
-  assert.deepEqual(subpath(later, minuteSeed(7, 3), 1), subpath(later, minuteSeed(7, 3), 1, false));
+  const flipRate = flips / candles;
+  assert.ok(flipRate > 2.2 && flipRate < 4, `about 3 color flips a candle, like the real tape (${flipRate.toFixed(2)})`);
+  const wrongShare = wrongFirst / wrongTried;
+  assert.ok(wrongShare > 0.8 && wrongShare < 0.95, `the wrong-side wick usually prints first (${wrongShare.toFixed(2)})`);
 }
 
 function scaleStaysOnTheTicker() {
@@ -584,7 +575,7 @@ shuffleUsesEveryDayBeforeRepeating();
 dealtSessionAdvancesTheBatch();
 buyThenSellAll();
 exactShareHotkeys();
-openingCandleSpikesThenRetreats();
+candlesMoveLikeTheRealTape();
 dayLogKeepsEveryAttempt();
 resetReplaysTheDay();
 partialSellsThenAll();

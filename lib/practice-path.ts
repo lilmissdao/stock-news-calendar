@@ -317,230 +317,182 @@ export function aggregate(minutes: MinuteBar[], timeframe: Timeframe, revealed: 
   return bars;
 }
 
-export type SharedTape = { hi: number; lo: number };
-
-type TapePlan = {
-  /** Tick where the first wick is tagged. */
-  early: number;
-  /** Tick where the second wick is tagged. */
-  late: number;
-  /** Small-bodied bars only: take the far wick first. */
-  sharpFlip: boolean;
-  /** Pullback shape inside each leg, shared by TQQQ and SQQQ so they wiggle against each other. */
-  wiggle: { m: number; a: number }[][];
-  /** How bunched up each leg's travel is. 0 is even speed, 1 is fast in the middle. */
-  ease: number[];
-  /** Small tick-to-tick chop, shared by TQQQ and SQQQ (mirrored), so the tape never sits still. */
-  chop: number[];
-  /** How busy the tape is at each print (always > 0): bursts of fast trading, then quiet drifts. */
-  activity: number[];
-  /** A random walk over the minute, stepped by activity, for up-and-down swings of every size. */
-  walk: number[];
-  /**
-   * A failed break: between the two wicks the price crosses the open, falls back across it, then makes the real move.
-   * `at` are the two turning points as shares of the time between the wicks; `depth` how far past the open each
-   * reaches, as a share of the room on that side.
-   */
-  retest: { on: boolean; at: [number, number]; depth: [number, number] };
-};
-
-const plans = new Map<number, TapePlan>();
 const paths = new Map<string, number[]>();
 
-function planOf(seed: number): TapePlan {
-  const key = seed >>> 0;
-  const cached = plans.get(key);
-  if (cached) return cached;
-  const rng = mulberry32(key);
+/**
+ * Real-tape numbers the price path inside each candle is tuned to, measured from 23 days of TQQQ's price every second
+ * from 9:30 to 10:00 (690 candles; public/practice-seconds). Each list is the 10th, 25th, 50th, 75th and 90th
+ * percentile.
+ */
+const TAPE = {
+  /** How far price travels inside a candle, as a multiple of the candle's range, by the range's size. */
+  travel: {
+    opening: [2.34, 2.75, 3.75, 4.73, 5.93],
+    small: [3.12, 3.81, 4.68, 5.67, 6.65],
+    mid: [2.79, 3.38, 4.1, 5.0, 5.93],
+    big: [2.29, 2.69, 3.26, 4.03, 4.62],
+  },
+  /** Candle range as a percent of price splitting small / mid / big. */
+  sizeCuts: [0.374, 0.572],
+  /** Second of the minute the "wrong" wick prints (the one against the candle's color), and the "right" one. */
+  wrongAt: [2, 5, 13, 26, 39],
+  rightAt: [20, 33, 50, 57, 60],
+  /** Share of candles that print the wrong wick first. */
+  wrongFirst: 0.87,
+  /** Share of seconds the price doesn't change. */
+  still: 0.17,
+  /** A wrong-side wick smaller than this share of the range prints as a quick blip instead of a visit. */
+  blipWick: 0.12,
+  /** Travel trims so a 1-second sample of the game matches the real per-second tape (which misses sub-second moves). */
+  trim: 0.9,
+  openingTrim: 0.72,
+  /** How much each second's move leans toward the last one's direction (the real tape continues 53% of the time). */
+  lean: 0.2,
+};
+const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
+
+/** A draw from a distribution given by its 10/25/50/75/90th percentiles (straight lines between, flat beyond). */
+function fromQuantiles(values: number[], u: number): number {
+  if (u <= QUANTILE_AT[0]) return values[0] - (values[1] - values[0]) * ((QUANTILE_AT[0] - u) / (QUANTILE_AT[1] - QUANTILE_AT[0])) * 0.5;
+  for (let i = 1; i < QUANTILE_AT.length; i += 1) {
+    if (u <= QUANTILE_AT[i]) return values[i - 1] + ((values[i] - values[i - 1]) * (u - QUANTILE_AT[i - 1])) / (QUANTILE_AT[i] - QUANTILE_AT[i - 1]);
+  }
+  const last = values.length - 1;
+  return values[last] + (values[last] - values[last - 1]) * ((u - QUANTILE_AT[last]) / (1 - QUANTILE_AT[last])) * 0.5;
+}
+
+/** A standard normal draw. */
+function gauss(rng: () => number): number {
+  return Math.sqrt(-2 * Math.log(Math.max(1e-12, rng()))) * Math.cos(2 * Math.PI * rng());
+}
+
+/**
+ * One minute of price, built second by second to move like the real tape: it usually prints the wick against the
+ * candle's color first, then the other, then settles at the close; it travels about as far, flips across the open
+ * about as often, and pauses about as often as real TQQQ candles of the same size. Between seconds the price holds,
+ * then steps at a random moment, as a real tape ticks. The candle keeps its real open, high, low and close.
+ */
+function tapePath(bar: MinuteBar, seed: number, opening: boolean): number[] {
   const n = SUBTICKS;
-  // The first wick lands anywhere in the first ~45% of the minute, so the turn isn't on a fixed beat. The second
-  // lands late (66–92%), so the short trip from it to the close doesn't leave the price sitting still.
-  const early = Math.round(n * 0.06) + Math.floor(rng() * Math.floor(n * 0.4));
-  let late = Math.floor(n * 0.66) + Math.floor(rng() * Math.floor(n * 0.26));
-  const gap = Math.round(n * 0.13);
-  if (late - early < gap) late = Math.min(n - gap, early + gap);
-  // About one candle in four takes the "wrong" wick first (a fake-out) so the usual dip-then-run can't be relied on.
-  const sharpFlip = rng() < 0.25;
-  const wiggle = [0, 1, 2].map(() => {
-    const count = 1 + Math.floor(rng() * 2);
-    return Array.from({ length: count }, () => ({ m: 2 + Math.floor(rng() * 3), a: (rng() * 2 - 1) * (0.6 + rng() * 0.4) }));
+  const secs = 60;
+  const per = n / secs;
+  const low = Math.min(bar.l, bar.o, bar.c);
+  const high = Math.max(bar.h, bar.o, bar.c);
+  const range = high - low;
+  const points = new Array<number>(n + 1).fill(bar.o);
+  points[n] = bar.c;
+  if (!(range > 1e-6)) return points;
+  const rng = mulberry32((seed ^ 0x2545f491) >>> 0);
+  const up = bar.c > bar.o || (bar.c === bar.o && high - bar.o >= bar.o - low);
+  const right = up ? high : low;
+  const wrong = up ? low : high;
+  // When each wick prints, in whole seconds.
+  let tWrong = Math.abs(bar.o - wrong) < 0.005 ? 0 : Math.max(1, Math.min(58, Math.round(fromQuantiles(TAPE.wrongAt, rng()))));
+  let tRight = Math.abs(bar.c - right) < 0.005 && rng() < 0.5 ? secs : Math.max(1, Math.min(59, Math.round(fromQuantiles(TAPE.rightAt, rng()))));
+  if (tWrong > 0 && tRight < secs) {
+    const wrongFirst = rng() < TAPE.wrongFirst;
+    if (wrongFirst !== tWrong < tRight) [tWrong, tRight] = [tRight, tWrong];
+    if (tWrong === tRight) tRight = Math.min(59, tRight + 2);
+  }
+  const anchors = new Map<number, number>([
+    [0, bar.o],
+    [secs, bar.c],
+  ]);
+  // A tiny wrong-side wick is usually a quick blip in the real tape, under a second, rather than a visit.
+  const blip = tWrong > 0 && Math.abs(bar.o - wrong) < range * TAPE.blipWick;
+  if (!blip && !anchors.has(tWrong)) anchors.set(tWrong, wrong);
+  if (!anchors.has(tRight)) anchors.set(tRight, right);
+  const knots = [...anchors.entries()].sort((a, b) => a[0] - b[0]);
+  // How far the price travels this minute, from real candles of the same size.
+  const pctRange = (range / bar.o) * 100;
+  const table = opening ? TAPE.travel.opening : pctRange < TAPE.sizeCuts[0] ? TAPE.travel.small : pctRange < TAPE.sizeCuts[1] ? TAPE.travel.mid : TAPE.travel.big;
+  const target = range * Math.max(1.05, fromQuantiles(table, rng()) * (opening ? TAPE.openingTrim : TAPE.trim));
+  // Random kicks for every second (some seconds stay still), scaled below to hit the target travel.
+  // Each kick leans a little toward the last one, for the real tape's slight momentum.
+  let lastKick = 0;
+  const kicks = Array.from({ length: secs }, () => {
+    if (rng() < TAPE.still) return 0;
+    lastKick = TAPE.lean * lastKick + gauss(rng);
+    return lastKick;
   });
-  const ease = [0, 1, 2].map(() => 0.3 + rng() * 0.6);
-  const chop: number[] = [];
-  let drift = 0;
-  for (let k = 0; k <= n; k += 1) {
-    // Smooth mean-reverting noise (about -1.5 to 1.5): gentle back-and-forth around the trail, not tick-to-tick jitter.
-    drift = drift * 0.93 + (rng() + rng() + rng() - 1.5) * 0.5;
-    chop.push(drift);
-  }
-  const activity: number[] = [];
-  const walk: number[] = [0];
-  let mood = 0;
-  let velocity = 0;
-  for (let k = 0; k <= n; k += 1) {
-    // Slowly changing mood: speed rises and falls a little, but stays fairly steady so the price doesn't stall.
-    mood = mood * 0.97 + (rng() + rng() + rng() - 1.5) * 0.42;
-    activity.push(Math.exp(0.3 * mood));
-    // The walk has momentum, so it makes clean swings (some quick, some slow) rather than tick-to-tick jitter.
-    velocity = velocity * 0.94 + (rng() + rng() + rng() - 1.5) * Math.sqrt(activity[k]);
-    if (k > 0) walk.push(walk[k - 1] + velocity);
-  }
-  // Drawn last so every earlier part of the plan stays the same.
-  const retest = {
-    on: rng() < 0.6,
-    at: [0.25 + rng() * 0.15, 0.55 + rng() * 0.15] as [number, number],
-    depth: [0.3 + rng() * 0.35, 0.35 + rng() * 0.4] as [number, number],
-  };
-  const plan = { early, late, sharpFlip, wiggle, ease, chop, activity, walk, retest };
-  plans.set(key, plan);
-  return plan;
-}
-
-/**
- * Which wick prints first.
- * A green bar usually dips into its lower wick, runs up through the body into the upper wick, then settles at the close.
- * A red bar is the mirror. A near-doji goes to whichever wick is closer to the open.
- * About one candle in four whose body is under 75% of its range takes the far wick first instead, as a fake-out.
- */
-function lowFirstOf(plan: TapePlan, open: number, high: number, low: number, close: number): boolean {
-  const span = high - low;
-  const body = close - open;
-  let lowFirst: boolean;
-  if (span > 0 && Math.abs(body) >= span * 0.08) lowFirst = body > 0;
-  else lowFirst = Math.abs(open - low) <= Math.abs(open - high);
-  if (plan.sharpFlip && span > 0 && Math.abs(body) < span * 0.75) lowFirst = !lowFirst;
-  return lowFirst;
-}
-
-/** Where this tape tags the high and the low on a bar that takes its low first, such as a strong green bar. */
-export function sharedTape(seed: number): SharedTape {
-  const plan = planOf(seed);
-  return { lo: plan.early, hi: plan.late };
-}
-
-function inside(price: number, low: number, high: number): number {
-  return Math.min(high, Math.max(low, price));
-}
-
-/**
- * Keep a price inside the bar and on its side of the open by bouncing off the limit instead of sticking to it.
- * Touching the open is allowed (a doji for an instant); going through it to the other color is not.
- */
-function bounce(price: number, side: number, open: number, low: number, high: number): number {
-  // The allowed band: the whole bar, or just its own side of the open while the color must hold.
-  const lo = side > 0 ? Math.min(high, Math.max(low, open)) : low;
-  const hi = side < 0 ? Math.max(low, Math.min(high, open)) : high;
-  const width = hi - lo;
-  if (!(width > 1e-9)) return inside(lo, low, high);
-  // Fold an overshoot back into the band like a ball off a wall, so price never parks on an edge.
-  const phase = (((price - lo) / width) % 2 + 2) % 2;
-  return inside(lo + (phase <= 1 ? phase : 2 - phase) * width, low, high);
-}
-
-/** Which side of the open a price is on. Within a third of a cent counts as at the open, so a near-touch can't pin the tape. */
-function sideOf(price: number, open: number): number {
-  if (price > open + 0.003) return 1;
-  if (price < open - 0.003) return -1;
-  return 0;
-}
-
-
-/**
- * One leg between two anchors (open, a wick, the other wick, the close). Price works toward the target on a
- * busy-time clock, so it moves in quick bursts and slow drifts, and a random walk pinned to zero at both anchors
- * adds up-and-down swings of different sizes. It never crosses the open more than once, folds back off the
- * wicks instead of parking on them, and lands on the target exactly. `leg` is the leg's position in the bar.
- */
-function fillLeg(
-  points: number[],
-  from: number,
-  to: number,
-  start: number,
-  end: number,
-  bar: { open: number; low: number; high: number },
-  plan: TapePlan,
-  leg: number,
-  sign: number,
-  swingScale = 1,
-) {
-  const steps = to - from;
-  if (steps <= 0) {
-    points[to] = end;
-    return;
-  }
-  const { open, low, high } = bar;
-  const span = high - low;
-  const travel = Math.abs(end - start);
-  // Small cent-level chop on top of the swings below.
-  const chopAmp = Math.min(0.01, Math.max(0.002, span * 0.009));
-  const startSide = sideOf(start, open);
-  const endSide = sideOf(end, open);
-  const fade = Math.max(3, Math.round(steps * 0.08));
-  // Busy-time clock for this leg: progress runs fast during bursts and crawls when the tape is quiet.
-  const busy: number[] = [0];
-  for (let k = 1; k <= steps; k += 1) busy.push(busy[k - 1] + plan.activity[(from + k) % plan.activity.length]);
-  const total = busy[steps] || 1;
-  // A random walk pinned to zero at both anchors (a Brownian bridge), scaled to the leg: real swings up and down.
-  const w0 = plan.walk[from % plan.walk.length];
-  const w1 = plan.walk[to % plan.walk.length];
-  // Kept small so each leg heads to its target with only mild pullbacks.
-  const swing = Math.min((travel * 0.08 + span * 0.015) * swingScale, span * 0.08 * Math.max(1, swingScale));
-  const pinned: number[] = [0];
-  let reach = 0;
-  for (let k = 1; k < steps; k += 1) {
-    const value = plan.walk[(from + k) % plan.walk.length] - w0 - (busy[k] / total) * (w1 - w0);
-    pinned.push(value);
-    reach = Math.max(reach, Math.abs(value));
-  }
-  const raw: number[] = [];
-  for (let k = 1; k < steps; k += 1) {
-    const tau = busy[k] / total;
-    // Scaled so the leg's biggest swing is about `swing`; smaller ones come and go along the way.
-    const bridge = reach > 0 ? pinned[k] / reach : 0;
-    // Chop fades in and out near the anchors so each one is still hit exactly and approached smoothly.
-    const nearEdge = Math.min(1, Math.min(k, steps - k) / fade);
-    const chop = plan.chop[(from + k) % plan.chop.length] * chopAmp * nearEdge;
-    raw[k] = start + (end - start) * tau + sign * (swing * bridge + chop);
-  }
-  // A leg that changes color crosses the open once, at the print where the wiggling price itself last crosses it,
-  // so switching sides is seamless. Earlier dips past the open are mirrored back instead of flipping the color.
-  let crossAt = steps;
-  if (startSide !== 0 && endSide !== 0 && startSide !== endSide) {
-    crossAt = 1;
-    for (let k = steps - 1; k >= 1; k -= 1) {
-      if (sideOf(raw[k], open) === startSide) {
-        crossAt = k + 1;
-        break;
+  const build = (scale: number): number[] => {
+    const out = new Array<number>(secs + 1);
+    for (let k = 0; k < knots.length - 1; k += 1) {
+      const [t0, p0] = knots[k];
+      const [t1, p1] = knots[k + 1];
+      let walk = 0;
+      const walks: number[] = [0];
+      for (let t = t0 + 1; t <= t1; t += 1) {
+        walk += kicks[t - 1] * scale;
+        walks.push(walk);
+      }
+      for (let t = t0; t <= t1; t += 1) {
+        const f = (t - t0) / (t1 - t0);
+        // A random walk pinned at both ends of the leg (a bridge), kept inside the candle.
+        const value = p0 + (p1 - p0) * f + (walks[t - t0] - f * walks[walks.length - 1]);
+        // Past the high or low, bounce back in rather than sticking to the edge.
+        let inside = value;
+        for (let bounce = 0; bounce < 4 && (inside > high - 1e-4 || inside < low + 1e-4); bounce += 1) {
+          inside = inside > high - 1e-4 ? 2 * (high - 1e-4) - inside : 2 * (low + 1e-4) - inside;
+        }
+        out[t] = t === t0 ? p0 : t === t1 ? p1 : Math.min(high - 1e-4, Math.max(low + 1e-4, inside));
       }
     }
+    return out;
+  };
+  const travelOf = (path: number[]) => path.reduce((sum, value, i) => (i ? sum + Math.abs(value - path[i - 1]) : 0), 0);
+  let lo = 0;
+  let hi = range;
+  let best = build(0);
+  for (let i = 0; i < 24; i += 1) {
+    const mid = (lo + hi) / 2;
+    const path = build(mid);
+    if (travelOf(path) < target) lo = mid;
+    else hi = mid;
+    best = path;
   }
-  for (let k = 1; k < steps; k += 1) {
-    let side = startSide === 0 ? endSide : endSide === 0 ? startSide : k < crossAt ? startSide : endSide;
-    // Both ends sit at the open: hold to whichever side the leg leans, so it can't flicker across.
-    if (side === 0) side = Math.sign(end - open) || Math.sign(start - open) || Math.sign(raw[k] - open);
-    points[from + k] = bounce(raw[k], side, open, low, high);
+  // Still seconds hold the price; the rest step at a random moment inside their second.
+  for (let s = 1; s <= secs; s += 1) {
+    const from = best[s - 1];
+    const to = kicks[s - 1] === 0 && !anchors.has(s) ? from : best[s];
+    if (to !== best[s]) best[s] = from;
+    const at = (s - 1) * per + 1 + Math.floor(rng() * per);
+    for (let t = (s - 1) * per + 1; t <= s * per; t += 1) points[t] = t < at ? from : best[s];
   }
-  points[to] = end;
+  if (blip) {
+    // One tick (an eighth of a second) at the real wrong-side wick, in the moment it would have printed.
+    const at = Math.max(1, Math.min(n - 1, tWrong * per - Math.floor(rng() * per)));
+    points[at] = wrong;
+  }
+  points[0] = bar.o;
+  points[n] = bar.c;
+  // When the open or close sits within half a cent of an extreme, that extreme wasn't placed exactly: put it on
+  // the nearest in-between tick so the candle always prints its real high and low.
+  const place = (target: number, better: (a: number, b: number) => boolean, skip: number) => {
+    if (points.some((value) => value === target)) return -1;
+    let at = -1;
+    for (let t = 1; t < n; t += 1) if (t !== skip && (at < 0 || better(points[t], points[at]))) at = t;
+    if (at > 0) points[at] = target;
+    return at;
+  };
+  const hiAt = place(high, (a, b) => a > b, -1);
+  place(low, (a, b) => a < b, hiAt);
+  points[n] = bar.c;
+  return points;
 }
 
 /**
- * Prices inside one real 1-minute bar.
- * Green bars usually take the lower wick, then the body and upper wick, then settle at the close. Red bars are the mirror.
- * Each leg wanders a little on the way. SQQQ uses its own inverse bar and the opposite wiggle, so it moves against TQQQ.
+ * Prices inside one 1-minute bar, 8 ticks a second (a recorded tape when the bar carries one, otherwise tapePath).
+ * SQQQ is drawn as TQQQ's mirror in play (mirroredPath).
  */
 export function subpath(bar: MinuteBar, seed: number, sign = 1, opening = false, minute = opening ? 0 : 99): number[] {
   if (bar.p && bar.p.length === 61) return recordedPath(bar.p);
-  // The first 30 minutes swing across their open about half as often as the rest of the day.
-  const early = minute < EARLY_MINUTES;
-  const key = `${seed >>> 0}:${sign}:${opening ? 1 : 0}:${early ? 1 : 0}:${bar.o}:${bar.h}:${bar.l}:${bar.c}`;
+  void minute;
+  // SQQQ is drawn as TQQQ's mirror (mirroredPath), so the sign only keeps the two cached apart.
+  const key = `${seed >>> 0}:${sign}:${opening ? 1 : 0}:${bar.o}:${bar.h}:${bar.l}:${bar.c}`;
   const hit = paths.get(key);
   if (hit) return hit;
-  const dir = sign >= 0 ? 1 : -1;
-  // The 9:30 candle moves fastest: its opening shape (or many quick moves) with fast back-and-forth on top.
-  const plan = opening ? openingPlan(seed) : null;
-  const points = opening
-    ? openingBusy(openingPath(bar, seed, dir) ?? busyPath(bar, seed, dir, OPENING_MOVEMENT, OPENING_SIDED), bar, seed, plan ? [plan.spike, plan.retreat] : [])
-    : busyPath(bar, seed, dir, early ? EARLY_MOVEMENT : MOVEMENT, early ? EARLY_SIDED : 0);
+  const points = tapePath(bar, seed, opening);
   if (paths.size > 48) paths.delete(paths.keys().next().value as string);
   paths.set(key, points);
   return points;
@@ -573,314 +525,6 @@ export function mirroredPath(tPath: number[], sOpen: number, sClose: number): nu
   }
   out[out.length - 1] = sClose;
   return out;
-}
-
-/** How often the 9:30 candle gets a special opening shape (a spike or a dip-then-run); the rest are ordinary candles. */
-export const OPENING_SPIKE_ODDS = 0.7;
-/** Of those, the share that spike and give back; the others dip a little first, then run one way. */
-export const OPENING_SPIKE_SHARE = 0.5;
-
-export type OpeningPlan = {
-  /**
-   * "spike": a push to the extreme, then most of it given back. "run": a small dip toward the short wick first, then
-   * one way to the extreme without coming back past that dip.
-   */
-  kind: "spike" | "run";
-  /** Tick where the fast spike (or the run) tags its extreme. */
-  spike: number;
-  /** Tick where the retreat bottoms out. */
-  retreat: number;
-  /** Share of the spike given back (0.6–0.9). */
-  giveBack: number;
-};
-
-/**
- * The 9:30 candle's plan, or null when this day's opening minute is an ordinary candle. TQQQ and SQQQ share it,
- * so they spike and retreat at the same moments, in opposite directions.
- */
-export function openingPlan(seed: number): OpeningPlan | null {
-  const rng = mulberry32((seed ^ 0x5bd1e995) >>> 0);
-  if (rng() >= OPENING_SPIKE_ODDS) return null;
-  const n = SUBTICKS;
-  if (rng() >= OPENING_SPIKE_SHARE) {
-    // Dip toward the short wick within the first ~3–20%, then run to the extreme somewhere between ~40% and ~90%.
-    const dip = Math.max(1, Math.round(n * (0.03 + rng() * 0.17)));
-    const run = Math.max(dip + Math.round(n * 0.15), Math.round(n * (0.4 + rng() * 0.5)));
-    return { kind: "run", spike: Math.min(n - 1, run), retreat: dip, giveBack: 0 };
-  }
-  // A spike in the first ~3–20% of the minute, then most of it given back by ~22–45%.
-  const spike = Math.max(1, Math.round(n * (0.03 + rng() * 0.17)));
-  const retreat = Math.max(spike + Math.round(n * 0.1), Math.round(n * (0.22 + rng() * 0.23)));
-  const giveBack = 0.6 + rng() * 0.3;
-  return { kind: "spike", spike, retreat, giveBack };
-}
-
-/**
- * The opening minute: one fast push to an extreme, a quick retreat that gives back most of it, then a slower,
- * choppier drift for the rest of the minute that still tags the other extreme and lands on the real close.
- * The spike goes the candle's way (up on a green candle); a near-doji spikes toward its longer wick.
- */
-function openingPath(bar: MinuteBar, seed: number, sign: number): number[] | null {
-  const plan = openingPlan(seed);
-  const n = SUBTICKS;
-  const low = Math.min(bar.l, bar.o, bar.c);
-  const high = Math.max(bar.h, bar.o, bar.c);
-  const span = high - low;
-  if (!plan || !(span > 1e-6)) return null;
-  const body = bar.c - bar.o;
-  const up = Math.abs(body) >= span * 0.08 ? body > 0 : high - bar.o >= bar.o - low;
-  const peak = up ? high : low;
-  const other = up ? low : high;
-  const move = Math.abs(peak - bar.o);
-  // No room to spike (the open is the extreme): use the normal shape.
-  if (!(move > 0.005)) return null;
-  if (plan.kind === "run") return runPath(bar, seed, sign, plan, up, peak, other, low, high);
-  // Give back most of the spike, but never past the other extreme.
-  let back = peak + (up ? -1 : 1) * move * plan.giveBack;
-  back = up ? Math.max(back, other) : Math.min(back, other);
-  const otherTagged = Math.abs(back - other) < 1e-9 || Math.abs(bar.o - other) < 1e-9;
-  const rng = mulberry32((seed ^ 0x27d4eb2d) >>> 0);
-  const anchors = [
-    { t: 0, p: bar.o },
-    { t: plan.spike, p: peak },
-    { t: plan.retreat, p: back },
-  ];
-  if (!otherTagged) {
-    // The far wick prints soon after the retreat (by mid-minute), so the rest of the minute is the slower drift back.
-    const from = plan.retreat + Math.round(n * 0.06);
-    const to = Math.max(from + 1, Math.round(n * 0.55));
-    anchors.push({ t: Math.min(to, from + Math.floor(rng() * Math.max(1, to - from))), p: other });
-  }
-  anchors.push({ t: n, p: bar.c });
-  const points = new Array<number>(n + 1).fill(bar.o);
-  const tape = planOf(seed);
-  const shape = { open: bar.o, low, high };
-  // The spike and the retreat are quick and direct; the rest of the minute swings wider.
-  const swings = [0.25, 0.5, 1.7, 1.7];
-  for (let i = 0; i < anchors.length - 1; i += 1) {
-    const from = anchors[i];
-    const to = anchors[i + 1];
-    if (to.t <= from.t) continue;
-    fillLeg(points, from.t, to.t, points[from.t] ?? from.p, to.p, shape, tape, i, sign, swings[i] ?? 1.7);
-  }
-  for (const anchor of anchors) points[anchor.t] = anchor.p;
-  return points;
-}
-
-/**
- * The opening minute as a small dip first, then one way: price leans toward the short wick (tagging the real extreme on
- * that side), then runs to the far extreme and settles at the close. It never comes back past that first dip.
- */
-function runPath(bar: MinuteBar, seed: number, sign: number, plan: OpeningPlan, up: boolean, peak: number, other: number, low: number, high: number): number[] {
-  const n = SUBTICKS;
-  const anchors = [{ t: 0, p: bar.o }];
-  if (Math.abs(bar.o - other) > 1e-9) anchors.push({ t: plan.retreat, p: other });
-  anchors.push({ t: plan.spike, p: peak });
-  anchors.push({ t: n, p: bar.c });
-  const points = new Array<number>(n + 1).fill(bar.o);
-  const tape = planOf(seed);
-  const shape = { open: bar.o, low, high };
-  // The dip is quick, the run swings moderately, the settle to the close is choppier.
-  const swings = [0.4, 0.9, 1.4];
-  for (let i = 0; i < anchors.length - 1; i += 1) {
-    const from = anchors[i];
-    const to = anchors[i + 1];
-    if (to.t <= from.t) continue;
-    fillLeg(points, from.t, to.t, points[from.t] ?? from.p, to.p, shape, tape, i, sign, swings[i] ?? 1.4);
-  }
-  for (const anchor of anchors) points[anchor.t] = anchor.p;
-  // After the dip, never back past it.
-  const dipAt = anchors.length === 4 ? plan.retreat : 0;
-  for (let t = dipAt; t <= n; t += 1) points[t] = up ? Math.max(points[t], other) : Math.min(points[t], other);
-  return points;
-}
-
-/**
- * How many quicker moves each minute after 9:30 plays out as. At 8 the price travels about $0.03 per real second at
- * 1x, while each candle still takes a real minute.
- */
-export const MOVEMENT = 8;
-/** The 9:30 candle is the busiest of the day: this many quick moves when it has no special opening shape. */
-export const OPENING_MOVEMENT = 30;
-/**
- * 9:30 to 9:59: candles move as much as later ones but flip between red and green about half as often: their
- * in-between moves mostly stay on the side of the open the candle is heading to.
- */
-export const EARLY_MINUTES = 30;
-/** Share of 9:31–9:59 in-between moves kept on the side of the open the candle heads to. */
-export const EARLY_SIDED = 0.9;
-/** The same for the 9:30 candle when it has no special opening shape. */
-export const OPENING_SIDED = 0.7;
-/** Quick moves per minute from 9:31 to 9:59. */
-export const EARLY_MOVEMENT = 8;
-/** How often the 9:30 candle's back-and-forth changes direction (twice a knot), and how far it reaches. */
-export const OPENING_WIGGLES = 30;
-
-/**
- * Fast back-and-forth laid over the 9:30 candle's path: a wiggle that changes direction about every 2 seconds, fading
- * in and out at the minute's ends. It stays inside the real high and low, and the ticks where the path touches them
- * are left alone, so the candle is unchanged.
- */
-function openingBusy(path: number[], bar: MinuteBar, seed: number, keep: number[] = []): number[] {
-  const n = path.length - 1;
-  const low = Math.min(bar.l, bar.o, bar.c);
-  const high = Math.max(bar.h, bar.o, bar.c);
-  const span = high - low;
-  if (!(span > 1e-6) || n < 2) return path;
-  const rng = mulberry32((seed ^ 0x3c6ef372) >>> 0);
-  const knots = OPENING_WIGGLES;
-  const marks = Array.from({ length: knots + 1 }, (_, i) => (i === 0 || i === knots ? 0 : rng() * 2 - 1));
-  const amp = span * 0.18;
-  const out = path.slice();
-  for (let t = 1; t < n; t += 1) {
-    if (Math.abs(path[t] - high) < 1e-9 || Math.abs(path[t] - low) < 1e-9) continue;
-    const x = (t / n) * knots;
-    const k = Math.floor(x);
-    // The opening shape's key moments (the spike and its retreat) stay exact, with the wiggle fading around them.
-    const near = keep.reduce((closest, at) => Math.min(closest, Math.abs(t - at)), Infinity);
-    const fade = Math.min(1, near / 8);
-    const wiggle = (marks[k] + (marks[Math.min(knots, k + 1)] - marks[k]) * (x - k)) * fade;
-    // Keep a hair inside the extremes so only the real touches print the high and low.
-    let next = Math.min(high - 1e-4, Math.max(low + 1e-4, path[t] + wiggle * amp));
-    // Don't let the wiggle carry the price across the open: that would flip the candle's color.
-    if ((path[t] - bar.o) * (next - bar.o) < 0) next = bar.o + (path[t] - bar.o) * 0.5;
-    out[t] = next;
-  }
-  return out;
-}
-
-/**
- * One minute as MOVEMENT shorter moves in a row. Each move is a full candle shape squeezed into its share of the
- * minute; the first starts at the real open, the last ends at the real close, and one move each tags the real high
- * and the real low, so the candle is unchanged.
- */
-function busyPath(bar: MinuteBar, seed: number, sign: number, parts = MOVEMENT, sided = 0): number[] {
-  const n = SUBTICKS;
-  const low = Math.min(bar.l, bar.o, bar.c);
-  const high = Math.max(bar.h, bar.o, bar.c);
-  if (parts <= 1 || n % parts !== 0 || !(high - low > 1e-6)) return makePath(bar, seed, sign);
-  const rng = mulberry32((seed ^ 0x6a09e667) >>> 0);
-  // Where each move starts and ends: the real open, points inside the bar, the real close.
-  const stops = [bar.o];
-  // Sided: the in-between stops sit on the side of the open the candle heads to, so it crosses the open less often.
-  const upSide = bar.c > bar.o || (bar.c === bar.o && high - bar.o >= bar.o - low);
-  const far = upSide ? high : low;
-  const sideRoom = Math.abs(far - bar.o);
-  // `sided` is the share of in-between stops kept on that side (0 = anywhere in the bar, 1 = all of them).
-  const useSide = sided > 0 && sideRoom >= (high - low) * 0.25;
-  const onSide: boolean[] = [false];
-  for (let i = 1; i < parts; i += 1) {
-    const keep = useSide && rng() < sided;
-    onSide.push(keep);
-    stops.push(keep ? bar.o + (far - bar.o) * (0.2 + rng() * 0.7) : low + (high - low) * (0.15 + rng() * 0.7));
-  }
-  onSide.push(useSide);
-  stops.push(bar.c);
-  // Which moves reach the real high and the real low.
-  const highPart = Math.floor(rng() * parts);
-  const lowPart = Math.floor(rng() * parts);
-  const step = n / parts;
-  const points: number[] = [];
-  for (let k = 0; k < parts; k += 1) {
-    const o = stops[k];
-    const c = stops[k + 1];
-    const top = Math.max(o, c);
-    const bottom = Math.min(o, c);
-    // Sided: moves that don't carry the real extreme reach back toward the open but not past it.
-    const held = onSide[k] && onSide[k + 1];
-    const ceiling = held && !upSide ? Math.max(top, bar.o) : high;
-    const floor = held && upSide ? Math.min(bottom, bar.o) : low;
-    const h = k === highPart ? high : top + (ceiling - top) * rng() * 0.6;
-    const l = k === lowPart ? low : bottom - (bottom - floor) * rng() * 0.6;
-    const full = makePath({ t: bar.t, o, h, l, c }, (seed + 0x9e3779b9 * (k + 1)) >>> 0, sign);
-    // Squeeze the full shape into this move's share of the minute.
-    const from = points.length;
-    for (let i = k === 0 ? 0 : 1; i <= step; i += 1) points.push(full[Math.round((i * n) / step)]);
-    // Skipping points can step over the exact high or low tick, so set the nearest one to it.
-    // Only interior ticks: the minute's first and last ticks stay the real open and close.
-    const start = from + (k === 0 ? 1 : 0);
-    const end = points.length - (k === parts - 1 ? 1 : 0);
-    const pick = (best: (a: number, b: number) => boolean, skip: number) => {
-      let at = -1;
-      for (let i = start; i < end; i += 1) if (i !== skip && (at < 0 || best(points[i], points[at]))) at = i;
-      return at;
-    };
-    const hiAt = k === highPart ? pick((a, b) => a > b, -1) : -1;
-    if (hiAt >= 0) points[hiAt] = high;
-    const loAt = k === lowPart ? pick((a, b) => a < b, hiAt) : -1;
-    if (loAt >= 0) points[loAt] = low;
-  }
-  points[0] = bar.o;
-  points[n] = bar.c;
-  return points;
-}
-
-function makePath(bar: MinuteBar, seed: number, sign: number): number[] {
-  const n = SUBTICKS;
-  const low = Math.min(bar.l, bar.o, bar.c);
-  const high = Math.max(bar.h, bar.o, bar.c);
-  const span = high - low;
-  const points = new Array<number>(n + 1).fill(bar.o);
-  points[n] = bar.c;
-  if (!(span > 1e-6)) return points;
-  const plan = planOf(seed);
-  const lowFirst = lowFirstOf(plan, bar.o, high, low, bar.c);
-  let lo = lowFirst ? plan.early : plan.late;
-  let hi = lowFirst ? plan.late : plan.early;
-  // With under two cents between the open and the first wick there is nowhere to wander, so it is tagged within the first few seconds.
-  const quick = Math.max(2, Math.round(n / 40));
-  if (Math.abs(bar.o - low) < 1e-6) lo = 0;
-  else if (bar.o - low < 0.005) lo = 1;
-  else if (bar.o - low < 0.02 && lo === plan.early) lo = quick;
-  if (Math.abs(bar.o - high) < 1e-6) hi = 0;
-  else if (high - bar.o < 0.005) hi = 1;
-  else if (high - bar.o < 0.02 && hi === plan.early) hi = quick;
-  if (lo === hi) {
-    if (lowFirst) hi = Math.max(hi + 1, plan.late);
-    else lo = Math.max(lo + 1, plan.late);
-  }
-  const anchors = [
-    { t: 0, p: bar.o },
-    { t: lo, p: low },
-    { t: hi, p: high },
-    { t: n, p: bar.c },
-  ];
-  // Fake-out: when both wicks have room, the price breaks across the open toward the second wick, fails back across
-  // it toward the first, and only then makes the real run. It stays inside the bar, so the candle itself is unchanged.
-  const first = Math.min(lo, hi);
-  const second = Math.max(lo, hi);
-  const firstPrice = first === lo ? low : high;
-  const secondPrice = first === lo ? high : low;
-  const room = (price: number) => Math.abs(price - bar.o);
-  if (
-    plan.retest.on &&
-    first > 0 &&
-    second - first >= Math.round(n * 0.2) &&
-    room(firstPrice) >= Math.max(0.02, span * 0.12) &&
-    room(secondPrice) >= Math.max(0.02, span * 0.12)
-  ) {
-    const gap = second - first;
-    anchors.push(
-      { t: first + Math.round(gap * plan.retest.at[0]), p: bar.o + (secondPrice - bar.o) * plan.retest.depth[0] },
-      { t: first + Math.round(gap * plan.retest.at[1]), p: bar.o + (firstPrice - bar.o) * plan.retest.depth[1] },
-    );
-  }
-  anchors.sort((a, b) => a.t - b.t || a.p - b.p);
-  const shape = { open: bar.o, low, high };
-  points[0] = bar.o;
-  let leg = 0;
-  for (let i = 0; i < anchors.length - 1; i += 1) {
-    const from = anchors[i];
-    const to = anchors[i + 1];
-    if (to.t <= from.t) continue;
-    fillLeg(points, from.t, to.t, points[from.t] ?? from.p, to.p, shape, plan, leg, sign);
-    leg += 1;
-  }
-  points[0] = bar.o;
-  points[lo] = low;
-  points[hi] = high;
-  points[n] = bar.c;
-  return points;
 }
 
 export function formingBar(bar: MinuteBar, path: number[], tick: number): MinuteBar {

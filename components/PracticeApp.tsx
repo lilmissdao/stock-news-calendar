@@ -1276,15 +1276,62 @@ function HotkeyBar({ preset, onPreset }: { preset: number; onPreset: (value: num
   );
 }
 
+/**
+ * Gain or loss on each sell, against the average price paid for the shares still held, and a round-trip total each time
+ * a ticker goes flat (every share sold), counting all the buys and sells since it was last flat. Fill prices already
+ * include the spread and slippage; fees are left out.
+ */
+function tradeResults(fills: FillNote[]): ({ dollars: number; pct: number; trip?: { dollars: number; pct: number } } | null)[] {
+  const book: Record<string, { shares: number; avg: number; spent: number; got: number }> = {};
+  return fills.map((fill) => {
+    const pos = (book[fill.ticker] ??= { shares: 0, avg: 0, spent: 0, got: 0 });
+    if (fill.side === "buy") {
+      pos.avg = pos.shares + fill.shares > 0 ? (pos.avg * pos.shares + fill.price * fill.shares) / (pos.shares + fill.shares) : 0;
+      pos.shares += fill.shares;
+      pos.spent += fill.price * fill.shares;
+      return null;
+    }
+    const sold = Math.min(fill.shares, pos.shares);
+    if (!(sold > 0) || !(pos.avg > 0)) return null;
+    const dollars = (fill.price - pos.avg) * sold;
+    const pct = fill.price / pos.avg - 1;
+    pos.shares -= sold;
+    pos.got += fill.price * sold;
+    let trip: { dollars: number; pct: number } | undefined;
+    if (pos.shares <= 0) {
+      trip = { dollars: pos.got - pos.spent, pct: pos.spent > 0 ? pos.got / pos.spent - 1 : 0 };
+      book[fill.ticker] = { shares: 0, avg: 0, spent: 0, got: 0 };
+    }
+    return { dollars, pct, trip };
+  });
+}
+
 function TradeLog({ fills }: { fills: FillNote[] }) {
   if (fills.length === 0) return null;
+  const results = tradeResults(fills);
   return (
     <ul className="pr-log" aria-label="Trade log">
-      {fills.map((fill, index) => (
-        <li key={`${fill.minute}-${fill.side}-${index}`}>
-          {fill.side === "buy" ? "Buy" : "Sell"} {fill.shares} {fill.ticker} at {formatCents(fill.price)} · slippage {formatCents(fill.slippage)}
-        </li>
-      ))}
+      {fills.map((fill, index) => {
+        const result = results[index];
+        return (
+          <li key={`${fill.minute}-${fill.side}-${index}`}>
+            {fill.side === "buy" ? "Buy" : "Sell"} {fill.shares} {fill.ticker} at {formatCents(fill.price)} · slippage {formatCents(fill.slippage)}
+            {result ? (
+              <>
+                {" · "}
+                <b className={result.dollars >= 0 ? "up" : "down"}>
+                  {pct(result.pct)} ({dollars(result.dollars)})
+                </b>
+              </>
+            ) : null}
+            {result?.trip ? (
+              <span className={`pr-trip ${result.trip.dollars >= 0 ? "up" : "down"}`}>
+                All {fill.ticker} sold: {pct(result.trip.pct)} ({dollars(result.trip.dollars)}) on this trade
+              </span>
+            ) : null}
+          </li>
+        );
+      })}
     </ul>
   );
 }

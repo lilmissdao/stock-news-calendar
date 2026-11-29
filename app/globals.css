@@ -1833,3 +1833,14 @@ text.qz-mark-120 { fill: #d0607a; }
 .qz-bar-num { font-size: 13px; font-weight: 700; fill: var(--ink-soft); }
 .qz-line .qz-small, .qz-line-btn .qz-small { font-weight: 400; font-size: 12px; opacity: 0.75; }
 .pr-trip { display: block; font-weight: 700; margin-top: 2px; }
+.pr-logwrap { display: flex; flex-direction: column; gap: 6px; overflow-x: auto; }
+.pr-logtable { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pr-logtable th, .pr-logtable td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: nowrap; }
+.pr-logtable th { color: var(--ink-soft); font-weight: 600; font-size: 12px; }
+.pr-logtable td.up, .pr-logtable b.up { color: var(--up); }
+.pr-logtable td.down, .pr-logtable b.down { color: var(--down); }
+.pr-logslip { display: block; font-size: 11px; color: var(--ink-soft); }
+.pr-logtrip td { font-weight: 700; background: var(--bg-elev); }
+.pr-logtrip.up td { color: var(--up); }
+.pr-logtrip.down td { color: var(--down); }
+@media (max-width: 640px) { .pr-logtable th, .pr-logtable td { padding: 5px 5px; font-size: 12px; } }

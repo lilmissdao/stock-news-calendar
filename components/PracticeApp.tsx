@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import market from "@/data/practice-market.json";
 import { PracticeChart, type ChartCandle, type ChartMark, type LevelLine, type PracticeChartHandle, type VwapPoint } from "@/components/PracticeChart";
 import { PracticeHistory } from "@/components/PracticeHistory";
@@ -1154,7 +1154,7 @@ export function PracticeApp() {
                   <Stat label="Fees" value={formatCents(game.dayFees)} />
                   <Stat label="Slippage" value={formatCents(game.daySlippage)} />
                 </dl>
-                <TradeLog fills={game.fills ?? []} />
+                <TradeLog fills={game.fills ?? []} start={session.day.start} dayStart={game.dayStartEquity} />
                 {game.positions[other].shares > 0 ? (
                   <p className="pr-note">
                     Also holding {game.positions[other].shares} {other}
@@ -1306,33 +1306,60 @@ function tradeResults(fills: FillNote[]): ({ dollars: number; pct: number; trip?
   });
 }
 
-function TradeLog({ fills }: { fills: FillNote[] }) {
+/** Today's trades as a table: each sell's result, round-trip totals when a ticker is fully sold, and a running total. */
+function TradeLog({ fills, start, dayStart }: { fills: FillNote[]; start: number; dayStart: number }) {
   if (fills.length === 0) return null;
   const results = tradeResults(fills);
+  let running = 0;
+  const rows = fills.map((fill, index) => {
+    const result = results[index];
+    if (result) running += result.dollars;
+    return { fill, result, running };
+  });
+  const tone = (value: number) => (value > 0 ? "up" : value < 0 ? "down" : undefined);
   return (
-    <ul className="pr-log" aria-label="Trade log">
-      {fills.map((fill, index) => {
-        const result = results[index];
-        return (
-          <li key={`${fill.minute}-${fill.side}-${index}`}>
-            {fill.side === "buy" ? "Buy" : "Sell"} {fill.shares} {fill.ticker} at {formatCents(fill.price)} · slippage {formatCents(fill.slippage)}
-            {result ? (
-              <>
-                {" · "}
-                <b className={result.dollars >= 0 ? "up" : "down"}>
-                  {pct(result.pct)} ({dollars(result.dollars)})
-                </b>
-              </>
-            ) : null}
-            {result?.trip ? (
-              <span className={`pr-trip ${result.trip.dollars >= 0 ? "up" : "down"}`}>
-                All {fill.ticker} sold: {pct(result.trip.pct)} ({dollars(result.trip.dollars)}) on this trade
-              </span>
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="pr-logwrap">
+      <table className="pr-logtable" aria-label="Trade log">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Trade</th>
+            <th>Price</th>
+            <th>This sell</th>
+            <th>Total today</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ fill, result, running: total }, index) => (
+            <Fragment key={`${fill.minute}-${fill.side}-${index}`}>
+              <tr>
+                <td>{clock(start + fill.minute * 60)}</td>
+                <td>
+                  <b className={fill.side === "buy" ? "up" : "down"}>{fill.side === "buy" ? "Buy" : "Sell"}</b> {fill.shares} {fill.ticker}
+                </td>
+                <td>
+                  {formatCents(fill.price)}
+                  <span className="pr-logslip">slip {formatCents(fill.slippage)}</span>
+                </td>
+                <td className={result ? tone(result.dollars) : undefined}>{result ? `${pct(result.pct)} · ${dollars(result.dollars)}` : "—"}</td>
+                <td className={tone(total)}>
+                  {dollars(total)}
+                  {dayStart > 0 ? <span className="pr-logslip">{pct(total / dayStart)} of account</span> : null}
+                </td>
+              </tr>
+              {result?.trip ? (
+                <tr className={`pr-logtrip ${tone(result.trip.dollars) ?? ""}`}>
+                  <td colSpan={5}>
+                    All {fill.ticker} sold: {pct(result.trip.pct)} · {dollars(result.trip.dollars)} on this trade
+                  </td>
+                </tr>
+              ) : null}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+      <p className="pr-note">Results use your fill prices, which include the spread and slippage. Fees aren’t counted here.</p>
+    </div>
   );
 }
 

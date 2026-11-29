@@ -404,7 +404,36 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
         const price = series.coordinateToPrice(param.point.y);
         if (price !== null && Number.isFinite(price)) clickRef.current?.(price, param.point.y);
       });
+      // Robinhood Legend's "+": it rides up and down next to the price axis at the mouse's price, and clicking it
+      // opens the order bar at that price. It hides when the mouse leaves the chart (not when it moves onto the +).
+      const plus = document.createElement("button");
+      plus.type = "button";
+      plus.className = "pr-plus";
+      plus.textContent = "+";
+      plus.hidden = true;
+      plus.setAttribute("aria-label", "Place an order at this price");
+      host.current.appendChild(plus);
+      let plusPrice = 0;
+      let plusY = 0;
+      plus.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (plusPrice > 0) clickRef.current?.(plusPrice, plusY);
+      });
+      host.current.addEventListener("mouseleave", () => {
+        plus.hidden = true;
+      });
       chart.subscribeCrosshairMove((param) => {
+        if (param.point && clickRef.current) {
+          const price = series.coordinateToPrice(param.point.y);
+          if (price !== null && Number.isFinite(price)) {
+            plusPrice = price;
+            plusY = param.point.y;
+            plus.hidden = false;
+            plus.style.top = `${param.point.y - 13}px`;
+            plus.style.right = `${(chartRef.current?.priceScale("right").width() ?? 56) + 6}px`;
+            plus.title = `Order at ${price.toFixed(2)}`;
+          }
+        }
         const id = typeof param.hoveredObjectId === "string" ? param.hoveredObjectId : "";
         const mark = id ? latest.current.markers.find((entry) => entry.id === id) : undefined;
         if (!mark?.tip || !param.point) {

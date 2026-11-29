@@ -1889,3 +1889,8 @@ text.qz-mark-120 { fill: #d0607a; }
 .pr-ticket-sell { background: #e3a33a; color: #1d1a16; }
 .pr-ticket-x { background: transparent; color: var(--ink-soft); font-size: 18px !important; padding: 0 6px !important; }
 .pr-working { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-elev); font-size: 14px; }
+.pr-plus { position: absolute; z-index: 6; width: 26px; height: 26px; padding: 0; border-radius: 7px; border: 1px solid var(--line); background: var(--bg-elev); color: var(--ink); font: 700 18px/1 inherit; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+.pr-plus:hover { background: var(--ink); color: var(--bg); }
+@media (hover: none) { .pr-plus { display: none; } }
+/* The order bar opens beside the + at the price axis, as on Robinhood Legend. */
+.pr-ticket { left: auto; right: 96px; transform: none; }

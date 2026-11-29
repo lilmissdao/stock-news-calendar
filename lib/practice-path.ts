@@ -294,7 +294,7 @@ export function chartBars(minutes: MinuteBar[], cursor: number, tick: number, da
   const bars = minutes.slice(0, Math.max(0, completeThrough + 1));
   if (formed < SUBTICKS) {
     const bar = minutes[minute];
-    bars.push(formingBar(bar, subpath(bar, minuteSeed(daySeed, minute), sign, minute === 0), formed));
+    bars.push(formingBar(bar, subpath(bar, minuteSeed(daySeed, minute), sign, minute === 0, minute), formed));
   }
   return aggregate(bars, timeframe, bars.length);
 }
@@ -528,17 +528,19 @@ function fillLeg(
  * Green bars usually take the lower wick, then the body and upper wick, then settle at the close. Red bars are the mirror.
  * Each leg wanders a little on the way. SQQQ uses its own inverse bar and the opposite wiggle, so it moves against TQQQ.
  */
-export function subpath(bar: MinuteBar, seed: number, sign = 1, opening = false): number[] {
+export function subpath(bar: MinuteBar, seed: number, sign = 1, opening = false, minute = opening ? 0 : 99): number[] {
   if (bar.p && bar.p.length === 61) return recordedPath(bar.p);
-  const key = `${seed >>> 0}:${sign}:${opening ? 1 : 0}:${bar.o}:${bar.h}:${bar.l}:${bar.c}`;
+  // The first 30 minutes swing across their open about half as often as the rest of the day.
+  const early = minute < EARLY_MINUTES;
+  const key = `${seed >>> 0}:${sign}:${opening ? 1 : 0}:${early ? 1 : 0}:${bar.o}:${bar.h}:${bar.l}:${bar.c}`;
   const hit = paths.get(key);
   if (hit) return hit;
   const dir = sign >= 0 ? 1 : -1;
   // The 9:30 candle moves fastest: its opening shape (or many quick moves) with fast back-and-forth on top.
   const plan = opening ? openingPlan(seed) : null;
   const points = opening
-    ? openingBusy(openingPath(bar, seed, dir) ?? busyPath(bar, seed, dir, OPENING_MOVEMENT), bar, seed, plan ? [plan.spike, plan.retreat] : [])
-    : busyPath(bar, seed, dir);
+    ? openingBusy(openingPath(bar, seed, dir) ?? busyPath(bar, seed, dir, OPENING_MOVEMENT, OPENING_SIDED), bar, seed, plan ? [plan.spike, plan.retreat] : [])
+    : busyPath(bar, seed, dir, early ? EARLY_MOVEMENT : MOVEMENT, early ? EARLY_SIDED : 0);
   if (paths.size > 48) paths.delete(paths.keys().next().value as string);
   paths.set(key, points);
   return points;
@@ -700,6 +702,19 @@ function runPath(bar: MinuteBar, seed: number, sign: number, plan: OpeningPlan, 
 export const MOVEMENT = 8;
 /** The 9:30 candle is the busiest of the day: this many quick moves when it has no special opening shape. */
 export const OPENING_MOVEMENT = 30;
+/**
+ * 9:30 to 9:59: candles move as much as later ones but flip between red and green about half as often: their
+ * in-between moves mostly stay on the side of the open the candle is heading to.
+ */
+export const EARLY_MINUTES = 30;
+/** Share of 9:31–9:59 in-between moves kept on the side of the open the candle heads to. */
+export const EARLY_SIDED = 0.9;
+/** The same for the 9:30 candle when it has no special opening shape. */
+export const OPENING_SIDED = 0.7;
+/** Quick moves per minute from 9:31 to 9:59. */
+export const EARLY_MOVEMENT = 8;
+/** How often the 9:30 candle's back-and-forth changes direction (twice a knot), and how far it reaches. */
+export const OPENING_WIGGLES = 30;
 
 /**
  * Fast back-and-forth laid over the 9:30 candle's path: a wiggle that changes direction about every 2 seconds, fading
@@ -713,7 +728,7 @@ function openingBusy(path: number[], bar: MinuteBar, seed: number, keep: number[
   const span = high - low;
   if (!(span > 1e-6) || n < 2) return path;
   const rng = mulberry32((seed ^ 0x3c6ef372) >>> 0);
-  const knots = OPENING_MOVEMENT;
+  const knots = OPENING_WIGGLES;
   const marks = Array.from({ length: knots + 1 }, (_, i) => (i === 0 || i === knots ? 0 : rng() * 2 - 1));
   const amp = span * 0.18;
   const out = path.slice();
@@ -726,7 +741,10 @@ function openingBusy(path: number[], bar: MinuteBar, seed: number, keep: number[
     const fade = Math.min(1, near / 8);
     const wiggle = (marks[k] + (marks[Math.min(knots, k + 1)] - marks[k]) * (x - k)) * fade;
     // Keep a hair inside the extremes so only the real touches print the high and low.
-    out[t] = Math.min(high - 1e-4, Math.max(low + 1e-4, path[t] + wiggle * amp));
+    let next = Math.min(high - 1e-4, Math.max(low + 1e-4, path[t] + wiggle * amp));
+    // Don't let the wiggle carry the price across the open: that would flip the candle's color.
+    if ((path[t] - bar.o) * (next - bar.o) < 0) next = bar.o + (path[t] - bar.o) * 0.5;
+    out[t] = next;
   }
   return out;
 }
@@ -736,7 +754,7 @@ function openingBusy(path: number[], bar: MinuteBar, seed: number, keep: number[
  * minute; the first starts at the real open, the last ends at the real close, and one move each tags the real high
  * and the real low, so the candle is unchanged.
  */
-function busyPath(bar: MinuteBar, seed: number, sign: number, parts = MOVEMENT): number[] {
+function busyPath(bar: MinuteBar, seed: number, sign: number, parts = MOVEMENT, sided = 0): number[] {
   const n = SUBTICKS;
   const low = Math.min(bar.l, bar.o, bar.c);
   const high = Math.max(bar.h, bar.o, bar.c);
@@ -744,7 +762,19 @@ function busyPath(bar: MinuteBar, seed: number, sign: number, parts = MOVEMENT):
   const rng = mulberry32((seed ^ 0x6a09e667) >>> 0);
   // Where each move starts and ends: the real open, points inside the bar, the real close.
   const stops = [bar.o];
-  for (let i = 1; i < parts; i += 1) stops.push(low + (high - low) * (0.15 + rng() * 0.7));
+  // Sided: the in-between stops sit on the side of the open the candle heads to, so it crosses the open less often.
+  const upSide = bar.c > bar.o || (bar.c === bar.o && high - bar.o >= bar.o - low);
+  const far = upSide ? high : low;
+  const sideRoom = Math.abs(far - bar.o);
+  // `sided` is the share of in-between stops kept on that side (0 = anywhere in the bar, 1 = all of them).
+  const useSide = sided > 0 && sideRoom >= (high - low) * 0.25;
+  const onSide: boolean[] = [false];
+  for (let i = 1; i < parts; i += 1) {
+    const keep = useSide && rng() < sided;
+    onSide.push(keep);
+    stops.push(keep ? bar.o + (far - bar.o) * (0.2 + rng() * 0.7) : low + (high - low) * (0.15 + rng() * 0.7));
+  }
+  onSide.push(useSide);
   stops.push(bar.c);
   // Which moves reach the real high and the real low.
   const highPart = Math.floor(rng() * parts);
@@ -756,8 +786,12 @@ function busyPath(bar: MinuteBar, seed: number, sign: number, parts = MOVEMENT):
     const c = stops[k + 1];
     const top = Math.max(o, c);
     const bottom = Math.min(o, c);
-    const h = k === highPart ? high : top + (high - top) * rng() * 0.6;
-    const l = k === lowPart ? low : bottom - (bottom - low) * rng() * 0.6;
+    // Sided: moves that don't carry the real extreme reach back toward the open but not past it.
+    const held = onSide[k] && onSide[k + 1];
+    const ceiling = held && !upSide ? Math.max(top, bar.o) : high;
+    const floor = held && upSide ? Math.min(bottom, bar.o) : low;
+    const h = k === highPart ? high : top + (ceiling - top) * rng() * 0.6;
+    const l = k === lowPart ? low : bottom - (bottom - floor) * rng() * 0.6;
     const full = makePath({ t: bar.t, o, h, l, c }, (seed + 0x9e3779b9 * (k + 1)) >>> 0, sign);
     // Squeeze the full shape into this move's share of the minute.
     const from = points.length;

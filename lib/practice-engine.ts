@@ -204,7 +204,7 @@ function livePrices(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[]): { t
   if (!tBar || !sBar) return { t: 0, s: 0 };
   const seed = minuteSeed(state.seeds[state.day] || 1, minute);
   // SQQQ mirrors TQQQ's path inside the minute, so the two always move against each other.
-  const tPath = subpath(tBar, seed, 1, minute === 0);
+  const tPath = subpath(tBar, seed, 1, minute === 0, minute);
   return { t: tPath[tick], s: mirroredPath(tPath, sBar.o, sBar.c)[tick] };
 }
 

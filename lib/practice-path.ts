@@ -549,11 +549,18 @@ export function mirroredPath(tPath: number[], sOpen: number, sClose: number): nu
   return out;
 }
 
-/** How often the 9:30 candle gets the spike-and-retreat shape. More often than not, but not always. */
+/** How often the 9:30 candle gets a special opening shape (a spike or a dip-then-run); the rest are ordinary candles. */
 export const OPENING_SPIKE_ODDS = 0.7;
+/** Of those, the share that spike and give back; the others dip a little first, then run one way. */
+export const OPENING_SPIKE_SHARE = 0.5;
 
 export type OpeningPlan = {
-  /** Tick where the fast spike tags its extreme. */
+  /**
+   * "spike": a push to the extreme, then most of it given back. "run": a small dip toward the short wick first, then
+   * one way to the extreme without coming back past that dip.
+   */
+  kind: "spike" | "run";
+  /** Tick where the fast spike (or the run) tags its extreme. */
   spike: number;
   /** Tick where the retreat bottoms out. */
   retreat: number;
@@ -569,11 +576,17 @@ export function openingPlan(seed: number): OpeningPlan | null {
   const rng = mulberry32((seed ^ 0x5bd1e995) >>> 0);
   if (rng() >= OPENING_SPIKE_ODDS) return null;
   const n = SUBTICKS;
-  // A fast spike in the first ~4–12% of the minute, then most of it given back by ~22–38%.
-  const spike = Math.round(n * (0.04 + rng() * 0.08));
-  const retreat = Math.max(spike + Math.round(n * 0.1), Math.round(n * (0.22 + rng() * 0.16)));
+  if (rng() >= OPENING_SPIKE_SHARE) {
+    // Dip toward the short wick within the first ~3–20%, then run to the extreme somewhere between ~40% and ~90%.
+    const dip = Math.max(1, Math.round(n * (0.03 + rng() * 0.17)));
+    const run = Math.max(dip + Math.round(n * 0.15), Math.round(n * (0.4 + rng() * 0.5)));
+    return { kind: "run", spike: Math.min(n - 1, run), retreat: dip, giveBack: 0 };
+  }
+  // A spike in the first ~3–20% of the minute, then most of it given back by ~22–45%.
+  const spike = Math.max(1, Math.round(n * (0.03 + rng() * 0.17)));
+  const retreat = Math.max(spike + Math.round(n * 0.1), Math.round(n * (0.22 + rng() * 0.23)));
   const giveBack = 0.6 + rng() * 0.3;
-  return { spike, retreat, giveBack };
+  return { kind: "spike", spike, retreat, giveBack };
 }
 
 /**
@@ -595,6 +608,7 @@ function openingPath(bar: MinuteBar, seed: number, sign: number): number[] | nul
   const move = Math.abs(peak - bar.o);
   // No room to spike (the open is the extreme): use the normal shape.
   if (!(move > 0.005)) return null;
+  if (plan.kind === "run") return runPath(bar, seed, sign, plan, up, peak, other, low, high);
   // Give back most of the spike, but never past the other extreme.
   let back = peak + (up ? -1 : 1) * move * plan.giveBack;
   back = up ? Math.max(back, other) : Math.min(back, other);
@@ -624,6 +638,34 @@ function openingPath(bar: MinuteBar, seed: number, sign: number): number[] | nul
     fillLeg(points, from.t, to.t, points[from.t] ?? from.p, to.p, shape, tape, i, sign, swings[i] ?? 1.7);
   }
   for (const anchor of anchors) points[anchor.t] = anchor.p;
+  return points;
+}
+
+/**
+ * The opening minute as a small dip first, then one way: price leans toward the short wick (tagging the real extreme on
+ * that side), then runs to the far extreme and settles at the close. It never comes back past that first dip.
+ */
+function runPath(bar: MinuteBar, seed: number, sign: number, plan: OpeningPlan, up: boolean, peak: number, other: number, low: number, high: number): number[] {
+  const n = SUBTICKS;
+  const anchors = [{ t: 0, p: bar.o }];
+  if (Math.abs(bar.o - other) > 1e-9) anchors.push({ t: plan.retreat, p: other });
+  anchors.push({ t: plan.spike, p: peak });
+  anchors.push({ t: n, p: bar.c });
+  const points = new Array<number>(n + 1).fill(bar.o);
+  const tape = planOf(seed);
+  const shape = { open: bar.o, low, high };
+  // The dip is quick, the run swings moderately, the settle to the close is choppier.
+  const swings = [0.4, 0.9, 1.4];
+  for (let i = 0; i < anchors.length - 1; i += 1) {
+    const from = anchors[i];
+    const to = anchors[i + 1];
+    if (to.t <= from.t) continue;
+    fillLeg(points, from.t, to.t, points[from.t] ?? from.p, to.p, shape, tape, i, sign, swings[i] ?? 1.4);
+  }
+  for (const anchor of anchors) points[anchor.t] = anchor.p;
+  // After the dip, never back past it.
+  const dipAt = anchors.length === 4 ? plan.retreat : 0;
+  for (let t = dipAt; t <= n; t += 1) points[t] = up ? Math.max(points[t], other) : Math.min(points[t], other);
   return points;
 }
 

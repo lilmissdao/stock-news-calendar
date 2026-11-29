@@ -244,6 +244,15 @@ function openingCandleSpikesThenRetreats() {
         const move = Math.abs(peak - bar.o);
         if (!(move > 0.005)) continue;
         tried += 1;
+        if (plan.kind === "run") {
+          const other = up ? low : high;
+          const firstOther = path.findIndex((price) => Math.abs(price - other) < 1e-9);
+          const firstPeak = path.findIndex((price) => Math.abs(price - peak) < 1e-9);
+          assert.ok(firstOther <= firstPeak, "dips to the short wick before running to the far one");
+          assert.ok(path.slice(firstOther).every((price) => (up ? price >= other - 1e-9 : price <= other + 1e-9)), "never back past the dip");
+          shaped += 1;
+          continue;
+        }
         assert.equal(path[plan.spike], peak, "spikes to the extreme early");
         const kept = Math.abs(path[plan.retreat] - bar.o);
         const other = up ? low : high;
@@ -257,7 +266,10 @@ function openingCandleSpikesThenRetreats() {
   assert.ok(shaped > 0 && shaped === tried);
   let on = 0;
   for (let seed = 1; seed <= 2000; seed += 1) if (openingPlan(minuteSeed(seed, 0))) on += 1;
-  assert.ok(on / 2000 > 0.6 && on / 2000 < 0.8, `spike shape should be more common than not, but not always (${on / 2000})`);
+  assert.ok(on / 2000 > 0.6 && on / 2000 < 0.8, `an opening shape should be more common than not, but not always (${on / 2000})`);
+  let runs = 0;
+  for (let seed = 1; seed <= 2000; seed += 1) if (openingPlan(minuteSeed(seed, 0))?.kind === "run") runs += 1;
+  assert.ok(runs / 2000 > 0.25 && runs / 2000 < 0.45, `dip-then-run should be about a third of opening minutes (${runs / 2000})`);
   // Only the first minute: later minutes ignore the opening shape.
   const later = buildSession(book.days[0], 7).TQQQ[3];
   assert.deepEqual(subpath(later, minuteSeed(7, 3), 1), subpath(later, minuteSeed(7, 3), 1, false));

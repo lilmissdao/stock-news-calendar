@@ -16,8 +16,8 @@ import {
   type Ticker,
 } from "./practice-trade";
 
-export type Speed = 1 | 2 | 3 | 5 | 15;
-export const SPEEDS: Speed[] = [1, 2, 3, 5, 15];
+export type Speed = 1 | 2 | 3 | 5;
+export const SPEEDS: Speed[] = [1, 2, 3, 5];
 const CANDLE_MS = REAL_CANDLE_MS;
 
 /** Milliseconds between live sub-ticks, slowed by PLAYBACK_PACE. */
@@ -115,7 +115,8 @@ export function newGame(dayCount: number, random: () => number = Math.random, sp
 
 export function coerceSpeed(value: unknown): Speed {
   const speed = Number(value);
-  if (speed === 60) return 15;
+  // 15x and 60x were removed; a saved one plays at the fastest speed left.
+  if (speed === 60 || speed === 15) return 5;
   return (SPEEDS as number[]).includes(speed) ? (speed as Speed) : 1;
 }
 

@@ -689,10 +689,10 @@ function runPath(bar: MinuteBar, seed: number, sign: number, plan: OpeningPlan, 
 }
 
 /**
- * How many quicker moves each minute plays out as. At 5 the price travels about as far per real second at 1x as
- * the single candle shape did at 3x, while each candle still takes a real minute.
+ * How many quicker moves each minute plays out as. At 12 the price travels about $0.04 per real second at 1x
+ * (what 2x looked like with 5 moves), while each candle still takes a real minute.
  */
-export const MOVEMENT = 5;
+export const MOVEMENT = 12;
 
 /**
  * One minute as MOVEMENT shorter moves in a row. Each move is a full candle shape squeezed into its share of the

@@ -152,7 +152,7 @@ function clockAndCatchUp() {
   // Playback runs in real time: a 1x candle lasts 60 real seconds.
   assert.equal(minuteLeft(SUBTICKS * 0.3, 1), "0:42 left in this minute");
   assert.equal(minuteLeft(0, 1), "1:00 left in this minute");
-  assert.equal(minuteLeft(0, 15), "0:04 left in this minute");
+  assert.equal(minuteLeft(0, 5), "0:12 left in this minute");
   assert.equal(secondsLeft(0, 1), "1:00", "chart timer agrees with the header");
   assert.equal(secondsLeft(SUBTICKS * 0.3, 1), "0:42");
   assert.equal(ticksDue(10_000, 1), 80, "1x is 8 evenly spaced ticks a second");

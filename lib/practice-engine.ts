@@ -263,7 +263,10 @@ export type TradeSize = number | { shares: number };
 export function trade(state: GameState, ticker: Ticker, side: "buy" | "sell", size: TradeSize, price: number, date = "", slipPerShare = 0, tqqqAt?: number): GameState {
   if (state.phase !== "play" || !(price > 0)) return state;
   if (side === "buy") {
-    const fill = typeof size === "number" ? buyShares(state.cash, price, size) : buyCount(state.cash, price, size.shares);
+    // Percent buys are of the whole account: cash, this ticker's shares at this price, the other's at cost.
+    const other = ticker === "TQQQ" ? "SQQQ" : "TQQQ";
+    const equity = state.cash + state.positions[ticker].shares * price + state.positions[other].shares * state.positions[other].avgCost;
+    const fill = typeof size === "number" ? buyShares(state.cash, price, size, equity) : buyCount(state.cash, price, size.shares);
     if (fill.shares <= 0) return state;
     return {
       ...state,

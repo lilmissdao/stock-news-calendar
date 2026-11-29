@@ -94,9 +94,14 @@ export function sellFees(shares: number, price: number, date: string): number {
   return secFee(shares * price) + catFee(shares) + tafFee(shares, date);
 }
 
-export function buyShares(cash: number, price: number, fraction: number): { shares: number; cash: number; fee: number } {
+/**
+ * Buy a fraction of the whole account (cash plus what's already held, `equity`), capped at the cash left: two 50%
+ * buys put the whole account in. Without `equity` the fraction is of the cash.
+ */
+export function buyShares(cash: number, price: number, fraction: number, equity = cash): { shares: number; cash: number; fee: number } {
   if (!(price > 0) || !(cash > 0) || !(fraction > 0)) return { shares: 0, cash, fee: 0 };
-  const shares = Math.floor((cash * Math.min(1, fraction)) / price);
+  const budget = Math.min(cash, Math.max(cash, equity) * Math.min(1, fraction));
+  const shares = Math.floor(budget / price);
   if (shares <= 0) return { shares: 0, cash, fee: 0 };
   return { shares, cash: cash - shares * price, fee: 0 };
 }

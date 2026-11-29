@@ -61,7 +61,7 @@ import { fillCostPerShare, slippedPrice, type FillNote, type Ticker } from "@/li
 const REALISTIC_KEY = "snc-practice-realistic";
 const STORAGE_KEY = "snc-practice:v1";
 const CHART_KEY = "snc-practice-chart-h";
-/** Hotkey size as a percent: of cash for Shift+B buys, of the shares held for Shift+S sells. */
+/** Hotkey size as a percent: of the whole account for Shift+B buys (capped at the cash left), of the shares held for Shift+S sells. */
 const PRESET_KEY = "snc-practice-hotkey-pct";
 const DEFAULT_PRESET = 100;
 
@@ -482,7 +482,7 @@ export function PracticeApp() {
     }
   }, []);
 
-  // Robinhood Legend–style hotkeys: Shift+B buy the preset % of cash, Shift+S sell the preset % of shares held, Shift+Alt+F or Ctrl+Alt+F close all.
+  // Robinhood Legend–style hotkeys: Shift+B buy the preset % of the account, Shift+S sell the preset % of shares held, Shift+Alt+F or Ctrl+Alt+F close all.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.repeat || typingInField(event.target)) return;
@@ -1487,7 +1487,7 @@ function slippageText(value: number | undefined): string {
 }
 
 
-/** Tap buttons for phones: buy 50% or 100% of cash, or sell 50% or 100% of the shares held, in whichever ticker is selected. */
+/** Tap buttons for phones: buy 50% or 100% of the account (capped at the cash left), or sell 50% or 100% of the shares held, in whichever ticker is selected. */
 function OrderPad({ shares, onAct }: { shares: number; onAct: (side: "buy" | "sell", fraction: number) => void }) {
   return (
     <div className="pr-pad">
@@ -1707,7 +1707,7 @@ function HotkeyBar({ preset, onPreset }: { preset: number; onPreset: (value: num
         </label>
       </span>
       <span className="pr-hotkeys-keys">
-        <kbd>Shift</kbd>+<kbd>B</kbd> buy {preset}% of cash · <kbd>Shift</kbd>+<kbd>S</kbd> sell {preset}% of shares · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd> or{" "}
+        <kbd>Shift</kbd>+<kbd>B</kbd> buy {preset}% of account · <kbd>Shift</kbd>+<kbd>S</kbd> sell {preset}% of shares · <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd> or{" "}
         <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd> close all
       </span>
     </div>

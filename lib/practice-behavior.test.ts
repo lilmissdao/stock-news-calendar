@@ -9,6 +9,7 @@ import { mergePracticeDays, type PracticeDay, type PracticeMarket } from "./prac
 import { fillCostPerShare, SPREAD_PER_SHARE, buyShares, catFee, fillDelayMs, secFee, sellFees, sellShares, slipPerShare, slippedPrice, tafFee } from "./practice-trade";
 import { avgDailyReturn, rowFromGame, rowSlippage } from "./practice-history";
 import { perSecond } from "./practice-seconds";
+import { newGame as newGameForBuys, trade as tradeForBuys } from "./practice-engine";
 
 const price = 50;
 
@@ -593,3 +594,14 @@ avgDailyAndTotalReturn();
 everyFillPaysTheSpread();
 recordedTapeReplaysRealSeconds();
 console.log("practice behavior ok");
+
+// Two 50% buys put the whole account in (50% of the account each time, not 50% of the cash left).
+{
+  let state = newGameForBuys(1);
+  const start = state.cash;
+  state = tradeForBuys(state, "TQQQ", "buy", 0.5, 50);
+  assert.ok(Math.abs(state.positions.TQQQ.shares * 50 - start / 2) <= 50, "first 50% buy is half the account");
+  state = tradeForBuys(state, "TQQQ", "buy", 0.5, 50);
+  assert.ok(state.cash < 50, `second 50% buy uses the rest (cash left ${state.cash})`);
+  console.log("buys ok");
+}

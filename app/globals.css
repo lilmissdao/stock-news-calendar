@@ -1894,3 +1894,10 @@ text.qz-mark-120 { fill: #d0607a; }
 @media (hover: none) { .pr-plus { display: none; } }
 /* The order bar opens beside the + at the price axis, as on Robinhood Legend. */
 .pr-ticket { left: auto; right: 96px; transform: none; }
+
+/* Play / Pause beside the TQQQ and SQQQ buttons */
+.pr-tickrow { display: grid; grid-template-columns: minmax(96px, 0.6fr) 2fr; gap: 8px; align-items: stretch; width: 100%; }
+.pr-bigplay { min-height: 52px; font-size: 20px; font-weight: 800; border-radius: 14px; background: transparent; color: var(--ink); border: 2px solid var(--ink); }
+.pr-bigplay::before { content: "▶ "; font-size: 15px; }
+.pr-bigplay-on::before { content: "❚❚ "; font-size: 13px; letter-spacing: -2px; }
+.pr-bigplay::before { margin-right: 6px; }

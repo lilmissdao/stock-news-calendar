@@ -756,6 +756,19 @@ export function PracticeApp() {
   }
 
   const quote = liveQuote(game, session.TQQQ, session.SQQQ);
+  // Play / Pause sits beside the TQQQ and SQQQ buttons, next to where orders are placed.
+  const playButton = (
+    <button
+      type="button"
+      className={game.playing ? "pr-play pr-bigplay pr-bigplay-on" : "pr-play pr-bigplay"}
+      onClick={() => {
+        setReplay(null);
+        setGame((current) => (current ? { ...current, playing: !current.playing } : current));
+      }}
+    >
+      {game.playing ? "Pause" : "Play"}
+    </button>
+  );
   const price = quote[game.ticker];
   const value = equityNow(game, session.TQQQ, session.SQQQ);
   const position = game.positions[game.ticker];
@@ -1200,16 +1213,6 @@ export function PracticeApp() {
             ) : null}
             {game.phase === "play" ? (
               <div className="pr-chartbar">
-                <button
-                  type="button"
-                  className="pr-play"
-                  onClick={() => {
-                    setReplay(null);
-                    setGame((current) => (current ? { ...current, playing: !current.playing } : current));
-                  }}
-                >
-                  {game.playing ? "Pause" : "Play"}
-                </button>
                 {firstFill ? (
                   <button type="button" className="pr-play pr-replaybtn" aria-pressed={!!replay} onClick={() => (replay ? setReplay(null) : startReplay())}>
                     {replay ? "Back to live" : "▶ Replay my trades"}
@@ -1430,12 +1433,15 @@ export function PracticeApp() {
                   />
                 ) : (
                   <div className="pr-fullbar">
-                    <div className="pr-toggle pr-ticker" role="group" aria-label="Ticker">
-                      {(["TQQQ", "SQQQ"] as Ticker[]).map((symbol) => (
-                        <button key={symbol} type="button" aria-pressed={game.ticker === symbol} onClick={() => setGame({ ...game, ticker: symbol })}>
-                          {symbol}
-                        </button>
-                      ))}
+                    <div className="pr-tickrow">
+                      {playButton}
+                      <div className="pr-toggle pr-ticker" role="group" aria-label="Ticker">
+                        {(["TQQQ", "SQQQ"] as Ticker[]).map((symbol) => (
+                          <button key={symbol} type="button" aria-pressed={game.ticker === symbol} onClick={() => setGame({ ...game, ticker: symbol })}>
+                            {symbol}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                     <p className="pr-book">
                       TQQQ {formatCents(quote.TQQQ)} · {game.positions.TQQQ.shares} sh | SQQQ {formatCents(quote.SQQQ)} · {game.positions.SQQQ.shares} sh
@@ -1462,12 +1468,15 @@ export function PracticeApp() {
             {game.phase === "play" && !full ? (
               <>
                 <div className="pr-trade">
-                <div className="pr-toggle pr-ticker" role="group" aria-label="Ticker">
-                  {(["TQQQ", "SQQQ"] as Ticker[]).map((symbol) => (
-                    <button key={symbol} type="button" aria-pressed={game.ticker === symbol} onClick={() => setGame({ ...game, ticker: symbol })}>
-                      {symbol}
-                    </button>
-                  ))}
+                <div className="pr-tickrow">
+                  {playButton}
+                  <div className="pr-toggle pr-ticker" role="group" aria-label="Ticker">
+                    {(["TQQQ", "SQQQ"] as Ticker[]).map((symbol) => (
+                      <button key={symbol} type="button" aria-pressed={game.ticker === symbol} onClick={() => setGame({ ...game, ticker: symbol })}>
+                        {symbol}
+                      </button>
+                    ))}
+                  </div>
                 </div>
                 <p className="pr-book">
                   TQQQ {formatCents(quote.TQQQ)} · {game.positions.TQQQ.shares} sh | SQQQ {formatCents(quote.SQQQ)} · {game.positions.SQQQ.shares} sh

@@ -348,6 +348,8 @@ const TAPE = {
   openingTrim: 0.72,
   /** How much each second's move leans toward the last one's direction (the real tape continues 53% of the time). */
   lean: 0.2,
+  flicker: 0.35,
+  wiggle: 0.15,
 };
 const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
 
@@ -451,13 +453,37 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean): number[] {
     else hi = mid;
     best = path;
   }
-  // Still seconds hold the price; the rest step at a random moment inside their second.
+  // Inside each second the move prints as several cent-sized trades at random moments rather than one jump, with
+  // the odd cent of back-and-forth; a still second sometimes flickers a cent and comes back. Where the price sits
+  // at the end of each second is unchanged.
+  const inside = (value: number) => Math.min(high, Math.max(low, value));
   for (let s = 1; s <= secs; s += 1) {
     const from = best[s - 1];
     const to = kicks[s - 1] === 0 && !anchors.has(s) ? from : best[s];
     if (to !== best[s]) best[s] = from;
-    const at = (s - 1) * per + 1 + Math.floor(rng() * per);
-    for (let t = (s - 1) * per + 1; t <= s * per; t += 1) points[t] = t < at ? from : best[s];
+    const first = (s - 1) * per + 1;
+    for (let t = first; t <= s * per; t += 1) points[t] = from;
+    const move = to - from;
+    if (Math.abs(move) < 1e-9) {
+      if (rng() < TAPE.flicker) {
+        const at = first + Math.floor(rng() * (per - 2));
+        const len = 1 + Math.floor(rng() * 2);
+        const side = rng() < 0.5 ? 1 : -1;
+        for (let t = at; t < at + len; t += 1) points[t] = inside(from + side * 0.01);
+      }
+      continue;
+    }
+    const steps = Math.max(1, Math.min(per - 1, Math.round(Math.abs(move) / 0.01)));
+    const spots = new Set<number>();
+    while (spots.size < steps) spots.add(first + Math.floor(rng() * (per - 1)));
+    const at = [...spots].sort((a, b) => a - b);
+    let k = 0;
+    for (let t = first; t <= s * per; t += 1) {
+      if (k < at.length && t === at[k]) k += 1;
+      if (k === 0) continue;
+      const wiggle = k < at.length && rng() < TAPE.wiggle ? (rng() < 0.5 ? 0.01 : -0.01) : 0;
+      points[t] = k >= at.length ? to : inside(from + (move * k) / at.length + wiggle);
+    }
   }
   if (blip) {
     // One tick (an eighth of a second) at the real wrong-side wick, in the moment it would have printed.

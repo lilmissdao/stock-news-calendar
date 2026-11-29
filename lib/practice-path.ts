@@ -339,17 +339,15 @@ const TAPE = {
   rightAt: [20, 33, 50, 57, 60],
   /** Share of candles that print the wrong wick first. */
   wrongFirst: 0.87,
-  /** Share of seconds the price doesn't change. */
-  still: 0,
   /** A wrong-side wick smaller than this share of the range prints as a quick blip instead of a visit. */
   blipWick: 0.12,
   /** Travel trims so a 1-second sample of the game matches the real per-second tape (which misses sub-second moves). */
-  trim: 0.9,
+  trim: 0.6,
   openingTrim: 0.72,
-  /** How much each second's move leans toward the last one's direction (the real tape continues 53% of the time). */
-  lean: 0.2,
-  minKick: 0.55,
-  minTravel: 0.016,
+  /** Slowest the price ever moves, in dollars a second, so the candle never looks frozen. */
+  minSpeed: 0.008,
+  /** Typical pullback inside a candle, in dollars (the price runs one way, gives back about this much, runs again). */
+  swing: 0.08,
 };
 const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
 
@@ -369,10 +367,9 @@ function gauss(rng: () => number): number {
 }
 
 /**
- * One minute of price, built second by second to move like the real tape: it usually prints the wick against the
- * candle's color first, then the other, then settles at the close; it travels about as far, flips across the open
- * about as often, and pauses about as often as real TQQQ candles of the same size. Between seconds the price holds,
- * then steps at a random moment, as a real tape ticks. The candle keeps its real open, high, low and close.
+ * One minute of price: like the real tape it usually prints the wick against the candle's color first, then the
+ * other, then settles at the close, and covers about as much ground as real TQQQ candles of the same size. It moves
+ * at a steady pace with a few pullbacks rather than jittering. The candle keeps its real open, high, low and close.
  */
 function tapePath(bar: MinuteBar, seed: number, opening: boolean): number[] {
   const n = SUBTICKS;
@@ -409,70 +406,50 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean): number[] {
   const pctRange = (range / bar.o) * 100;
   const table = opening ? TAPE.travel.opening : pctRange < TAPE.sizeCuts[0] ? TAPE.travel.small : pctRange < TAPE.sizeCuts[1] ? TAPE.travel.mid : TAPE.travel.big;
   const target = range * Math.max(1.05, fromQuantiles(table, rng()) * (opening ? TAPE.openingTrim : TAPE.trim));
-  // Random kicks for every second (some seconds stay still), scaled below to hit the target travel.
-  // Each kick leans a little toward the last one, for the real tape's slight momentum.
-  let lastKick = 0;
-  const kicks = Array.from({ length: secs }, () => {
-    if (rng() < TAPE.still) return 0;
-    // Real seconds move by whole cents, rarely by a sliver, so a moving second always moves a fair amount.
-    const dir = Math.sign(TAPE.lean * lastKick + gauss(rng)) || 1;
-    lastKick = dir * (TAPE.minKick + Math.abs(gauss(rng)) * (1 - TAPE.minKick));
-    return lastKick;
-  });
-  const build = (scale: number): number[] => {
-    const out = new Array<number>(secs + 1);
-    for (let k = 0; k < knots.length - 1; k += 1) {
-      const [t0, p0] = knots[k];
-      const [t1, p1] = knots[k + 1];
-      let walk = 0;
-      const walks: number[] = [0];
-      for (let t = t0 + 1; t <= t1; t += 1) {
-        walk += kicks[t - 1] * scale;
-        walks.push(walk);
-      }
-      for (let t = t0; t <= t1; t += 1) {
-        const f = (t - t0) / (t1 - t0);
-        // A random walk pinned at both ends of the leg (a bridge), kept inside the candle.
-        const value = p0 + (p1 - p0) * f + (walks[t - t0] - f * walks[walks.length - 1]);
-        // Past the high or low, bounce back in rather than sticking to the edge.
-        let inside = value;
-        for (let bounce = 0; bounce < 4 && (inside > high - 1e-4 || inside < low + 1e-4); bounce += 1) {
-          inside = inside > high - 1e-4 ? 2 * (high - 1e-4) - inside : 2 * (low + 1e-4) - inside;
-        }
-        out[t] = t === t0 ? p0 : t === t1 ? p1 : Math.min(high - 1e-4, Math.max(low + 1e-4, inside));
-      }
-    }
-    return out;
+  // Each stretch between those moments moves at a steady pace, so the candle never freezes, and pulls back only a
+  // few times, a few cents each, instead of jittering every second. It covers about as much ground as real candles
+  // of the same size, bouncing off the candle's high and low rather than sticking to them.
+  const split = (total: number, parts: number): number[] => {
+    const weights = Array.from({ length: parts }, () => 0.4 + rng());
+    const sum = weights.reduce((acc, value) => acc + value, 0);
+    return weights.map((value) => (total * value) / sum);
   };
-  const travelOf = (path: number[]) => path.reduce((sum, value, i) => (i ? sum + Math.abs(value - path[i - 1]) : 0), 0);
-  let lo = 0;
-  let hi = range;
-  let best = build(0);
-  for (let i = 0; i < 24; i += 1) {
-    const mid = (lo + hi) / 2;
-    const path = build(mid);
-    if (travelOf(path) < target) lo = mid;
-    else hi = mid;
-    best = path;
-  }
-  // Inside each second the price glides at an even pace from where it was to where it is at the end of the second,
-  // so on screen it moves smoothly and never sits still, instead of jumping, bunching up or twitching.
-  for (let s = 1; s <= secs; s += 1) {
-    const from = best[s - 1];
-    const to = kicks[s - 1] === 0 && !anchors.has(s) ? from : best[s];
-    if (to !== best[s]) best[s] = from;
-    const first = (s - 1) * per + 1;
-    // A second that would move slower than the minimum pace goes a little past where it ends and comes back, so
-    // both halves of the second move at least that fast and the candle never looks frozen.
-    const move = to - from;
-    const dir = move > 0 ? 1 : move < 0 ? -1 : rng() < 0.5 ? 1 : -1;
-    const bump = Math.abs(move) < TAPE.minTravel ? (dir * (Math.abs(move) + TAPE.minTravel)) / 2 : 0;
-    for (let t = first; t <= s * per; t += 1) {
-      const f = (t - first + 1) / per;
-      // Off the candle's high or low it bounces back in rather than sticking to the edge.
-      const raw = from + (to - from) * f + bump * (1 - Math.abs(2 * f - 1));
-      points[t] = Math.min(high, Math.max(low, raw > high ? 2 * high - raw : raw < low ? 2 * low - raw : raw));
+  for (let k = 0; k < knots.length - 1; k += 1) {
+    const [t0, p0] = knots[k];
+    const [t1, p1] = knots[k + 1];
+    const ticks = (t1 - t0) * per;
+    const net = p1 - p0;
+    const sign = net > 0 ? 1 : net < 0 ? -1 : rng() < 0.5 ? 1 : -1;
+    const travel = Math.max(Math.abs(net), (target * (t1 - t0)) / secs, (t1 - t0) * TAPE.minSpeed);
+    const back = (travel - Math.abs(net)) / 2;
+    const pullbacks = back < 0.004 ? 0 : Math.max(1, Math.round(back / (TAPE.swing * (0.6 + 0.8 * rng()))));
+    const forward = split(Math.abs(net) + back, pullbacks + 1);
+    const backward = pullbacks ? split(back, pullbacks) : [];
+    const moves: number[] = [];
+    forward.forEach((size, i) => {
+      moves.push(sign * size);
+      if (i < backward.length) moves.push(-sign * backward[i]);
+    });
+    // Time for each move in proportion to its size, with a little variety in pace.
+    const weights = moves.map((move) => Math.abs(move) * (0.75 + 0.5 * rng()) + 1e-9);
+    const total = weights.reduce((acc, value) => acc + value, 0);
+    let segment = 0;
+    let segStart = 0;
+    let segEnd = (weights[0] / total) * ticks;
+    let base = p0;
+    for (let i = 1; i <= ticks; i += 1) {
+      while (i > segEnd && segment < moves.length - 1) {
+        base += moves[segment];
+        segment += 1;
+        segStart = segEnd;
+        segEnd += (weights[segment] / total) * ticks;
+      }
+      const f = Math.min(1, (i - segStart) / Math.max(1e-9, segEnd - segStart));
+      let value = base + moves[segment] * f;
+      for (let bounce = 0; bounce < 6 && (value > high || value < low); bounce += 1) value = value > high ? 2 * high - value : 2 * low - value;
+      points[t0 * per + i] = Math.min(high, Math.max(low, value));
     }
+    points[t1 * per] = p1;
   }
   if (blip) {
     // A quick there-and-back to the real wrong-side wick, over about half a second, inside the second it printed.

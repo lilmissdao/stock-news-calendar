@@ -4,16 +4,14 @@ import { useEffect, useRef, useState } from "react";
 
 /**
  * Half-size cheat sheet: shares for ½, ¼ and all of a balance across a $10 price range for TQQQ and SQQQ.
- * Typing either price fills the other. Both funds reset daily from their closes (TQQQ = close × (1 + 3q),
- * SQQQ = close × (1 − 3q)), so with yesterday's closes the fill is exact to a few cents; without them the move is
- * taken from the prices already in the boxes, the same % the other way.
+ * Each ticker's price is typed on its own.
  */
 
 type Ticker = "tqqq" | "sqqq";
-type Sheet = { balance: number; step: number; tqqq: number; sqqq: number; closeT: number | null; closeS: number | null; auto: Ticker | null };
+type Sheet = { balance: number; step: number; tqqq: number; sqqq: number };
 
 const KEY = "snc-cheat-sheet:v1";
-const START: Sheet = { balance: 31000, step: 0.25, tqqq: 70, sqqq: 38, closeT: null, closeS: null, auto: null };
+const START: Sheet = { balance: 31000, step: 0.25, tqqq: 70, sqqq: 38 };
 const STEPS = [0.1, 0.25, 0.5];
 
 function num(text: string): number | null {
@@ -23,24 +21,6 @@ function num(text: string): number | null {
 
 const money = (value: number) => `$${Math.round(value).toLocaleString("en-US")}`;
 const shares = (cash: number, price: number) => Math.floor(cash / price).toLocaleString("en-US");
-const other = (id: Ticker): Ticker => (id === "tqqq" ? "sqqq" : "tqqq");
-
-function linked(sheet: Sheet): boolean {
-  return (sheet.closeT ?? 0) > 0 && (sheet.closeS ?? 0) > 0;
-}
-
-/** The other ticker's price after `from` moves to `value`, measured from the closes or from `start`. */
-function derive(sheet: Sheet, from: Ticker, value: number, start: Record<Ticker, number>): Sheet {
-  const next = { ...sheet, [from]: value, auto: null } as Sheet;
-  const to = other(from);
-  const close = (id: Ticker) => (id === "tqqq" ? sheet.closeT : sheet.closeS) ?? 0;
-  const fromRef = linked(sheet) ? close(from) : start[from];
-  const toRef = linked(sheet) ? close(to) : start[to];
-  if (!(fromRef > 0) || !(toRef > 0)) return next;
-  const filled = toRef * (1 - (value / fromRef - 1));
-  return filled > 0 ? { ...next, [to]: Math.round(filled * 100) / 100, auto: to } : next;
-}
-
 /** A number box that keeps what's typed while it has focus and shows the sheet's value otherwise. */
 function NumberBox({ id, value, digits, onValue, onFocus, className, label, placeholder }: { id: string; value: number | null; digits: number; onValue: (value: number | null) => void; onFocus?: () => void; className?: string; label?: string; placeholder?: string }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -67,7 +47,7 @@ function NumberBox({ id, value, digits, onValue, onFocus, className, label, plac
   );
 }
 
-function Ladder({ id, sheet, start, onPrice }: { id: Ticker; sheet: Sheet; start: React.MutableRefObject<Record<Ticker, number>>; onPrice: (value: number) => void }) {
+function Ladder({ id, sheet, onPrice }: { id: Ticker; sheet: Sheet; onPrice: (value: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const center = sheet[id];
   const step = sheet.step;
@@ -87,15 +67,11 @@ function Ladder({ id, sheet, start, onPrice }: { id: Ticker; sheet: Sheet; start
       <header>
         <h3>{id.toUpperCase()}</h3>
         <label className="cs-now">
-          {sheet.auto === id ? <span className="cs-auto">auto</span> : null}
           Price now
           <NumberBox
             id={`cs-center-${id}`}
             value={sheet[id]}
             digits={2}
-            onFocus={() => {
-              start.current = { tqqq: sheet.tqqq, sqqq: sheet.sqqq };
-            }}
             onValue={(value) => {
               if (value) onPrice(value);
             }}
@@ -134,7 +110,6 @@ function Ladder({ id, sheet, start, onPrice }: { id: Ticker; sheet: Sheet; start
 export function CheatSheetApp() {
   const [sheet, setSheet] = useState<Sheet>(START);
   const [ready, setReady] = useState(false);
-  const start = useRef<Record<Ticker, number>>({ tqqq: START.tqqq, sqqq: START.sqqq });
 
   useEffect(() => {
     try {
@@ -177,7 +152,7 @@ export function CheatSheetApp() {
     </div>
   );
 
-  const onPrice = (id: Ticker) => (value: number) => setSheet((s) => derive(s, id, value, start.current));
+  const onPrice = (id: Ticker) => (value: number) => setSheet((s) => ({ ...s, [id]: value }));
 
   return (
     <div className="shell">
@@ -201,30 +176,15 @@ export function CheatSheetApp() {
       </header>
       <main className="cs-main">
         <h2>Half-size cheat sheet</h2>
-        <p className="cs-lede">Shares for half, a quarter and all of your balance across a $10 price range. Type either price and the other fills in.</p>
+        <p className="cs-lede">Shares for half, a quarter and all of your balance across a $10 price range.</p>
         {balanceBar("top")}
-        <div className="cs-close" role="group" aria-label="Prior close">
-          <b>Prior close</b>
-          <label>
-            TQQQ <NumberBox id="cs-close-tqqq" value={sheet.closeT} digits={2} placeholder="—" onValue={(value) => setSheet((s) => ({ ...s, closeT: value }))} />
-          </label>
-          <label>
-            SQQQ <NumberBox id="cs-close-sqqq" value={sheet.closeS} digits={2} placeholder="—" onValue={(value) => setSheet((s) => ({ ...s, closeS: value }))} />
-          </label>
-          <span className="cs-link">{linked(sheet) ? "Linked to the closes: type either price, the other fills in" : "Linked by % move. Add both closes for the most accurate fill"}</span>
-          {sheet.closeT || sheet.closeS ? (
-            <button type="button" onClick={() => setSheet((s) => ({ ...s, closeT: null, closeS: null }))}>
-              Clear
-            </button>
-          ) : null}
-        </div>
         <div className="cs-grid">
-          <Ladder id="tqqq" sheet={sheet} start={start} onPrice={onPrice("tqqq")} />
-          <Ladder id="sqqq" sheet={sheet} start={start} onPrice={onPrice("sqqq")} />
+          <Ladder id="tqqq" sheet={sheet} onPrice={onPrice("tqqq")} />
+          <Ladder id="sqqq" sheet={sheet} onPrice={onPrice("sqqq")} />
         </div>
         {balanceBar("bottom")}
         <p className="cs-note">
-          Shares are rounded down so an order never needs more cash than you have. Each ladder runs $5 below to $5 above the price now and opens on that row. The filled-in price moves the same % as the one you typed, the other way: from yesterday&apos;s closes it&apos;s usually within a few cents; without them it can drift a few cents over a big move. Everything stays saved on this device.
+          Shares are rounded down so an order never needs more cash than you have. Each ladder runs $5 below to $5 above the price now and opens on that row. Everything stays saved on this device.
         </p>
       </main>
     </div>

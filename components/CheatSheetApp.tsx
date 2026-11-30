@@ -74,6 +74,8 @@ function Ladder({ id, sheet, start, onPrice }: { id: Ticker; sheet: Sheet; start
   const now = Math.round(center / step) * step;
   const rows: number[] = [];
   for (let p = Math.max(step, Math.round((center - 5) / step) * step); p <= center + 5 + 1e-9; p += step) rows.push(Math.round(p * 100) / 100);
+  // Highest price at the top, like a chart's price axis.
+  rows.reverse();
   // Open on the "now" row, in the middle of the table's window.
   useEffect(() => {
     const el = box.current;

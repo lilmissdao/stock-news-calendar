@@ -1901,3 +1901,13 @@ text.qz-mark-120 { fill: #d0607a; }
 .pr-bigplay::before { content: "▶ "; font-size: 15px; }
 .pr-bigplay-on::before { content: "❚❚ "; font-size: 13px; letter-spacing: -2px; }
 .pr-bigplay::before { margin-right: 6px; }
+
+/* Play/Pause stands apart from the ticker buttons: its own color (violet, used nowhere else) and a clear gap. */
+:root { --play: #6d4fd8; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --play: #a78bfa; } }
+:root[data-theme="dark"] { --play: #a78bfa; }
+.pr-tickrow { gap: 24px; grid-template-columns: minmax(110px, 0.55fr) 2fr; }
+.pr-bigplay { border: 2px solid var(--play); color: var(--play); background: transparent; }
+.pr-bigplay-on { background: var(--play); color: var(--bg); border-color: var(--play); box-shadow: 0 0 0 3px color-mix(in srgb, var(--play) 25%, transparent); }
+@media (max-width: 520px) { .pr-tickrow { gap: 16px; } }
+.pr-bigplay { white-space: nowrap; } @media (max-width: 520px) { .pr-bigplay { font-size: 16px; padding: 0 6px; } }

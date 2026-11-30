@@ -8,8 +8,7 @@
     "start": "next start",
     "briefs": "tsx scripts/write-briefs.ts",
     "practice": "tsx scripts/build-practice-full.ts",
-    "practice:seconds": "tsx scripts/record-practice-seconds.ts",
-    "quiz": "tsx scripts/build-quiz.ts"
+    "practice:seconds": "tsx scripts/record-practice-seconds.ts"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",

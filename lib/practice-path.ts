@@ -272,8 +272,9 @@ export const PRICE_SPAN_PCT = 0.015;
  * A price window 1.5% of the latest price tall: centered on the candles in view when they fit, otherwise centered on
  * the latest price so the live candle stays on screen.
  */
-export function dollarWindow(low: number, high: number, last: number): PriceWindow {
-  const span = Number.isFinite(last) && last > 0 ? last * PRICE_SPAN_PCT : 1;
+export function dollarWindow(low: number, high: number, last: number, scale = 1): PriceWindow {
+  // `scale` stretches or squeezes the window: dragging the price axis sets it (1 is 1.5% of the price).
+  const span = (Number.isFinite(last) && last > 0 ? last * PRICE_SPAN_PCT : 1) * (scale > 0 ? scale : 1);
   const half = span / 2;
   const fits = Number.isFinite(low) && Number.isFinite(high) && high - low <= span;
   let mid = fits ? (low + high) / 2 : last;

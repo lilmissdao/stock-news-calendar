@@ -1955,3 +1955,5 @@ text.qz-mark-120 { fill: #d0607a; }
 .cs-tag { font-size: 12px; font-weight: 700; color: var(--c); }
 @media (max-width: 760px) { .cs-grid { grid-template-columns: minmax(0, 1fr); } .cs-steps { margin-left: 0; } }
 @media (max-width: 420px) { .cs-ladder td, .cs-ladder th { padding-left: 10px; padding-right: 10px; } .cs-money input { width: 7em; } }
+/* The price axis strip is dragged to rescale it, so a finger there must not scroll the page. */
+.pr-chart table tr td:last-child { touch-action: none; }

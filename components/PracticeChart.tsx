@@ -86,6 +86,31 @@ type Follow = { bar: Bar; x: number; v: number; high: number; low: number; last:
 const follows = new WeakMap<object, Follow>();
 // The price axis each chart is holding still (see autoscaleInfoProvider).
 const axes = new WeakMap<object, { from: number; to: number }>();
+// How far each chart's price axis is stretched (1 = 1.5% of the price, top to bottom), set by dragging the axis.
+const Y_SCALE_KEY = "snc-practice-yscale:v1";
+const yScales = new WeakMap<object, number>();
+function yScaleOf(host: HTMLElement | null): number {
+  if (!host) return 1;
+  const known = yScales.get(host);
+  if (known) return known;
+  let saved = 1;
+  try {
+    saved = Number(localStorage.getItem(Y_SCALE_KEY)) || 1;
+  } catch {
+    /* Private mode can refuse storage. */
+  }
+  const value = Math.max(0.25, Math.min(8, saved));
+  yScales.set(host, value);
+  return value;
+}
+function setYScale(host: HTMLElement, value: number) {
+  yScales.set(host, value);
+  try {
+    localStorage.setItem(Y_SCALE_KEY, String(Math.round(value * 1000) / 1000));
+  } catch {
+    /* Private mode can refuse storage. */
+  }
+}
 // How quickly the drawn candle follows the game's price: a critically damped spring, about a sixth of a second behind, so it is always in motion.
 const FOLLOW_RATE = 13;
 
@@ -214,7 +239,7 @@ function fitNow(chart: IChartApi, candles: ChartCandle[], host: HTMLElement | nu
   const scale = chart.priceScale("right");
   const recent = candles.slice(-20);
   const window = recent.length
-    ? dollarWindow(Math.min(...recent.map((bar) => bar.l)), Math.max(...recent.map((bar) => bar.h)), recent[recent.length - 1].c)
+    ? dollarWindow(Math.min(...recent.map((bar) => bar.l)), Math.max(...recent.map((bar) => bar.h)), recent[recent.length - 1].c, yScaleOf(host))
     : null;
   holdApply(applying, () => {
     chart.timeScale().applyOptions({ barSpacing: 16, rightOffset: 5, minBarSpacing: 8 });
@@ -288,6 +313,11 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
       const chart = chartRef.current;
       if (!chart) return;
       manual.current = false;
+      // Auto also undoes a stretched or squeezed price axis.
+      if (host.current) {
+        setYScale(host.current, 1);
+        axes.delete(host.current);
+      }
       fitNow(chart, latest.current.candles, host.current, applying);
       window.setTimeout(() => {
         manual.current = false;
@@ -319,8 +349,9 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
         handleScale: {
           mouseWheel: true,
           pinch: true,
-          axisPressedMouseMove: { time: true, price: true },
-          axisDoubleClickReset: { time: true, price: true },
+          // The price axis is dragged by our own handler below, which works with a finger too and survives play.
+          axisPressedMouseMove: { time: true, price: false },
+          axisDoubleClickReset: { time: true, price: false },
         },
         timeScale: {
           borderColor: pick("--line"),
@@ -344,6 +375,49 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
         }, 250);
       };
       host.current.addEventListener("pointerdown", arm);
+      // Drag the price axis (mouse or finger) up to stretch it, down to squeeze it; double-tap it to reset.
+      const hostEl = host.current;
+      let lastTap = 0;
+      const rescale = (value: number) => {
+        setYScale(hostEl, value);
+        axes.delete(hostEl);
+        const scale = chart?.priceScale("right");
+        scale?.setAutoScale(false);
+        scale?.setAutoScale(true);
+      };
+      hostEl.addEventListener(
+        "pointerdown",
+        (event) => {
+          if (!chart) return;
+          const rect = hostEl.getBoundingClientRect();
+          const axisWidth = chart.priceScale("right").width();
+          if (event.clientX < rect.right - axisWidth - 2 || event.clientY > rect.bottom - 30) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const now = Date.now();
+          if (now - lastTap < 320) {
+            lastTap = 0;
+            rescale(1);
+            return;
+          }
+          lastTap = now;
+          const startY = event.clientY;
+          const startScale = yScaleOf(hostEl);
+          const move = (next: PointerEvent) => {
+            next.preventDefault();
+            rescale(Math.max(0.25, Math.min(8, startScale * Math.exp((next.clientY - startY) / 160))));
+          };
+          const up = () => {
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", up);
+            window.removeEventListener("pointercancel", up);
+          };
+          window.addEventListener("pointermove", move, { passive: false });
+          window.addEventListener("pointerup", up);
+          window.addEventListener("pointercancel", up);
+        },
+        { capture: true },
+      );
       host.current.addEventListener("pointerup", disarm);
       host.current.addEventListener("wheel", arm, { passive: true });
       const onRange = () => {
@@ -373,7 +447,7 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
             const coversView = !seen || (seen.minValue >= held.from && seen.maxValue <= held.to) || seen.maxValue - seen.minValue > held.to - held.from;
             if (coversView && bar.h <= held.to - room && bar.l >= held.from + room) return { priceRange: { minValue: held.from, maxValue: held.to } };
           }
-          const window = dollarWindow(seen?.minValue ?? last, seen?.maxValue ?? last, last);
+          const window = dollarWindow(seen?.minValue ?? last, seen?.maxValue ?? last, last, yScaleOf(host.current));
           if (host.current) axes.set(host.current, window);
           return { priceRange: { minValue: window.from, maxValue: window.to } };
         },

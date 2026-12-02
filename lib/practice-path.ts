@@ -369,17 +369,17 @@ const TAPE = {
   /** Share of candles that print the wrong wick first. */
   wrongFirst: 0.87,
   /** Travel trims so a 1-second sample of the game matches the real per-second tape (which misses sub-second moves). */
-  trim: 1.0,
+  trim: 0.45,
   openingTrim: 0.72,
   /** Slowest the price ever moves, in dollars a second, so the candle never looks frozen. */
-  minSpeed: 0.008,
+  minSpeed: 0.006,
   /** Typical pullback inside a candle, in dollars (the price runs one way, gives back about this much, runs again). */
-  swing: 0.04,
+  swing: 0.08,
   /** First half hour: how far the price pulls back after reaching the far extreme, as a share of the candle's range
    * (10/25/50/75/90th percentiles from the recorded tape). */
   pullback: [0.02, 0.05, 0.2, 0.5, 0.7],
   /** First half hour: a little extra ground in each leg, for the odd small pause on the way. */
-  earlyWobble: 2.0,
+  earlyWobble: 0.45,
 };
 const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
 

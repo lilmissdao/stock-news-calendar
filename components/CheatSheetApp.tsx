@@ -168,6 +168,7 @@ export function CheatSheetApp() {
             <a href="/">Calendar</a>
             <a href="/simulator">Simulator</a>
             <a href="/practice">Practice</a>
+            <a href="/tempo">Tempo</a>
             <a href="/cheat-sheet" aria-current="page">
               Cheat sheet
             </a>

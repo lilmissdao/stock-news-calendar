@@ -39,6 +39,7 @@ const NAV = [
   { href: "/pharma", label: "Pharma/Biotech" },
   { href: "/simulator", label: "Simulator", current: true },
   { href: "/practice", label: "Practice" },
+  { href: "/tempo", label: "Tempo" },
   { href: "/cheat-sheet", label: "Cheat sheet" },
 ];
 

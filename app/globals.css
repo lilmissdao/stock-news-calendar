@@ -2035,3 +2035,8 @@ text.qz-mark-120 { fill: #d0607a; }
 .tp-rules summary { cursor: pointer; font-weight: 700; color: var(--ink); }
 .tp-rules li { margin: 6px 0; }
 @media (max-width: 600px) { .tp-chart { height: 300px; } .tp-actions button { flex: 1 1 45%; } .tp-score { margin-left: 0; } }
+/* Tempo's trading controls reuse Practice's (Play / TQQQ / SQQQ row and the Buy/Sell pad). */
+.tp-trade { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; }
+.tp-trade .pr-book { margin: 0; }
+.tp-keys { margin: 0; font-size: 13px; color: var(--ink-soft); }
+.tp-keys kbd { font: 600 11px inherit; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }

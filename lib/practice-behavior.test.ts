@@ -626,7 +626,8 @@ console.log("practice behavior ok");
   const paths = buildSession(day, 1);
   const tq = paths.TQQQ.slice(0, SESSION_MINUTES);
   const sq = paths.SQQQ.slice(0, SESSION_MINUTES);
-  const base = newGameForBuys(1);
+  // Fixed seeds, so the path inside each candle is the same on every run.
+  const base = { ...newGameForBuys(1), seeds: [1, 1, 1, 1, 1] };
   // First minute after 9:30 whose low is at least 3 cents below its open: a buy limit there must fill at exactly that price.
   const minute = tq.findIndex((bar, i) => i > 0 && bar.o - bar.l > 0.03);
   assert.ok(minute > 0, "a minute that dips");
@@ -635,8 +636,8 @@ console.log("practice behavior ok");
   assert.equal(state.order?.kind, "limit", "buying below the price is a limit");
   state = stepMinute(state, tq, sq, day.date, 0);
   assert.equal(state.order, undefined, "the limit filled during the minute (stepping can't skip it)");
-  assert.equal(state.fills.length, 1);
-  assert.equal(state.fills[0].price, target, "a TQQQ limit fills at its price");
+  assert.ok(state.fills.length >= 1, "filled, in one piece or (if the price only touched it first) more");
+  for (const fill of state.fills) assert.equal(fill.price, target, "a TQQQ limit fills at its price");
   assert.ok(state.cash < state.fills[0].price, "100%: all the cash went in");
   // A sell stop below the price then sells everything when TQQQ falls to it.
   assert.equal(orderKind("TQQQ", "sell", "below"), "stop");

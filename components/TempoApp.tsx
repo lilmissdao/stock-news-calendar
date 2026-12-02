@@ -31,19 +31,23 @@ const SETTINGS_KEY = "snc-tempo-settings:v1";
 type Settings = { minutes: 15 | 30; speed: number; limit: number; stopAtGoal: boolean };
 const DEFAULTS: Settings = { minutes: 15, speed: 1, limit: 0, stopAtGoal: true };
 type Graded = { trip: Trip; badges: Badge[]; points: number };
+/** One ticker's open position, built from its buys since it was last flat (adds and partial sells allowed). */
+type Pos = { shares: number; cost: number; inAt: number; bought: number; boughtValue: number; sold: number; soldValue: number; max: number };
 type Round = {
   t: number;
   playing: boolean;
   done: boolean;
   cash: number;
-  pos: { ticker: Ticker; shares: number; inAt: number; inPx: number } | null;
+  pos: Record<Ticker, Pos | null>;
   trips: Trip[];
   graded: Graded[];
   sitSeconds: number;
   ended: string;
 };
 
-const freshRound = (): Round => ({ t: 0, playing: false, done: false, cash: BALANCE, pos: null, trips: [], graded: [], sitSeconds: 0, ended: "" });
+const freshRound = (): Round => ({ t: 0, playing: false, done: false, cash: BALANCE, pos: { TQQQ: null, SQQQ: null }, trips: [], graded: [], sitSeconds: 0, ended: "" });
+const TICKERS: Ticker[] = ["TQQQ", "SQQQ"];
+const flat = (r: Round) => !r.pos.TQQQ && !r.pos.SQQQ;
 const money = (v: number) => `${v < 0 ? "−" : "+"}$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pct = (v: number) => `${v < 0 ? "−" : "+"}${Math.abs(v * 100).toFixed(2)}%`;
 const prettyDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
@@ -111,7 +115,7 @@ function biggestCost(r: RoundResult): string {
   return worst[0] > 0 ? `Biggest cost: ${worst[1]} (${-worst[0]} points).` : "No habit cost you points this round.";
 }
 
-function Chart({ tape, t, minutes, pos, trips }: { tape: Tape; t: number; minutes: number; pos: Round["pos"]; trips: Trip[] }) {
+function Chart({ tape, t, minutes, pos, trips }: { tape: Tape; t: number; minutes: number; pos: { ticker: Ticker; inAt: number }[]; trips: Trip[] }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -172,9 +176,9 @@ function Chart({ tape, t, minutes, pos, trips }: { tape: Tape; t: number; minute
       const b = priceAt(series, trip.outAt);
       marks.push(<line key={`t${i}`} x1={x(trip.inAt)} x2={x(trip.outAt)} y1={y(a)} y2={y(b)} className={trip.outPx > trip.inPx ? "tp-win" : "tp-loss"} />);
     });
-    if (pos) {
-      const level = priceAt(series, pos.inAt);
-      marks.push(<line key="entry" x1={x(pos.inAt)} x2={x(Math.min(t, span))} y1={y(level)} y2={y(level)} className={pos.ticker === "TQQQ" ? "tp-entry-t" : "tp-entry-s"} />);
+    for (const open of pos) {
+      const level = priceAt(series, open.inAt);
+      marks.push(<line key={`entry-${open.ticker}`} x1={x(open.inAt)} x2={x(Math.min(t, span))} y1={y(level)} y2={y(level)} className={open.ticker === "TQQQ" ? "tp-entry-t" : "tp-entry-s"} />);
     }
     marks.push(<line key="now" x1={x(Math.min(t, span))} x2={x(Math.min(t, span))} y1={T} y2={H - B} className="tp-now" />);
   }
@@ -198,6 +202,7 @@ export function TempoApp() {
   const [history, setHistory] = useState<RoundResult[]>([]);
   const [result, setResult] = useState<RoundResult | null>(null);
   const [clearArmed, setClearArmed] = useState(false);
+  const [ticker, setTicker] = useState<Ticker>("TQQQ");
   const roundRef = useRef(round);
   roundRef.current = round;
   const tapeRef = useRef(tape);
@@ -242,7 +247,7 @@ export function TempoApp() {
     const tp = tapeRef.current;
     if (!tp) return r;
     let next = r;
-    if (next.pos) next = sellAt(next, tp, next.t);
+    for (const k of TICKERS) if (next.pos[k]) next = sellAt(next, tp, next.t, k, 1);
     // Grade anything still waiting on tape that the round no longer has.
     const graded = [...next.graded];
     for (const trip of next.trips.slice(graded.length)) {
@@ -279,7 +284,7 @@ export function TempoApp() {
       const t = Math.min(span, r.t + dt);
       let next: Round = { ...r, t };
       // Sitting flat through chop earns patience points.
-      if (!r.pos && chopAt(tp.TQQQ, t)) next.sitSeconds = r.sitSeconds + dt;
+      if (flat(r) && chopAt(tp.TQQQ, t)) next.sitSeconds = r.sitSeconds + dt;
       // Grade trips once the tape has played past what their grades look at.
       if (next.graded.length < next.trips.length) {
         const trip = next.trips[next.graded.length];
@@ -295,35 +300,45 @@ export function TempoApp() {
     return () => cancelAnimationFrame(frame);
   }, [finish]);
 
-  function buy(ticker: Ticker) {
-    const r = roundRef.current;
-    const tp = tapeRef.current;
-    if (!tp || r.done || r.pos) return;
-    if (settings.limit && r.trips.length >= settings.limit) return;
-    const px = priceAt(tp[ticker], r.t) + SPREAD;
-    const shares = Math.floor(r.cash / px);
-    if (shares <= 0) return;
-    setRound({ ...r, playing: true, cash: r.cash - shares * px, pos: { ticker, shares, inAt: r.t, inPx: px } });
+  /** The account's worth right now: cash plus both positions at the bid. */
+  function worth(r: Round, tp: Tape): number {
+    return r.cash + TICKERS.reduce((sum, k) => sum + (r.pos[k]?.shares ?? 0) * (priceAt(tp[k], r.t) - SPREAD), 0);
   }
-  function sell() {
+
+  /** Buy a share of the whole account (as in Practice), capped at the cash left. */
+  function buy(fraction: number) {
     const r = roundRef.current;
     const tp = tapeRef.current;
-    if (!tp || !r.pos) return;
-    let next = sellAt(r, tp, r.t);
-    if (settings.stopAtGoal && next.cash / BALANCE - 1 >= 0.01) next = finish(next, "You hit +1%: round over");
+    if (!tp || r.done) return;
+    // A new trade (from flat in this ticker) counts toward the limit; adding to one doesn't.
+    if (!r.pos[ticker] && settings.limit && r.trips.length + TICKERS.filter((k) => r.pos[k]).length >= settings.limit) return;
+    const px = priceAt(tp[ticker], r.t) + SPREAD;
+    const budget = Math.min(r.cash, worth(r, tp) * fraction);
+    const shares = Math.floor(budget / px);
+    if (shares <= 0) return;
+    const prev = r.pos[ticker];
+    const pos: Pos = prev
+      ? { ...prev, shares: prev.shares + shares, cost: prev.cost + shares * px, bought: prev.bought + shares, boughtValue: prev.boughtValue + shares * px, max: Math.max(prev.max, prev.shares + shares) }
+      : { shares, cost: shares * px, inAt: r.t, bought: shares, boughtValue: shares * px, sold: 0, soldValue: 0, max: shares };
+    setRound({ ...r, playing: true, cash: r.cash - shares * px, pos: { ...r.pos, [ticker]: pos } });
+  }
+
+  /** Sell a share of the whole account's worth (as in Practice), capped at what's held; 100% sells it all. */
+  function sell(fraction: number) {
+    const r = roundRef.current;
+    const tp = tapeRef.current;
+    if (!tp || !r.pos[ticker]) return;
+    let next = sellAt(r, tp, r.t, ticker, fraction, worth(r, tp));
+    if (settings.stopAtGoal && flat(next) && next.cash / BALANCE - 1 >= 0.01) next = finish(next, "You hit +1%: round over");
     setRound(next);
   }
 
-  // Keys: T buys TQQQ, Q buys SQQQ, space sells.
+  // Keys, as in Practice: Shift+B buys 100%, Shift+S sells 100%.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === "INPUT" || (e.target as HTMLElement)?.tagName === "SELECT") return;
-      if (e.key === "t" || e.key === "T") buy("TQQQ");
-      else if (e.key === "q" || e.key === "Q") buy("SQQQ");
-      else if (e.key === " ") {
-        e.preventDefault();
-        sell();
-      }
+      if ((e.target as HTMLElement)?.tagName === "INPUT" || (e.target as HTMLElement)?.tagName === "SELECT" || !e.shiftKey) return;
+      if (e.key === "B" || e.key === "b") buy(1);
+      else if (e.key === "S" || e.key === "s") sell(1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -340,13 +355,15 @@ export function TempoApp() {
   const span = settings.minutes * 60;
   const tNow = tape ? priceAt(tape.TQQQ, t) : 0;
   const sNow = tape ? priceAt(tape.SQQQ, t) : 0;
-  const openValue = round.pos && tape ? round.pos.shares * (priceAt(tape[round.pos.ticker], t) - SPREAD) : 0;
+  const held = TICKERS.filter((k) => round.pos[k]);
+  const openValue = tape ? held.reduce((sum, k) => sum + round.pos[k]!.shares * (priceAt(tape[k], t) - SPREAD), 0) : 0;
+  const openCost = held.reduce((sum, k) => sum + round.pos[k]!.cost, 0);
   const equity = round.cash + openValue;
   const dayPct = equity / BALANCE - 1;
-  const openPl = round.pos ? openValue - round.pos.shares * round.pos.inPx : 0;
+  const openPl = held.length ? openValue - openCost : 0;
   const chopNow = tape ? chopAt(tape.TQQQ, t) : false;
   const score = round.graded.reduce((a, g) => a + g.points, 0) + Math.floor(round.sitSeconds / 10) * RULES.points.sitPer10s;
-  const limitHit = settings.limit > 0 && round.trips.length >= settings.limit;
+  const limitHit = settings.limit > 0 && !round.pos[ticker] && round.trips.length + held.length >= settings.limit;
   const recent = history.slice(0, 10);
 
   return (
@@ -429,25 +446,47 @@ export function TempoApp() {
               Score <b>{score}</b>
             </span>
           </div>
-          {tape ? <Chart tape={tape} t={t} minutes={settings.minutes} pos={round.pos} trips={round.trips} /> : <div className="tp-chart tp-loading">Loading {date ? prettyDate(date) : "a day"}…</div>}
-          <div className="tp-actions">
-            <button type="button" className="tp-play" disabled={!tape || round.done} onClick={() => setRound((r) => ({ ...r, playing: !r.playing }))}>
-              {round.playing ? "Pause" : round.t > 0 ? "Resume" : "Start"}
-            </button>
-            <button type="button" className="tp-buy-t" disabled={!tape || round.done || !!round.pos || limitHit} onClick={() => buy("TQQQ")}>
-              Buy TQQQ <kbd>T</kbd>
-            </button>
-            <button type="button" className="tp-buy-s" disabled={!tape || round.done || !!round.pos || limitHit} onClick={() => buy("SQQQ")}>
-              Buy SQQQ <kbd>Q</kbd>
-            </button>
-            <button type="button" className="tp-sell" disabled={!round.pos} onClick={sell}>
-              Sell all <kbd>Space</kbd>
-            </button>
+          {tape ? <Chart tape={tape} t={t} minutes={settings.minutes} pos={held.map((k) => ({ ticker: k, inAt: round.pos[k]!.inAt }))} trips={round.trips} /> : <div className="tp-chart tp-loading">Loading {date ? prettyDate(date) : "a day"}…</div>}
+          <div className="tp-trade">
+            <div className="pr-tickrow">
+              <button type="button" className={round.playing ? "pr-play pr-bigplay pr-bigplay-on" : "pr-play pr-bigplay"} disabled={!tape || round.done} onClick={() => setRound((r) => ({ ...r, playing: !r.playing }))}>
+                {round.playing ? "Pause" : round.t > 0 ? "Resume" : "Start"}
+              </button>
+              <div className="pr-toggle pr-ticker" role="group" aria-label="Ticker">
+                {TICKERS.map((k) => (
+                  <button key={k} type="button" aria-pressed={ticker === k} onClick={() => setTicker(k)}>
+                    {k}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="pr-book">
+              TQQQ ${tNow.toFixed(2)} · {round.pos.TQQQ?.shares ?? 0} sh | SQQQ ${sNow.toFixed(2)} · {round.pos.SQQQ?.shares ?? 0} sh
+            </p>
+            <div className="pr-pad">
+              <div>
+                {[0.5, 1].map((f) => (
+                  <button key={f} type="button" className="pr-buy" disabled={!tape || round.done || limitHit} onClick={() => buy(f)}>
+                    Buy {f * 100}%
+                  </button>
+                ))}
+              </div>
+              <div>
+                {[0.5, 1].map((f) => (
+                  <button key={f} type="button" className="pr-sell" disabled={!round.pos[ticker]} onClick={() => sell(f)}>
+                    Sell {f * 100}%
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="tp-keys">
+              <kbd>Shift</kbd>+<kbd>B</kbd> buy 100% · <kbd>Shift</kbd>+<kbd>S</kbd> sell 100% of {ticker}
+            </p>
           </div>
           <div className="tp-status">
             <span>
-              Holding <b>{round.pos ? `${round.pos.shares} ${round.pos.ticker}` : "nothing"}</b>
-              {round.pos ? <b className={openPl >= 0 ? "tp-pos" : "tp-neg"}> {money(openPl)}</b> : null}
+              Holding <b>{held.length ? held.map((k) => `${round.pos[k]!.shares} ${k}`).join(" + ") : "nothing"}</b>
+              {held.length ? <b className={openPl >= 0 ? "tp-pos" : "tp-neg"}> {money(openPl)}</b> : null}
             </span>
             <span>
               Day <b className={dayPct >= 0 ? "tp-pos" : "tp-neg"}>{pct(dayPct)}</b> of 1% goal
@@ -601,7 +640,7 @@ export function TempoApp() {
             <li><b>Rode it</b> (+{RULES.points.rode}): a winner you left at a good spot. <b>Left money</b> ({RULES.points.left}): it kept going {RULES.leftCents}¢+ your way in the {RULES.rideSeconds} seconds after you sold. <b>Gave back</b> ({RULES.points.gave}): you held while it took back more than half of your best open gain.</li>
             <li><b>Cut fast</b> (+{RULES.points.fast}): a loser closed within {RULES.cutSeconds} seconds or {RULES.cutCents}¢ a share. <b>Hoped</b> ({RULES.points.hoped}): held longer and deeper.</li>
             <li><b>Chop</b>: when TQQQ has stayed within {(RULES.chopShare * 100).toFixed(2)}% for {RULES.chopSeconds / 60} minutes (shaded on the chart), each 10 seconds flat earns +{RULES.points.sitPer10s}; getting in costs {RULES.points.chopEntry}.</li>
-            <li>Every trade is 100% of a ${BALANCE.toLocaleString("en-US")} practice balance and pays a 1¢ spread each way. Prices are the real tape, one median trade per second, from 9:30.</li>
+            <li>Buy and Sell work as in Practice: a share of the whole ${BALANCE.toLocaleString("en-US")} practice balance, so Buy 50% twice puts it all in and Sell 50% twice takes it all out; every fill pays a 1¢ spread. A trade runs from your first buy until you&apos;re flat again, graded at your average prices. Prices are the real tape, one median trade per second, from 9:30.</li>
           </ul>
         </details>
       </main>
@@ -609,9 +648,22 @@ export function TempoApp() {
   );
 }
 
-function sellAt(r: Round, tp: Tape, at: number): Round {
-  if (!r.pos) return r;
-  const px = priceAt(tp[r.pos.ticker], at) - SPREAD;
-  const trip: Trip = { ticker: r.pos.ticker, shares: r.pos.shares, inAt: r.pos.inAt, inPx: r.pos.inPx, outAt: at, outPx: px };
-  return { ...r, cash: r.cash + r.pos.shares * px, pos: null, trips: [...r.trips, trip] };
+/**
+ * Sell part or all of one ticker's position. With `worth`, `fraction` is of the whole account's worth (as in
+ * Practice), capped at the shares held; 1 sells everything. When the position goes flat it becomes one round trip:
+ * from the first buy to the last sell, at the average buy and sell prices.
+ */
+function sellAt(r: Round, tp: Tape, at: number, ticker: Ticker, fraction: number, worth?: number): Round {
+  const p = r.pos[ticker];
+  if (!p) return r;
+  const px = priceAt(tp[ticker], at) - SPREAD;
+  const want = fraction >= 1 || worth === undefined ? p.shares : Math.round((Math.max(worth, p.shares * px) * fraction) / px);
+  const shares = Math.max(1, Math.min(p.shares, want));
+  const avg = p.cost / p.shares;
+  const left = p.shares - shares;
+  const after: Pos = { ...p, shares: left, cost: p.cost - shares * avg, sold: p.sold + shares, soldValue: p.soldValue + shares * px };
+  const cash = r.cash + shares * px;
+  if (left > 0) return { ...r, cash, pos: { ...r.pos, [ticker]: after } };
+  const trip: Trip = { ticker, shares: p.max, inAt: p.inAt, inPx: p.boughtValue / p.bought, outAt: at, outPx: after.soldValue / after.sold };
+  return { ...r, cash, pos: { ...r.pos, [ticker]: null }, trips: [...r.trips, trip] };
 }

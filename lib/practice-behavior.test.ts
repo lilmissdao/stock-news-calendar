@@ -142,7 +142,7 @@ function tapeMovesAndMirrors() {
     assert.ok(Math.abs(Math.max(...path) - bar.h) < 1e-9, "tags the real high");
     assert.ok(Math.abs(Math.min(...path) - bar.l) < 1e-9, "tags the real low");
   }
-  // Calm by request (about a quarter of the real tape's back and forth), but still two-sided: the price turns
+  // Calmer than the real tape by request (about half its back and forth), but two-sided: the price turns
   // around inside the minute rather than going one way.
   const steps = up.slice(1).map((value, i) => value - up[i]).filter((step) => step !== 0);
   let turns = 0;

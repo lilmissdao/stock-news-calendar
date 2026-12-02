@@ -56,7 +56,7 @@ import { ABTEST_KEY, holdText, marketTime, nextTechnique, parseTechnique, runSta
 import { CYCLE_KEY, drawSession, freshLeft, parseCycle, type CycleFile } from "@/lib/practice-cycle";
 import type { PracticeMarket } from "@/lib/practice-market";
 import { loadSeconds } from "@/lib/practice-seconds";
-import { chartBars, clock, clockSeconds, onRealTape, REAL_CANDLE_MS, setRealTape, secondsLeft, SESSION_MINUTES, SUBTICKS, buildSession, type Timeframe } from "@/lib/practice-path";
+import { chartBars, chopNow, clock, clockSeconds, onRealTape, REAL_CANDLE_MS, setChop, setRealTape, secondsLeft, SESSION_MINUTES, SUBTICKS, buildSession, type Timeframe } from "@/lib/practice-path";
 import { formatCents, formatWholeDollars } from "@/lib/simulator";
 import { fillCostPerShare, slippedPrice, type FillNote, type Ticker } from "@/lib/practice-trade";
 
@@ -258,6 +258,10 @@ function sessionEnd(date: string): string {
 
 const VWAP_KEY = "snc-practice-vwap:v1";
 const REAL_TAPE_KEY = "snc-practice-realtape:v1";
+/** The chop dial: how much back and forth inside simulated candles (0 smooth, 100 like the real tape). */
+const CHOP_KEY = "snc-practice-chop:v1";
+const CHOP_DEFAULT = 75;
+const chopLabel = (level: number) => (level <= 15 ? "Smooth" : level >= 90 ? "Real tape" : level >= 60 ? "Choppy" : "Medium");
 const TRADES_KEY = "snc-practice-trades:v1";
 
 /**
@@ -450,6 +454,28 @@ export function PracticeApp() {
   const [full, setFull] = useState(false);
   /** Show the VWAP line on the chart; remembered on this device. */
   const [showVwap, setShowVwap] = useState(false);
+  const [chop, setChopState] = useState(CHOP_DEFAULT);
+  const chooseChop = (level: number) => {
+    setChop(level);
+    setChopState(chopNow());
+    try {
+      localStorage.setItem(CHOP_KEY, String(chopNow()));
+    } catch {
+      /* Private mode can refuse storage. */
+    }
+  };
+  // Apply the saved chop dial before the first candles are drawn.
+  useEffect(() => {
+    let saved = CHOP_DEFAULT;
+    try {
+      const raw = localStorage.getItem(CHOP_KEY);
+      if (raw !== null && Number.isFinite(Number(raw))) saved = Number(raw);
+    } catch {
+      /* Private mode can refuse storage. */
+    }
+    setChop(saved);
+    setChopState(chopNow());
+  }, []);
   /** Play recorded days' first half hour on the real second-by-second tape. */
   const [realTapeOn, setRealTapeOn] = useState(true);
   /** Dates that have a recording, from public/practice-seconds/index.json. */
@@ -1515,6 +1541,21 @@ export function PracticeApp() {
                       onChange={(event) => chooseSpeed(speedFromSlider(Number(event.target.value)))}
                     />
                     <output>{speedLabel(game.speed)}</output>
+                  </label>
+                  <label className="pr-speedslider pr-chopslider" title="Back and forth inside each candle: 0 smooth, 100 like the real tape">
+                    <span>Chop</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={chop}
+                      aria-valuetext={`${chop}, ${chopLabel(chop)}`}
+                      onChange={(event) => chooseChop(Number(event.target.value))}
+                    />
+                    <output>
+                      {chop} <small>{chopLabel(chop)}</small>
+                    </output>
                   </label>
                   <button
                     type="button"

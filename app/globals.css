@@ -2040,3 +2040,7 @@ text.qz-mark-120 { fill: #d0607a; }
 .tp-trade .pr-book { margin: 0; }
 .tp-keys { margin: 0; font-size: 13px; color: var(--ink-soft); }
 .tp-keys kbd { font: 600 11px inherit; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+/* Chop dial: same look as the speed slider, with its name shown. */
+.pr-chopslider > span { font-weight: 700; font-size: 14px; }
+.pr-chopslider output { min-width: 6.5em; }
+.pr-chopslider output small { font-weight: 600; font-size: 12px; color: var(--ink-soft); }

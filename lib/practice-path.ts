@@ -383,6 +383,38 @@ const TAPE = {
 };
 const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
 
+/**
+ * The chop dial (0–100): how much back and forth there is inside each simulated candle. 0 is smooth, 50 the default,
+ * 100 matches the recorded 9:30–10:00 tape (about 12 reversals of 2¢ or more a candle). Settings in between are
+ * interpolated. Recorded (Real tape) minutes don't use it.
+ */
+const CHOP_STOPS = [
+  { at: 0, trim: 0.2, swing: 0.12, earlyWobble: 0.1, minSpeed: 0.0035, pullback: 0.6 },
+  { at: 50, trim: 0.6, swing: 0.055, earlyWobble: 0.7, minSpeed: 0.006, pullback: 1 },
+  { at: 100, trim: 1.0, swing: 0.04, earlyWobble: 2.0, minSpeed: 0.008, pullback: 1 },
+];
+const PULLBACK_BASE = [0.02, 0.05, 0.2, 0.5, 0.7];
+let chopLevel = 50;
+
+export function setChop(level: number) {
+  const value = Math.max(0, Math.min(100, Number.isFinite(level) ? level : 50));
+  const hi = CHOP_STOPS.findIndex((stop) => stop.at >= value);
+  const b = CHOP_STOPS[Math.max(1, hi)];
+  const a = CHOP_STOPS[Math.max(0, Math.max(1, hi) - 1)];
+  const f = (value - a.at) / (b.at - a.at);
+  const mix = (x: number, y: number) => x + (y - x) * f;
+  TAPE.trim = mix(a.trim, b.trim);
+  TAPE.swing = mix(a.swing, b.swing);
+  TAPE.earlyWobble = mix(a.earlyWobble, b.earlyWobble);
+  TAPE.minSpeed = mix(a.minSpeed, b.minSpeed);
+  TAPE.pullback = PULLBACK_BASE.map((q) => q * mix(a.pullback, b.pullback));
+  chopLevel = value;
+}
+
+export function chopNow(): number {
+  return chopLevel;
+}
+
 /** A draw from a distribution given by its 10/25/50/75/90th percentiles (straight lines between, flat beyond). */
 function fromQuantiles(values: number[], u: number): number {
   if (u <= QUANTILE_AT[0]) return values[0] - (values[1] - values[0]) * ((QUANTILE_AT[0] - u) / (QUANTILE_AT[1] - QUANTILE_AT[0])) * 0.5;
@@ -544,7 +576,7 @@ export function subpath(bar: MinuteBar, seed: number, sign = 1, opening = false,
   const early = minute < 30;
   if (bar.p && bar.p.length === 61) return recordedPath(bar.p);
   // SQQQ is drawn as TQQQ's mirror (mirroredPath), so the sign only keeps the two cached apart.
-  const key = `${seed >>> 0}:${sign}:${opening ? 1 : 0}:${early ? 1 : 0}:${bar.o}:${bar.h}:${bar.l}:${bar.c}`;
+  const key = `${seed >>> 0}:${sign}:${opening ? 1 : 0}:${early ? 1 : 0}:${chopLevel}:${bar.o}:${bar.h}:${bar.l}:${bar.c}`;
   const hit = paths.get(key);
   if (hit) return hit;
   const points = tapePath(bar, seed, opening, early);

@@ -373,8 +373,8 @@ const TAPE = {
   openingTrim: 0.72,
   /** Slowest the price ever moves, in dollars a second, so the candle never looks frozen. */
   minSpeed: 0.006,
-  /** Typical pullback inside a candle, in dollars (the price runs one way, gives back about this much, runs again). */
-  swing: 0.055,
+  /** Typical pullback inside a candle, as a share of the candle's range (never under 2¢), set by the back-and-forth dial. */
+  swingShare: 0.2,
   /** First half hour: how far the price pulls back after reaching the far extreme, as a share of the candle's range
    * (10/25/50/75/90th percentiles from the recorded tape). */
   pullback: [0.02, 0.05, 0.2, 0.5, 0.7],
@@ -391,11 +391,13 @@ const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
  * past it. Settings in between are interpolated. Recorded (Real tape) minutes don't use it.
  */
 const CHOP_STOPS = [
-  { at: 0, trim: 0.2, swing: 0.12, earlyWobble: 0.1, minSpeed: 0.0035, pullback: 0.6 },
-  { at: 50, trim: 0.6, swing: 0.055, earlyWobble: 0.7, minSpeed: 0.006, pullback: 1 },
-  { at: 75, trim: 1.0, swing: 0.04, earlyWobble: 2.0, minSpeed: 0.008, pullback: 1 },
-  { at: 100, trim: 2.0, swing: 0.025, earlyWobble: 5.0, minSpeed: 0.012, pullback: 1 },
-];
+  // 0: runs mostly one way, no pullbacks to speak of.
+  { at: 0, trim: 0.12, swingShare: 0.6, earlyWobble: 0.03, minSpeed: 0.0035, pullback: 0.35 },
+  { at: 50, trim: 0.6, swingShare: 0.2, earlyWobble: 0.7, minSpeed: 0.006, pullback: 1 },
+  { at: 75, trim: 1.2, swingShare: 0.24, earlyWobble: 1.8, minSpeed: 0.008, pullback: 1 },
+  // 100: extreme, big swings up and down again and again.
+  { at: 100, trim: 3.2, swingShare: 0.34, earlyWobble: 5.5, minSpeed: 0.016, pullback: 1.2 },
+]
 const PULLBACK_BASE = [0.02, 0.05, 0.2, 0.5, 0.7];
 let chopLevel = 50;
 
@@ -407,12 +409,14 @@ export function setChop(level: number) {
   const f = (value - a.at) / (b.at - a.at);
   const mix = (x: number, y: number) => x + (y - x) * f;
   TAPE.trim = mix(a.trim, b.trim);
-  TAPE.swing = mix(a.swing, b.swing);
+  TAPE.swingShare = mix(a.swingShare, b.swingShare);
   TAPE.earlyWobble = mix(a.earlyWobble, b.earlyWobble);
   TAPE.minSpeed = mix(a.minSpeed, b.minSpeed);
   TAPE.pullback = PULLBACK_BASE.map((q) => q * mix(a.pullback, b.pullback));
   chopLevel = value;
 }
+
+setChop(50);
 
 export function chopNow(): number {
   return chopLevel;
@@ -493,7 +497,7 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
   // of the same size, bouncing off the candle's high and low rather than sticking to them.
   const split = (total: number, parts: number): number[] => {
     // Mostly small pieces with the odd big one, as real pullbacks come.
-    const weights = Array.from({ length: parts }, () => 0.12 - Math.log(1 - rng() * 0.999));
+    const weights = Array.from({ length: parts }, () => 0.35 + rng());
     const sum = weights.reduce((acc, value) => acc + value, 0);
     return weights.map((value) => (total * value) / sum);
   };
@@ -519,7 +523,11 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
   const plan = legTravel.map((travel, k) => {
     const net = Math.abs(knots[k + 1][1] - knots[k][1]);
     const room = (travel - net) / 2;
-    const pullbacks = room < 0.004 ? 0 : Math.floor(room / (TAPE.swing * (0.6 + 0.8 * rng())) + rng());
+    // Pullbacks sized to the candle (a share of its range, at least 2¢), so turning the dial up adds real swings,
+    // not slivers that look like bounces.
+    const size = Math.max(0.02, range * TAPE.swingShare) * (0.6 + 0.8 * rng());
+    // A tiny candle (a few cents tall) gets at most one, so it doesn't wobble around one spot.
+    const pullbacks = room < 0.01 ? 0 : Math.min(range < 0.06 ? 1 : Infinity, Math.floor(room / 0.02), Math.floor(room / size + rng()));
     return { pullbacks, back: pullbacks ? room : 0, travel: Math.max(1e-4, pullbacks ? travel : net) };
   });
   legTravel = plan.map((leg) => leg.travel);
@@ -569,7 +577,7 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
     }
     points[at[k + 1]] = p1;
   }
-  // The chop dial: jagged ticks and an uneven pace on top of the path (0 leaves it smooth). The open and close
+  // The chop dial: stepping and an uneven pace on top of the path (0 leaves it a smooth glide). The open and close
   // stay exact, the path stays inside the candle, and the real high and low are put back just below.
   const rough = TAPE.rough;
   if (rough > 0) {
@@ -595,18 +603,13 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
       const f = Math.min(1, u - i);
       warped[t] = points[i] + (points[i + 1] - points[i]) * f;
     }
-    // Jagged ticks: a cent or two of noise that changes every tick or two and keeps pulling back to the path.
-    const amp = 0.022 * rough;
-    let jitter = 0;
-    let hold = 0;
+    // Stepping: the price holds, then jumps to where the path has got to, at uneven moments, like a tape that
+    // ticks. More chop means longer holds and bigger jumps. No noise is added, so it never jiggles in place.
+    const holdChance = 0.85 * rough;
+    let shown = warped[0];
     for (let t = 1; t < n; t += 1) {
-      if (hold <= 0) {
-        jitter = jitter * 0.45 + gaussTick(rng) * amp;
-        hold = 1 + Math.floor(rng() * 2);
-      }
-      hold -= 1;
-      const taper = Math.min(1, t / 6, (n - t) / 6);
-      points[t] = Math.min(high, Math.max(low, warped[t] + jitter * taper));
+      if (rng() >= holdChance) shown = Math.round(warped[t] * 100) / 100;
+      points[t] = Math.min(high, Math.max(low, shown));
     }
   }
   points[0] = bar.o;

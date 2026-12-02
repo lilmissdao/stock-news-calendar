@@ -261,11 +261,11 @@ const REAL_TAPE_KEY = "snc-practice-realtape:v1";
 /** Back-and-forth dial: how often the price turns around inside simulated candles (75 is like the real tape). */
 const CHOP_KEY = "snc-practice-backforth:v2";
 const CHOP_DEFAULT = 75;
-const chopLabel = (level: number) => (level <= 15 ? "Smooth" : level >= 90 ? "Extra" : level >= 70 ? "Real tape" : level >= 40 ? "Medium" : "Calm");
+const chopLabel = (level: number) => (level <= 15 ? "One way" : level >= 90 ? "Extreme" : level >= 70 ? "Real tape" : level >= 40 ? "Medium" : "Calm");
 /** Chop dial: how jagged and uneven the movement is up close (0 glides smoothly). */
 const ROUGH_KEY = "snc-practice-chop:v2";
 const ROUGH_DEFAULT = 40;
-const roughLabel = (level: number) => (level <= 5 ? "Smooth" : level >= 75 ? "Very jagged" : level >= 40 ? "Jagged" : "A little");
+const roughLabel = (level: number) => (level <= 5 ? "Smooth" : level >= 75 ? "Very steppy" : level >= 40 ? "Steppy" : "A little");
 const TRADES_KEY = "snc-practice-trades:v1";
 
 /**
@@ -1565,7 +1565,7 @@ export function PracticeApp() {
                     />
                     <output>{speedLabel(game.speed)}</output>
                   </label>
-                  <label className="pr-speedslider pr-chopslider" title="How often the price turns around inside each candle: 0 smooth, 75 like the real tape, 100 more">
+                  <label className="pr-speedslider pr-chopslider" title="How often the price turns around inside each candle: 0 runs mostly one way, 75 like the real tape, 100 extreme">
                     <span>Back &amp; forth</span>
                     <input
                       type="range"
@@ -1580,7 +1580,7 @@ export function PracticeApp() {
                       {chop} <small>{chopLabel(chop)}</small>
                     </output>
                   </label>
-                  <label className="pr-speedslider pr-chopslider" title="How jagged and uneven the movement is up close: 0 glides smoothly, 100 very jagged">
+                  <label className="pr-speedslider pr-chopslider" title="How the price moves up close: 0 glides smoothly, higher holds and then steps, at an uneven pace">
                     <span>Chop</span>
                     <input
                       type="range"

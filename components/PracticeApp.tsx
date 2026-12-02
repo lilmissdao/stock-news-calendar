@@ -259,12 +259,13 @@ function sessionEnd(date: string): string {
 const VWAP_KEY = "snc-practice-vwap:v1";
 const REAL_TAPE_KEY = "snc-practice-realtape:v1";
 /** Back-and-forth dial: how often the price turns around inside simulated candles (75 is like the real tape). */
-const CHOP_KEY = "snc-practice-backforth:v2";
-const CHOP_DEFAULT = 75;
+// v3: new defaults (25 and 60), so earlier saved settings start over once.
+const CHOP_KEY = "snc-practice-backforth:v3";
+const CHOP_DEFAULT = 25;
 const chopLabel = (level: number) => (level <= 15 ? "One way" : level >= 90 ? "Extreme" : level >= 70 ? "Real tape" : level >= 40 ? "Medium" : "Calm");
 /** Chop dial: how jagged and uneven the movement is up close (0 glides smoothly). */
-const ROUGH_KEY = "snc-practice-chop:v2";
-const ROUGH_DEFAULT = 40;
+const ROUGH_KEY = "snc-practice-chop:v3";
+const ROUGH_DEFAULT = 60;
 const roughLabel = (level: number) => (level <= 5 ? "Smooth" : level >= 75 ? "Very steppy" : level >= 40 ? "Steppy" : "A little");
 const TRADES_KEY = "snc-practice-trades:v1";
 

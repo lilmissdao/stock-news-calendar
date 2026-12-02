@@ -56,7 +56,7 @@ import { ABTEST_KEY, holdText, marketTime, nextTechnique, parseTechnique, runSta
 import { CYCLE_KEY, drawSession, freshLeft, parseCycle, type CycleFile } from "@/lib/practice-cycle";
 import type { PracticeMarket } from "@/lib/practice-market";
 import { loadSeconds } from "@/lib/practice-seconds";
-import { chartBars, chopNow, clock, clockSeconds, onRealTape, REAL_CANDLE_MS, setChop, setRealTape, secondsLeft, SESSION_MINUTES, SUBTICKS, buildSession, type Timeframe } from "@/lib/practice-path";
+import { chartBars, chopNow, clock, clockSeconds, onRealTape, REAL_CANDLE_MS, roughNow, setChop, setRealTape, setRough, secondsLeft, SESSION_MINUTES, SUBTICKS, buildSession, type Timeframe } from "@/lib/practice-path";
 import { formatCents, formatWholeDollars } from "@/lib/simulator";
 import { fillCostPerShare, slippedPrice, type FillNote, type Ticker } from "@/lib/practice-trade";
 
@@ -258,10 +258,14 @@ function sessionEnd(date: string): string {
 
 const VWAP_KEY = "snc-practice-vwap:v1";
 const REAL_TAPE_KEY = "snc-practice-realtape:v1";
-/** The chop dial: how much back and forth inside simulated candles (0 smooth, 100 like the real tape). */
-const CHOP_KEY = "snc-practice-chop:v1";
+/** Back-and-forth dial: how often the price turns around inside simulated candles (75 is like the real tape). */
+const CHOP_KEY = "snc-practice-backforth:v2";
 const CHOP_DEFAULT = 75;
-const chopLabel = (level: number) => (level <= 15 ? "Smooth" : level >= 90 ? "Real tape" : level >= 60 ? "Choppy" : "Medium");
+const chopLabel = (level: number) => (level <= 15 ? "Smooth" : level >= 90 ? "Extra" : level >= 70 ? "Real tape" : level >= 40 ? "Medium" : "Calm");
+/** Chop dial: how jagged and uneven the movement is up close (0 glides smoothly). */
+const ROUGH_KEY = "snc-practice-chop:v2";
+const ROUGH_DEFAULT = 40;
+const roughLabel = (level: number) => (level <= 5 ? "Smooth" : level >= 75 ? "Very jagged" : level >= 40 ? "Jagged" : "A little");
 const TRADES_KEY = "snc-practice-trades:v1";
 
 /**
@@ -455,6 +459,16 @@ export function PracticeApp() {
   /** Show the VWAP line on the chart; remembered on this device. */
   const [showVwap, setShowVwap] = useState(false);
   const [chop, setChopState] = useState(CHOP_DEFAULT);
+  const [rough, setRoughState] = useState(ROUGH_DEFAULT);
+  const chooseRough = (level: number) => {
+    setRough(level);
+    setRoughState(roughNow());
+    try {
+      localStorage.setItem(ROUGH_KEY, String(roughNow()));
+    } catch {
+      /* Private mode can refuse storage. */
+    }
+  };
   const chooseChop = (level: number) => {
     setChop(level);
     setChopState(chopNow());
@@ -475,6 +489,15 @@ export function PracticeApp() {
     }
     setChop(saved);
     setChopState(chopNow());
+    let savedRough = ROUGH_DEFAULT;
+    try {
+      const raw = localStorage.getItem(ROUGH_KEY);
+      if (raw !== null && Number.isFinite(Number(raw))) savedRough = Number(raw);
+    } catch {
+      /* Private mode can refuse storage. */
+    }
+    setRough(savedRough);
+    setRoughState(roughNow());
   }, []);
   /** Play recorded days' first half hour on the real second-by-second tape. */
   const [realTapeOn, setRealTapeOn] = useState(true);
@@ -1542,8 +1565,8 @@ export function PracticeApp() {
                     />
                     <output>{speedLabel(game.speed)}</output>
                   </label>
-                  <label className="pr-speedslider pr-chopslider" title="Back and forth inside each candle: 0 smooth, 100 like the real tape">
-                    <span>Chop</span>
+                  <label className="pr-speedslider pr-chopslider" title="How often the price turns around inside each candle: 0 smooth, 75 like the real tape, 100 more">
+                    <span>Back &amp; forth</span>
                     <input
                       type="range"
                       min={0}
@@ -1555,6 +1578,21 @@ export function PracticeApp() {
                     />
                     <output>
                       {chop} <small>{chopLabel(chop)}</small>
+                    </output>
+                  </label>
+                  <label className="pr-speedslider pr-chopslider" title="How jagged and uneven the movement is up close: 0 glides smoothly, 100 very jagged">
+                    <span>Chop</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={rough}
+                      aria-valuetext={`${rough}, ${roughLabel(rough)}`}
+                      onChange={(event) => chooseRough(Number(event.target.value))}
+                    />
+                    <output>
+                      {rough} <small>{roughLabel(rough)}</small>
                     </output>
                   </label>
                   <button

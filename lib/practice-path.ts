@@ -379,19 +379,22 @@ const TAPE = {
    * (10/25/50/75/90th percentiles from the recorded tape). */
   pullback: [0.02, 0.05, 0.2, 0.5, 0.7],
   /** First half hour: a little extra ground in each leg, for the odd small pause on the way. */
+  /** Chop dial, 0–1: jagged ticks and uneven pace on top of the path (set with setRough). */
+  rough: 0,
   earlyWobble: 0.7,
 };
 const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
 
 /**
- * The chop dial (0–100): how much back and forth there is inside each simulated candle. 0 is smooth, 50 the default,
- * 100 matches the recorded 9:30–10:00 tape (about 12 reversals of 2¢ or more a candle). Settings in between are
- * interpolated. Recorded (Real tape) minutes don't use it.
+ * The back-and-forth dial (0–100): how often the price turns around inside each simulated candle. 0 is smooth,
+ * 50 the default, 75 matches the recorded 9:30–10:00 tape (about 12 reversals of 2¢ or more a candle) and 100 goes
+ * past it. Settings in between are interpolated. Recorded (Real tape) minutes don't use it.
  */
 const CHOP_STOPS = [
   { at: 0, trim: 0.2, swing: 0.12, earlyWobble: 0.1, minSpeed: 0.0035, pullback: 0.6 },
   { at: 50, trim: 0.6, swing: 0.055, earlyWobble: 0.7, minSpeed: 0.006, pullback: 1 },
-  { at: 100, trim: 1.0, swing: 0.04, earlyWobble: 2.0, minSpeed: 0.008, pullback: 1 },
+  { at: 75, trim: 1.0, swing: 0.04, earlyWobble: 2.0, minSpeed: 0.008, pullback: 1 },
+  { at: 100, trim: 2.0, swing: 0.025, earlyWobble: 5.0, minSpeed: 0.012, pullback: 1 },
 ];
 const PULLBACK_BASE = [0.02, 0.05, 0.2, 0.5, 0.7];
 let chopLevel = 50;
@@ -413,6 +416,21 @@ export function setChop(level: number) {
 
 export function chopNow(): number {
   return chopLevel;
+}
+
+/** The chop dial (0–100): how jagged and uneven the movement is up close (0 glides smoothly). */
+let roughLevel = 0;
+export function setRough(level: number) {
+  roughLevel = Math.max(0, Math.min(100, Number.isFinite(level) ? level : 0));
+  TAPE.rough = roughLevel / 100;
+}
+export function roughNow(): number {
+  return roughLevel;
+}
+
+/** A standard normal draw. */
+function gaussTick(rng: () => number): number {
+  return Math.sqrt(-2 * Math.log(Math.max(1e-12, rng()))) * Math.cos(2 * Math.PI * rng());
 }
 
 /** A draw from a distribution given by its 10/25/50/75/90th percentiles (straight lines between, flat beyond). */
@@ -551,6 +569,46 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
     }
     points[at[k + 1]] = p1;
   }
+  // The chop dial: jagged ticks and an uneven pace on top of the path (0 leaves it smooth). The open and close
+  // stay exact, the path stays inside the candle, and the real high and low are put back just below.
+  const rough = TAPE.rough;
+  if (rough > 0) {
+    // Uneven pace: the minute plays faster in some stretches and slower in others.
+    const speed: number[] = [];
+    let left = 0;
+    let level = 1;
+    for (let t = 0; t < n; t += 1) {
+      if (left <= 0) {
+        left = 3 + Math.floor(rng() * 10);
+        level = Math.max(0.15, 1 + (rng() * 2 - 1) * 0.85 * rough);
+      }
+      speed.push(level);
+      left -= 1;
+    }
+    const total = speed.reduce((acc, value) => acc + value, 0);
+    const warped = new Array<number>(n + 1);
+    warped[0] = points[0];
+    let u = 0;
+    for (let t = 1; t <= n; t += 1) {
+      u += (speed[t - 1] * n) / total;
+      const i = Math.min(n - 1, Math.floor(u));
+      const f = Math.min(1, u - i);
+      warped[t] = points[i] + (points[i + 1] - points[i]) * f;
+    }
+    // Jagged ticks: a cent or two of noise that changes every tick or two and keeps pulling back to the path.
+    const amp = 0.022 * rough;
+    let jitter = 0;
+    let hold = 0;
+    for (let t = 1; t < n; t += 1) {
+      if (hold <= 0) {
+        jitter = jitter * 0.45 + gaussTick(rng) * amp;
+        hold = 1 + Math.floor(rng() * 2);
+      }
+      hold -= 1;
+      const taper = Math.min(1, t / 6, (n - t) / 6);
+      points[t] = Math.min(high, Math.max(low, warped[t] + jitter * taper));
+    }
+  }
   points[0] = bar.o;
   points[n] = bar.c;
   // When the open or close sits within half a cent of an extreme, that extreme wasn't placed exactly: put it on
@@ -576,7 +634,7 @@ export function subpath(bar: MinuteBar, seed: number, sign = 1, opening = false,
   const early = minute < 30;
   if (bar.p && bar.p.length === 61) return recordedPath(bar.p);
   // SQQQ is drawn as TQQQ's mirror (mirroredPath), so the sign only keeps the two cached apart.
-  const key = `${seed >>> 0}:${sign}:${opening ? 1 : 0}:${early ? 1 : 0}:${chopLevel}:${bar.o}:${bar.h}:${bar.l}:${bar.c}`;
+  const key = `${seed >>> 0}:${sign}:${opening ? 1 : 0}:${early ? 1 : 0}:${chopLevel}:${roughLevel}:${bar.o}:${bar.h}:${bar.l}:${bar.c}`;
   const hit = paths.get(key);
   if (hit) return hit;
   const points = tapePath(bar, seed, opening, early);

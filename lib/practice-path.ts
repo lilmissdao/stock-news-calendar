@@ -391,13 +391,16 @@ const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
  * past it. Settings in between are interpolated. Recorded (Real tape) minutes don't use it.
  */
 const CHOP_STOPS = [
-  // 0: runs mostly one way, no pullbacks to speak of.
-  { at: 0, trim: 0.12, swingShare: 0.6, earlyWobble: 0.03, minSpeed: 0.0035, pullback: 0.35 },
+  // 0: no added movement at all. The price goes straight to the candle's real opposite wick, straight to its far
+  // extreme and straight to its close, at an even pace: one direction at a time, no pullbacks or wobble.
+  { at: 0, trim: 0, swingShare: 0.6, earlyWobble: 0, minSpeed: 0, pullback: 0 },
+  // Everything above 0 is back and forth added on top, growing with the dial.
+  { at: 25, trim: 0.3, swingShare: 0.4, earlyWobble: 0.25, minSpeed: 0.003, pullback: 0.5 },
   { at: 50, trim: 0.6, swingShare: 0.2, earlyWobble: 0.7, minSpeed: 0.006, pullback: 1 },
   { at: 75, trim: 1.2, swingShare: 0.24, earlyWobble: 1.8, minSpeed: 0.008, pullback: 1 },
   // 100: extreme, big swings up and down again and again.
   { at: 100, trim: 3.2, swingShare: 0.34, earlyWobble: 5.5, minSpeed: 0.016, pullback: 1.2 },
-]
+];
 const PULLBACK_BASE = [0.02, 0.05, 0.2, 0.5, 0.7];
 let chopLevel = 50;
 
@@ -491,7 +494,7 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
   // How far the price travels this minute, from real candles of the same size.
   const pctRange = (range / bar.o) * 100;
   const table = opening ? TAPE.travel.opening : pctRange < TAPE.sizeCuts[0] ? TAPE.travel.small : pctRange < TAPE.sizeCuts[1] ? TAPE.travel.mid : TAPE.travel.big;
-  const target = range * Math.max(1.05, fromQuantiles(table, rng()) * (opening ? TAPE.openingTrim : TAPE.trim));
+  const target = range * fromQuantiles(table, rng()) * (opening ? TAPE.openingTrim : TAPE.trim) * (TAPE.trim > 0 ? 1 : 0);
   // Each stretch between those moments moves at a steady pace, so the candle never freezes, and pulls back only a
   // few times, a few cents each, instead of jittering every second. It covers about as much ground as real candles
   // of the same size, bouncing off the candle's high and low rather than sticking to them.

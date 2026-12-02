@@ -270,8 +270,8 @@ function candlesMoveLikeTheRealTape() {
     }
   }
   const flipRate = flips / candles;
-  // Fewer than the real tape's ~3 on purpose: the price runs with a few pullbacks instead of jittering, but candles still flip.
-  assert.ok(flipRate > 1 && flipRate < 2.5, `one to two color flips a candle (${flipRate.toFixed(2)})`);
+  // About as many as the real tape (~3 a candle): back and forth, but in pullbacks of real size, not jitter.
+  assert.ok(flipRate > 2.2 && flipRate < 4, `about 3 color flips a candle, like the real tape (${flipRate.toFixed(2)})`);
   const wrongShare = wrongFirst / wrongTried;
   assert.ok(wrongShare > 0.8 && wrongShare < 0.95, `the wrong-side wick usually prints first (${wrongShare.toFixed(2)})`);
 }

@@ -369,17 +369,17 @@ const TAPE = {
   /** Share of candles that print the wrong wick first. */
   wrongFirst: 0.87,
   /** Travel trims so a 1-second sample of the game matches the real per-second tape (which misses sub-second moves). */
-  trim: 0.6,
+  trim: 1.0,
   openingTrim: 0.72,
   /** Slowest the price ever moves, in dollars a second, so the candle never looks frozen. */
   minSpeed: 0.008,
   /** Typical pullback inside a candle, in dollars (the price runs one way, gives back about this much, runs again). */
-  swing: 0.08,
+  swing: 0.04,
   /** First half hour: how far the price pulls back after reaching the far extreme, as a share of the candle's range
    * (10/25/50/75/90th percentiles from the recorded tape). */
   pullback: [0.02, 0.05, 0.2, 0.5, 0.7],
   /** First half hour: a little extra ground in each leg, for the odd small pause on the way. */
-  earlyWobble: 0.1,
+  earlyWobble: 2.0,
 };
 const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
 
@@ -442,7 +442,8 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
   // few times, a few cents each, instead of jittering every second. It covers about as much ground as real candles
   // of the same size, bouncing off the candle's high and low rather than sticking to them.
   const split = (total: number, parts: number): number[] => {
-    const weights = Array.from({ length: parts }, () => 0.4 + rng());
+    // Mostly small pieces with the odd big one, as real pullbacks come.
+    const weights = Array.from({ length: parts }, () => 0.12 - Math.log(1 - rng() * 0.999));
     const sum = weights.reduce((acc, value) => acc + value, 0);
     return weights.map((value) => (total * value) / sum);
   };

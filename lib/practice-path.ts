@@ -369,17 +369,17 @@ const TAPE = {
   /** Share of candles that print the wrong wick first. */
   wrongFirst: 0.87,
   /** Travel trims so a 1-second sample of the game matches the real per-second tape (which misses sub-second moves). */
-  trim: 0.45,
+  trim: 0.2,
   openingTrim: 0.72,
   /** Slowest the price ever moves, in dollars a second, so the candle never looks frozen. */
-  minSpeed: 0.006,
+  minSpeed: 0.0035,
   /** Typical pullback inside a candle, in dollars (the price runs one way, gives back about this much, runs again). */
-  swing: 0.08,
+  swing: 0.12,
   /** First half hour: how far the price pulls back after reaching the far extreme, as a share of the candle's range
    * (10/25/50/75/90th percentiles from the recorded tape). */
-  pullback: [0.02, 0.05, 0.2, 0.5, 0.7],
+  pullback: [0.01, 0.03, 0.12, 0.3, 0.42],
   /** First half hour: a little extra ground in each leg, for the odd small pause on the way. */
-  earlyWobble: 0.45,
+  earlyWobble: 0.1,
 };
 const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
 
@@ -464,6 +464,15 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
     knots = levels.map((level, i) => [i, level] as [number, number]);
     legTravel = levels.slice(0, -1).map((level, i) => Math.max(1e-4, Math.abs(levels[i + 1] - level) * (1 + TAPE.earlyWobble)));
   }
+  // Decide each stretch's pullbacks first: on average the room for them over the typical size, rounded at random,
+  // so a short stretch often runs straight with none (and then covers only its own distance, no extra).
+  const plan = legTravel.map((travel, k) => {
+    const net = Math.abs(knots[k + 1][1] - knots[k][1]);
+    const room = (travel - net) / 2;
+    const pullbacks = room < 0.004 ? 0 : Math.floor(room / (TAPE.swing * (0.6 + 0.8 * rng())) + rng());
+    return { pullbacks, back: pullbacks ? room : 0, travel: Math.max(1e-4, pullbacks ? travel : net) };
+  });
+  legTravel = plan.map((leg) => leg.travel);
   // Each stretch gets time in proportion to the ground it covers, so the pace stays even through the candle rather
   // than crawling in one stretch and racing in the next. The order of the high and low is kept.
   const allTravel = legTravel.reduce((acc, value) => acc + value, 0);
@@ -481,9 +490,7 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
     const ticks = at[k + 1] - at[k];
     const net = p1 - p0;
     const sign = net > 0 ? 1 : net < 0 ? -1 : rng() < 0.5 ? 1 : -1;
-    const travel = legTravel[k];
-    const back = (travel - Math.abs(net)) / 2;
-    const pullbacks = back < 0.004 ? 0 : Math.max(1, Math.round(back / (TAPE.swing * (0.6 + 0.8 * rng()))));
+    const { back, pullbacks } = plan[k];
     const forward = split(Math.abs(net) + back, pullbacks + 1);
     const backward = pullbacks ? split(back, pullbacks) : [];
     const moves: number[] = [];

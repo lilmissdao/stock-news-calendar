@@ -142,12 +142,12 @@ function tapeMovesAndMirrors() {
     assert.ok(Math.abs(Math.max(...path) - bar.h) < 1e-9, "tags the real high");
     assert.ok(Math.abs(Math.min(...path) - bar.l) < 1e-9, "tags the real low");
   }
-  // Busier: the price turns around many times inside the minute.
-  // The price holds inside each second and steps like a real tape; count turns between actual moves.
+  // Calm by request (about a quarter of the real tape's back and forth), but still two-sided: the price turns
+  // around inside the minute rather than going one way.
   const steps = up.slice(1).map((value, i) => value - up[i]).filter((step) => step !== 0);
   let turns = 0;
   for (let i = 1; i < steps.length; i += 1) if (steps[i] * steps[i - 1] < 0) turns += 1;
-  assert.ok(turns >= 15, `price should change direction often inside a minute (${turns})`);
+  assert.ok(turns >= 2, `price should still turn around inside a minute (${turns})`);
   const cents = up.map((value) => Math.round(value * 100));
   let changes = 0;
   for (let i = 1; i < cents.length; i += 1) if (cents[i] !== cents[i - 1]) changes += 1;

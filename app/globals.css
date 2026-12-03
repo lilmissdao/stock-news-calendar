@@ -2052,3 +2052,14 @@ text.qz-mark-120 { fill: #d0607a; }
 .pr-ordertag button { width: 22px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
 .pr-ordertag button:hover, .pr-ordertag button:focus-visible { background: rgba(0, 0, 0, 0.18); }
 @media (hover: none) { .pr-ordertag button { width: 30px; } }
+
+/* Chart ruler: drag to measure the price change in $ and %. */
+.pr-ruler { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.pr-ruler-on { cursor: crosshair; touch-action: none; }
+.pr-ruler-box { position: absolute; border: 1.5px solid; border-radius: 2px; }
+.pr-ruler-box.pr-ruler-up { border-color: var(--up); background: color-mix(in srgb, var(--up) 16%, transparent); }
+.pr-ruler-box.pr-ruler-down { border-color: var(--down); background: color-mix(in srgb, var(--down) 16%, transparent); }
+.pr-ruler-label { position: absolute; padding: 3px 8px; border-radius: 6px; font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+.pr-ruler-label.pr-ruler-up { background: var(--up); }
+.pr-ruler-label.pr-ruler-down { background: var(--down); }
+.pr-chart-tools button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }

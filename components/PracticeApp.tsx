@@ -449,6 +449,8 @@ export function PracticeApp() {
   /** Why the last hotkey order didn't go through, shown under the ticker for a few seconds. */
   const [orderNote, setOrderNote] = useState<string | null>(null);
   /** The chart-order bar that pops up where the chart was clicked: that price and its height in the chart. */
+  /** The chart ruler: drag to measure the price change in $ and %. */
+  const [ruler, setRuler] = useState(false);
   const [ticket, setTicket] = useState<{ price: number; y: number; when: "below" | "above" } | null>(null);
   const lastOrder = useRef<{ order: WorkingOrder | undefined; fills: number }>({ order: undefined, fills: 0 });
   const gameRef = useRef<GameState | null>(null);
@@ -1421,6 +1423,7 @@ export function PracticeApp() {
                       : null
                   }
                   onCancelOrder={cancelOrder}
+                  ruler={ruler}
                 />
                 {ticket && !game.order ? (
                   <OrderTicket
@@ -1450,6 +1453,9 @@ export function PracticeApp() {
                   </button>
                   <button type="button" onClick={() => setFull((value) => !value)}>
                     {full ? "Close" : "Full"}
+                  </button>
+                  <button type="button" aria-pressed={ruler} title="Measure: drag on the chart to see the change in $ and % (or Shift+drag any time)" onClick={() => setRuler((on) => !on)}>
+                    Ruler
                   </button>
                 </div>
                 {!full ? (

@@ -275,7 +275,11 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
   orderLine?: { price: number; label: string; side: "buy" | "sell" } | null;
   /** Cancel the working chart order (the ✕ on its tag). */
   onCancelOrder?: () => void;
-}>(function PracticeChart({ candles, markers, theme, priorClose, costLines = NO_COST_LINES, levels = NO_LEVELS, vwap = null, ticks = NO_TICKS, seriesId, onScale, onPriceClick, orderLine = null, onCancelOrder }, ref) {
+  /** Ruler on: dragging on the chart measures the price change in $ and %. (Shift+drag measures any time.) */
+  ruler?: boolean;
+}>(function PracticeChart({ candles, markers, theme, priorClose, costLines = NO_COST_LINES, levels = NO_LEVELS, vwap = null, ticks = NO_TICKS, seriesId, onScale, onPriceClick, orderLine = null, onCancelOrder, ruler = false }, ref) {
+  const rulerRef = useRef(ruler);
+  rulerRef.current = ruler;
   const cancelRef = useRef(onCancelOrder);
   cancelRef.current = onCancelOrder;
   const clickRef = useRef(onPriceClick);
@@ -709,6 +713,94 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
     bag.sig = orderSig;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderSig, candles.length > 0]);
+
+  // The ruler: drag from one price to another (anywhere on the chart) to see the change in dollars and percent, and
+  // how many candles apart the two points are. With the ruler off, Shift+drag does the same. The last measurement
+  // stays until the next one, Esc, or turning the ruler off.
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    const layer = document.createElement("div");
+    layer.className = "pr-ruler";
+    el.appendChild(layer);
+    let measuring = false;
+    let start: { x: number; y: number; price: number; time: number | null } | null = null;
+    const clear = () => {
+      layer.replaceChildren();
+      start = null;
+    };
+    const point = (event: PointerEvent) => {
+      const rect = el.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      const price = seriesRef.current?.coordinateToPrice(y) ?? null;
+      // Candle position (works past the last candle too), for how many candles apart the two ends are.
+      const time = chartRef.current?.timeScale().coordinateToLogical(x);
+      return price === null ? null : { x, y, price, time: typeof time === "number" ? time : null };
+    };
+    const draw = (end: { x: number; y: number; price: number; time: number | null }) => {
+      if (!start) return;
+      const change = end.price - start.price;
+      const pct = start.price > 0 ? (change / start.price) * 100 : 0;
+      const up = change >= 0;
+      const left = Math.min(start.x, end.x);
+      const top = Math.min(start.y, end.y);
+      const width = Math.max(2, Math.abs(end.x - start.x));
+      const height = Math.max(2, Math.abs(end.y - start.y));
+      const bars = start.time !== null && end.time !== null ? Math.round(Math.abs(end.time - start.time)) : null;
+      const box = document.createElement("div");
+      box.className = `pr-ruler-box ${up ? "pr-ruler-up" : "pr-ruler-down"}`;
+      Object.assign(box.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+      const label = document.createElement("div");
+      label.className = `pr-ruler-label ${up ? "pr-ruler-up" : "pr-ruler-down"}`;
+      label.textContent = `${up ? "+" : "−"}$${Math.abs(change).toFixed(2)} · ${up ? "+" : "−"}${Math.abs(pct).toFixed(2)}%${bars ? ` · ${bars} candle${bars === 1 ? "" : "s"}` : ""}`;
+      const labelTop = up ? top - 26 : top + height + 4;
+      Object.assign(label.style, { left: `${Math.max(4, Math.min(el.clientWidth - 190, end.x - 60))}px`, top: `${Math.max(4, Math.min(el.clientHeight - 26, labelTop))}px` });
+      layer.replaceChildren(box, label);
+    };
+    const down = (event: PointerEvent) => {
+      if (!rulerRef.current && !event.shiftKey) {
+        clear();
+        return;
+      }
+      const p = point(event);
+      if (!p) return;
+      event.preventDefault();
+      event.stopPropagation();
+      measuring = true;
+      start = p;
+      draw(p);
+      const move = (next: PointerEvent) => {
+        if (!measuring) return;
+        next.preventDefault();
+        const q = point(next);
+        if (q) draw(q);
+      };
+      const finish = () => {
+        measuring = false;
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", finish);
+        window.removeEventListener("pointercancel", finish);
+      };
+      window.addEventListener("pointermove", move, { passive: false });
+      window.addEventListener("pointerup", finish);
+      window.addEventListener("pointercancel", finish);
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") clear();
+    };
+    el.addEventListener("pointerdown", down, { capture: true });
+    window.addEventListener("keydown", key);
+    return () => {
+      el.removeEventListener("pointerdown", down, { capture: true });
+      window.removeEventListener("keydown", key);
+      el.removeChild(layer);
+    };
+  }, []);
+  useEffect(() => {
+    host.current?.classList.toggle("pr-ruler-on", ruler);
+    if (!ruler) host.current?.querySelector(".pr-ruler")?.replaceChildren();
+  }, [ruler]);
 
   // The order's tag, as on Robinhood Legend: its name and a ✕ that cancels it, riding on the line beside the price
   // axis. Kept in place every frame, since the line moves whenever the chart scrolls, zooms or rescales.

@@ -381,6 +381,10 @@ const TAPE = {
   /** First half hour: a little extra ground in each leg, for the odd small pause on the way. */
   /** Chop dial, 0–1: jagged ticks and uneven pace on top of the path (set with setRough). */
   rough: 0,
+  /** Intent: how many times faster a push into new territory is than moving back through ground already traded. */
+  impulse: 3.5,
+  /** Intent: the slow creep between the surges of a push, as a share of a surge's time. */
+  pause: 0.6,
   earlyWobble: 0.7,
 };
 const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
@@ -534,21 +538,17 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
     return { pullbacks, back: pullbacks ? room : 0, travel: Math.max(1e-4, pullbacks ? travel : net) };
   });
   legTravel = plan.map((leg) => leg.travel);
-  // Each stretch gets time in proportion to the ground it covers, so the pace stays even through the candle rather
-  // than crawling in one stretch and racing in the next. The order of the high and low is kept.
-  const allTravel = legTravel.reduce((acc, value) => acc + value, 0);
-  const at = [0];
-  let covered = 0;
-  legTravel.forEach((value, k) => {
-    covered += value;
-    const left = legTravel.length - 1 - k;
-    const want = k === legTravel.length - 1 ? n : Math.round((n * covered) / allTravel);
-    at.push(Math.max(at[k] + 2, Math.min(n - 2 * left, want)));
-  });
+  // Intent, as the recorded tape shows it: the price moves in pushes. A move into new territory (beyond the candle's
+  // running high or low so far) is fast; moving back through ground already traded is slower, like consolidation.
+  // Time is shared out across the whole candle by that, so the order of the high and low is kept and each candle
+  // still opens, closes and peaks at its real prices. Calibrated so the fastest 3 seconds run about 2.2x the typical
+  // pace, as on the recorded 9:30–10:00 tape.
+  const segs: { start: number; move: number; weight: number }[] = [];
+  let runHi = bar.o;
+  let runLo = bar.o;
   for (let k = 0; k < knots.length - 1; k += 1) {
     const p0 = knots[k][1];
     const p1 = knots[k + 1][1];
-    const ticks = at[k + 1] - at[k];
     const net = p1 - p0;
     const sign = net > 0 ? 1 : net < 0 ? -1 : rng() < 0.5 ? 1 : -1;
     const { back, pullbacks } = plan[k];
@@ -559,26 +559,47 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
       moves.push(sign * size);
       if (i < backward.length) moves.push(-sign * backward[i]);
     });
-    // Time for each move in proportion to its size, with a little variety in pace.
-    const weights = moves.map((move) => Math.abs(move) * (0.75 + 0.5 * rng()) + 1e-9);
-    const total = weights.reduce((acc, value) => acc + value, 0);
-    let segment = 0;
-    let segStart = 0;
-    let segEnd = (weights[0] / total) * ticks;
-    let base = p0;
-    for (let i = 1; i <= ticks; i += 1) {
-      while (i > segEnd && segment < moves.length - 1) {
-        base += moves[segment];
-        segment += 1;
-        segStart = segEnd;
-        segEnd += (weights[segment] / total) * ticks;
+    let pos = p0;
+    moves.forEach((move, i) => {
+      // The last move of a stretch lands exactly on the stretch's end.
+      const to = i === moves.length - 1 ? p1 : pos + move;
+      const step = to - pos;
+      const fresh = step > 0 ? Math.max(0, to - Math.max(runHi, pos)) : Math.max(0, Math.min(runLo, pos) - to);
+      const old = Math.abs(step) - fresh;
+      // A push runs `impulse` times as fast as moving back through traded ground (time = distance / speed).
+      const ratio = Math.sqrt(Math.max(1, TAPE.impulse));
+      const weight = (old * ratio + fresh / ratio) * (0.75 + 0.5 * rng()) + 1e-9;
+      // A push into new territory comes as a staircase: two or three surges with short pauses between them, so a new
+      // high (or low) is often followed by a bit more instead of an instant turn.
+      const stairs = fresh > 0.03 ? 2 + Math.floor(rng() * 3) : 1;
+      // Between surges the price creeps on the same way rather than stopping, so it never sits still.
+      for (let j = 0; j < stairs; j += 1) {
+        const part = step / stairs;
+        const from = pos + part * j;
+        if (stairs > 1) {
+          segs.push({ start: from, move: part * 0.85, weight: (weight / stairs) * 0.6 });
+          segs.push({ start: from + part * 0.85, move: part * 0.15, weight: (weight / stairs) * TAPE.pause * (0.5 + rng()) });
+        } else segs.push({ start: from, move: part, weight });
       }
-      const f = Math.min(1, (i - segStart) / Math.max(1e-9, segEnd - segStart));
-      let value = base + moves[segment] * f;
-      for (let bounce = 0; bounce < 6 && (value > high || value < low); bounce += 1) value = value > high ? 2 * high - value : 2 * low - value;
-      points[at[k] + i] = Math.min(high, Math.max(low, value));
+      runHi = Math.max(runHi, to);
+      runLo = Math.min(runLo, to);
+      pos = to;
+    });
+  }
+  const allWeight = segs.reduce((acc, seg) => acc + seg.weight, 0);
+  let segment = 0;
+  let segStart = 0;
+  let segEnd = segs.length ? (segs[0].weight / allWeight) * n : n;
+  for (let i = 1; i < n && segs.length; i += 1) {
+    while (i > segEnd && segment < segs.length - 1) {
+      segment += 1;
+      segStart = segEnd;
+      segEnd += (segs[segment].weight / allWeight) * n;
     }
-    points[at[k + 1]] = p1;
+    const f = Math.min(1, (i - segStart) / Math.max(1e-9, segEnd - segStart));
+    let value = segs[segment].start + segs[segment].move * f;
+    for (let bounce = 0; bounce < 6 && (value > high || value < low); bounce += 1) value = value > high ? 2 * high - value : 2 * low - value;
+    points[i] = Math.min(high, Math.max(low, value));
   }
   // The chop dial: stepping and an uneven pace on top of the path (0 leaves it a smooth glide). The open and close
   // stay exact, the path stays inside the candle, and the real high and low are put back just below.
@@ -591,7 +612,8 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
     for (let t = 0; t < n; t += 1) {
       if (left <= 0) {
         left = 3 + Math.floor(rng() * 10);
-        level = Math.max(0.15, 1 + (rng() * 2 - 1) * 0.85 * rough);
+        // Gentle: the pushes already vary the pace, and the two shouldn't stack into bursts.
+        level = Math.max(0.3, 1 + (rng() * 2 - 1) * 0.45 * rough);
       }
       speed.push(level);
       left -= 1;

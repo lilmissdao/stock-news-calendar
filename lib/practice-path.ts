@@ -382,9 +382,11 @@ const TAPE = {
   /** Chop dial, 0–1: jagged ticks and uneven pace on top of the path (set with setRough). */
   rough: 0,
   /** Intent: how many times faster a push into new territory is than moving back through ground already traded. */
-  impulse: 3.5,
+  impulse: 1.8,
   /** Intent: the slow creep between the surges of a push, as a share of a surge's time. */
   pause: 0.6,
+  /** Intent: the share of pushes that come as a staircase (the rest are one move). */
+  stairChance: 0.5,
   earlyWobble: 0.7,
 };
 const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
@@ -571,14 +573,16 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
       const weight = (old * ratio + fresh / ratio) * (0.75 + 0.5 * rng()) + 1e-9;
       // A push into new territory comes as a staircase: two or three surges with short pauses between them, so a new
       // high (or low) is often followed by a bit more instead of an instant turn.
-      const stairs = fresh > 0.03 ? 2 + Math.floor(rng() * 3) : 1;
-      // Between surges the price creeps on the same way rather than stopping, so it never sits still.
+      const stairs = fresh > 0.03 && rng() < TAPE.stairChance ? 2 + Math.floor(rng() * 2) : 1;
+      // Between surges the price either creeps on the same way or dips back a little, never stopping dead: a new high
+      // gets some give, not a straight run.
       for (let j = 0; j < stairs; j += 1) {
         const part = step / stairs;
         const from = pos + part * j;
         if (stairs > 1) {
-          segs.push({ start: from, move: part * 0.85, weight: (weight / stairs) * 0.6 });
-          segs.push({ start: from + part * 0.85, move: part * 0.15, weight: (weight / stairs) * TAPE.pause * (0.5 + rng()) });
+          const between = rng() < 0.5 ? part * 0.15 : -part * 0.2;
+          segs.push({ start: from, move: part - between, weight: (weight / stairs) * 0.6 });
+          segs.push({ start: from + part - between, move: between, weight: (weight / stairs) * TAPE.pause * (0.5 + rng()) });
         } else segs.push({ start: from, move: part, weight });
       }
       runHi = Math.max(runHi, to);

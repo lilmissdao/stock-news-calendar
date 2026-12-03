@@ -47,3 +47,10 @@ commit, while keeping everything added since (Tempo, the cheat sheet, chart orde
   Back & forth 0 test) and the dial parts of `git show cde0fcf:components/PracticeApp.tsx` (`CHOP_KEY`, `ROUGH_KEY`,
   the `chop` / `rough` state, the `realDay` block before `liveQuote`, and the two sliders), keeping everything else
   added since.
+
+## Current (Dec 3, after the Dec 3 version): "middle"
+
+- The Dec 1 movement, no dials, with less back and forth: `trim: 0.4` (was 0.6) and `earlyWobble: 0.4` (was 0.7).
+- Measured: reversals of 2¢+ / 5¢+ / 10¢+ a candle = 4.6 / 2.4 / 1.0 in 9:31–10:00 (Dec 1: 6.7 / 3.4 / 1.1) and
+  3.9 / 1.6 / 0.5 after 10:00 (Dec 1: 5.7 / 2.3 / 0.6); longest stop per candle about 2s typical.
+- **To go back to the plain Dec 1 version:** set `trim` back to 0.6 and `earlyWobble` back to 0.7.

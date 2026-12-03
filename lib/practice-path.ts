@@ -640,8 +640,14 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
     // ticks. More chop means longer holds and bigger jumps. No noise is added, so it never jiggles in place.
     const holdChance = 0.85 * rough;
     let shown = warped[0];
+    // A hold never lasts more than about a second: past that the tape reads as frozen, not steppy.
+    let held = 0;
     for (let t = 1; t < n; t += 1) {
-      if (rng() >= holdChance) shown = Math.round(warped[t] * 100) / 100;
+      held += 1;
+      if (rng() >= holdChance || held >= 8) {
+        shown = Math.round(warped[t] * 100) / 100;
+        held = 0;
+      }
       points[t] = Math.min(high, Math.max(low, shown));
     }
   }

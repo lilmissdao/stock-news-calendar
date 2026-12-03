@@ -273,7 +273,11 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
   onPriceClick?: (price: number, y: number) => void;
   /** The working chart order, drawn as a labeled line. */
   orderLine?: { price: number; label: string; side: "buy" | "sell" } | null;
-}>(function PracticeChart({ candles, markers, theme, priorClose, costLines = NO_COST_LINES, levels = NO_LEVELS, vwap = null, ticks = NO_TICKS, seriesId, onScale, onPriceClick, orderLine = null }, ref) {
+  /** Cancel the working chart order (the ✕ on its tag). */
+  onCancelOrder?: () => void;
+}>(function PracticeChart({ candles, markers, theme, priorClose, costLines = NO_COST_LINES, levels = NO_LEVELS, vwap = null, ticks = NO_TICKS, seriesId, onScale, onPriceClick, orderLine = null, onCancelOrder }, ref) {
+  const cancelRef = useRef(onCancelOrder);
+  cancelRef.current = onCancelOrder;
   const clickRef = useRef(onPriceClick);
   clickRef.current = onPriceClick;
   const orderRef = useRef<{ line: IPriceLine | null; sig: string; series: ISeriesApi<"Candlestick"> | null }>({ line: null, sig: "", series: null });
@@ -697,13 +701,56 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
           lineWidth: 2,
           lineStyle: 0 as LineStyle,
           axisLabelVisible: true,
-          title: orderLine.label,
+          // The tag with its name and ✕ is drawn below as HTML, so it can be clicked.
+          title: "",
         })
       : null;
     bag.series = series;
     bag.sig = orderSig;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderSig, candles.length > 0]);
+
+  // The order's tag, as on Robinhood Legend: its name and a ✕ that cancels it, riding on the line beside the price
+  // axis. Kept in place every frame, since the line moves whenever the chart scrolls, zooms or rescales.
+  useEffect(() => {
+    const el = host.current;
+    if (!el || !orderLine) return;
+    const tag = document.createElement("div");
+    tag.className = `pr-ordertag pr-ordertag-${orderLine.side}`;
+    const name = document.createElement("span");
+    name.textContent = orderLine.label;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "✕";
+    close.setAttribute("aria-label", `Cancel ${orderLine.label}`);
+    close.title = "Cancel order";
+    close.addEventListener("pointerdown", (event) => event.stopPropagation());
+    close.addEventListener("click", (event) => {
+      event.stopPropagation();
+      cancelRef.current?.();
+    });
+    tag.append(name, close);
+    el.appendChild(tag);
+    let frame = 0;
+    const place = () => {
+      const series = seriesRef.current;
+      const chart = chartRef.current;
+      const y = series?.priceToCoordinate(orderLine.price);
+      if (y === null || y === undefined || !chart) tag.hidden = true;
+      else {
+        tag.hidden = false;
+        tag.style.top = `${y - tag.offsetHeight / 2}px`;
+        tag.style.right = `${chart.priceScale("right").width() + 4}px`;
+      }
+      frame = window.requestAnimationFrame(place);
+    };
+    place();
+    return () => {
+      window.cancelAnimationFrame(frame);
+      tag.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderSig]);
 
   const tickSig = ticks.map((tick) => `${tick.time}:${tick.price.toFixed(3)}:${tick.side}`).join("|");
   useEffect(() => {

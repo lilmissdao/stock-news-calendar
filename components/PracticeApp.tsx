@@ -1420,6 +1420,7 @@ export function PracticeApp() {
                         }
                       : null
                   }
+                  onCancelOrder={cancelOrder}
                 />
                 {ticket && !game.order ? (
                   <OrderTicket

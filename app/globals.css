@@ -2044,3 +2044,11 @@ text.qz-mark-120 { fill: #d0607a; }
 .pr-chopslider > span { font-weight: 700; font-size: 14px; }
 .pr-chopslider output { min-width: 6.5em; }
 .pr-chopslider output small { font-weight: 600; font-size: 12px; color: var(--ink-soft); }
+
+/* Chart order tag with a cancel ✕, riding on the order's line beside the price axis (Robinhood Legend style). */
+.pr-ordertag { position: absolute; z-index: 6; display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 2px 0 8px; border-radius: 4px; font-size: 12px; font-weight: 700; white-space: nowrap; color: #1d1a16; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); }
+.pr-ordertag-buy { background: #3d8bd9; color: #fff; }
+.pr-ordertag-sell { background: #e3a33a; }
+.pr-ordertag button { width: 22px; height: 20px; padding: 0; border: 0; border-radius: 3px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.pr-ordertag button:hover, .pr-ordertag button:focus-visible { background: rgba(0, 0, 0, 0.18); }
+@media (hover: none) { .pr-ordertag button { width: 30px; } }

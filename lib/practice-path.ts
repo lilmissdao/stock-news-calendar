@@ -580,7 +580,8 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
         const part = step / stairs;
         const from = pos + part * j;
         if (stairs > 1) {
-          const between = rng() < 0.5 ? part * 0.15 : -part * 0.2;
+          // Dips are back and forth, so they grow with the Back & forth dial and never happen at 0.
+          const between = rng() < 0.5 * Math.min(1, chopLevel / 50) ? -part * 0.2 : part * 0.15;
           segs.push({ start: from, move: part - between, weight: (weight / stairs) * 0.6 });
           segs.push({ start: from + part - between, move: between, weight: (weight / stairs) * TAPE.pause * (0.5 + rng()) });
         } else segs.push({ start: from, move: part, weight });

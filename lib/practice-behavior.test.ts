@@ -11,6 +11,7 @@ import { avgDailyReturn, rowFromGame, rowSlippage } from "./practice-history";
 import { perSecond } from "./practice-seconds";
 import { newGame as newGameForBuys, trade as tradeForBuys } from "./practice-engine";
 import * as engineForOrders from "./practice-engine";
+import * as practicePathForDials from "./practice-path";
 
 const price = 50;
 
@@ -681,4 +682,27 @@ console.log("practice behavior ok");
   assert.equal(full.order, undefined, "front of the line: all of it fills");
   assert.ok(full.cash < exactLow, "100% in");
   console.log("chart orders ok");
+}
+
+// Back & forth at 0 adds nothing: every candle only turns where its own shape needs (at most twice:
+// open -> one extreme -> the other -> close), whatever else is added to the movement.
+{
+  const { setChop, setRough } = practicePathForDials;
+  setChop(0);
+  setRough(0);
+  const day = (market as unknown as PracticeMarket).days[0] as PracticeDay;
+  const bars = buildSession(day, 1).TQQQ;
+  for (let m = 0; m < 120; m += 1) {
+    const path = subpath(bars[m], minuteSeed(5, m), 1, m === 0, m);
+    let dir = 0;
+    let turns = 0;
+    for (let i = 1; i < path.length; i += 1) {
+      const d = Math.sign(Math.round((path[i] - path[i - 1]) * 1e6));
+      if (d && dir && d !== dir) turns += 1;
+      if (d) dir = d;
+    }
+    assert.ok(turns <= 2, `Back & forth 0: candle ${m} turns ${turns} times`);
+  }
+  setChop(50);
+  console.log("back & forth 0 ok");
 }

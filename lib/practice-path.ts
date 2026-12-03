@@ -373,78 +373,15 @@ const TAPE = {
   openingTrim: 0.72,
   /** Slowest the price ever moves, in dollars a second, so the candle never looks frozen. */
   minSpeed: 0.006,
-  /** Typical pullback inside a candle, as a share of the candle's range (never under 2¢), set by the back-and-forth dial. */
-  swingShare: 0.2,
+  /** Typical pullback inside a candle, in dollars (the price runs one way, gives back about this much, runs again). */
+  swing: 0.055,
   /** First half hour: how far the price pulls back after reaching the far extreme, as a share of the candle's range
    * (10/25/50/75/90th percentiles from the recorded tape). */
   pullback: [0.02, 0.05, 0.2, 0.5, 0.7],
   /** First half hour: a little extra ground in each leg, for the odd small pause on the way. */
-  /** Chop dial, 0–1: jagged ticks and uneven pace on top of the path (set with setRough). */
-  rough: 0,
-  /** Intent: how many times faster a push into new territory is than moving back through ground already traded. */
-  impulse: 1.8,
-  /** Intent: the slow creep between the surges of a push, as a share of a surge's time. */
-  pause: 0.6,
-  /** Intent: the share of pushes that come as a staircase (the rest are one move). */
-  stairChance: 0.5,
   earlyWobble: 0.7,
 };
 const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
-
-/**
- * The back-and-forth dial (0–100): how often the price turns around inside each simulated candle. 0 is smooth,
- * 50 the default, 75 matches the recorded 9:30–10:00 tape (about 12 reversals of 2¢ or more a candle) and 100 goes
- * past it. Settings in between are interpolated. Recorded (Real tape) minutes don't use it.
- */
-const CHOP_STOPS = [
-  // 0: no added movement at all. The price goes straight to the candle's real opposite wick, straight to its far
-  // extreme and straight to its close, at an even pace: one direction at a time, no pullbacks or wobble.
-  { at: 0, trim: 0, swingShare: 0.12, earlyWobble: 0, minSpeed: 0, pullback: 0 },
-  // Everything above 0 is back and forth added on top, growing with the dial.
-  { at: 25, trim: 0.3, swingShare: 0.12, earlyWobble: 0.25, minSpeed: 0.016, pullback: 0.5 },
-  { at: 50, trim: 0.6, swingShare: 0.18, earlyWobble: 0.7, minSpeed: 0.016, pullback: 1 },
-  { at: 75, trim: 1.2, swingShare: 0.24, earlyWobble: 1.8, minSpeed: 0.008, pullback: 1 },
-  // 100: extreme, big swings up and down again and again.
-  { at: 100, trim: 3.2, swingShare: 0.34, earlyWobble: 5.5, minSpeed: 0.016, pullback: 1.2 },
-];
-const PULLBACK_BASE = [0.02, 0.05, 0.2, 0.5, 0.7];
-let chopLevel = 50;
-
-export function setChop(level: number) {
-  const value = Math.max(0, Math.min(100, Number.isFinite(level) ? level : 50));
-  const hi = CHOP_STOPS.findIndex((stop) => stop.at >= value);
-  const b = CHOP_STOPS[Math.max(1, hi)];
-  const a = CHOP_STOPS[Math.max(0, Math.max(1, hi) - 1)];
-  const f = (value - a.at) / (b.at - a.at);
-  const mix = (x: number, y: number) => x + (y - x) * f;
-  TAPE.trim = mix(a.trim, b.trim);
-  TAPE.swingShare = mix(a.swingShare, b.swingShare);
-  TAPE.earlyWobble = mix(a.earlyWobble, b.earlyWobble);
-  TAPE.minSpeed = mix(a.minSpeed, b.minSpeed);
-  TAPE.pullback = PULLBACK_BASE.map((q) => q * mix(a.pullback, b.pullback));
-  chopLevel = value;
-}
-
-setChop(50);
-
-export function chopNow(): number {
-  return chopLevel;
-}
-
-/** The chop dial (0–100): how jagged and uneven the movement is up close (0 glides smoothly). */
-let roughLevel = 0;
-export function setRough(level: number) {
-  roughLevel = Math.max(0, Math.min(100, Number.isFinite(level) ? level : 0));
-  TAPE.rough = roughLevel / 100;
-}
-export function roughNow(): number {
-  return roughLevel;
-}
-
-/** A standard normal draw. */
-function gaussTick(rng: () => number): number {
-  return Math.sqrt(-2 * Math.log(Math.max(1e-12, rng()))) * Math.cos(2 * Math.PI * rng());
-}
 
 /** A draw from a distribution given by its 10/25/50/75/90th percentiles (straight lines between, flat beyond). */
 function fromQuantiles(values: number[], u: number): number {
@@ -500,13 +437,13 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
   // How far the price travels this minute, from real candles of the same size.
   const pctRange = (range / bar.o) * 100;
   const table = opening ? TAPE.travel.opening : pctRange < TAPE.sizeCuts[0] ? TAPE.travel.small : pctRange < TAPE.sizeCuts[1] ? TAPE.travel.mid : TAPE.travel.big;
-  const target = range * fromQuantiles(table, rng()) * (opening ? TAPE.openingTrim : TAPE.trim) * (TAPE.trim > 0 ? 1 : 0);
+  const target = range * Math.max(1.05, fromQuantiles(table, rng()) * (opening ? TAPE.openingTrim : TAPE.trim));
   // Each stretch between those moments moves at a steady pace, so the candle never freezes, and pulls back only a
   // few times, a few cents each, instead of jittering every second. It covers about as much ground as real candles
   // of the same size, bouncing off the candle's high and low rather than sticking to them.
   const split = (total: number, parts: number): number[] => {
     // Mostly small pieces with the odd big one, as real pullbacks come.
-    const weights = Array.from({ length: parts }, () => 0.35 + rng());
+    const weights = Array.from({ length: parts }, () => 0.12 - Math.log(1 - rng() * 0.999));
     const sum = weights.reduce((acc, value) => acc + value, 0);
     return weights.map((value) => (total * value) / sum);
   };
@@ -532,25 +469,25 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
   const plan = legTravel.map((travel, k) => {
     const net = Math.abs(knots[k + 1][1] - knots[k][1]);
     const room = (travel - net) / 2;
-    // Pullbacks sized to the candle (a share of its range, at least 2¢), so turning the dial up adds real swings,
-    // not slivers that look like bounces.
-    const size = Math.max(0.02, range * TAPE.swingShare) * (0.6 + 0.8 * rng());
-    // A tiny candle (a few cents tall) gets at most one, so it doesn't wobble around one spot.
-    const pullbacks = room < 0.01 ? 0 : Math.min(range < 0.06 ? 1 : Infinity, Math.floor(room / 0.02), Math.floor(room / size + rng()));
+    const pullbacks = room < 0.004 ? 0 : Math.floor(room / (TAPE.swing * (0.6 + 0.8 * rng())) + rng());
     return { pullbacks, back: pullbacks ? room : 0, travel: Math.max(1e-4, pullbacks ? travel : net) };
   });
   legTravel = plan.map((leg) => leg.travel);
-  // Intent, as the recorded tape shows it: the price moves in pushes. A move into new territory (beyond the candle's
-  // running high or low so far) is fast; moving back through ground already traded is slower, like consolidation.
-  // Time is shared out across the whole candle by that, so the order of the high and low is kept and each candle
-  // still opens, closes and peaks at its real prices. Calibrated so the fastest 3 seconds run about 2.2x the typical
-  // pace, as on the recorded 9:30–10:00 tape.
-  const segs: { start: number; move: number; weight: number }[] = [];
-  let runHi = bar.o;
-  let runLo = bar.o;
+  // Each stretch gets time in proportion to the ground it covers, so the pace stays even through the candle rather
+  // than crawling in one stretch and racing in the next. The order of the high and low is kept.
+  const allTravel = legTravel.reduce((acc, value) => acc + value, 0);
+  const at = [0];
+  let covered = 0;
+  legTravel.forEach((value, k) => {
+    covered += value;
+    const left = legTravel.length - 1 - k;
+    const want = k === legTravel.length - 1 ? n : Math.round((n * covered) / allTravel);
+    at.push(Math.max(at[k] + 2, Math.min(n - 2 * left, want)));
+  });
   for (let k = 0; k < knots.length - 1; k += 1) {
     const p0 = knots[k][1];
     const p1 = knots[k + 1][1];
+    const ticks = at[k + 1] - at[k];
     const net = p1 - p0;
     const sign = net > 0 ? 1 : net < 0 ? -1 : rng() < 0.5 ? 1 : -1;
     const { back, pullbacks } = plan[k];
@@ -561,95 +498,26 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
       moves.push(sign * size);
       if (i < backward.length) moves.push(-sign * backward[i]);
     });
-    let pos = p0;
-    moves.forEach((move, i) => {
-      // The last move of a stretch lands exactly on the stretch's end.
-      const to = i === moves.length - 1 ? p1 : pos + move;
-      const step = to - pos;
-      const fresh = step > 0 ? Math.max(0, to - Math.max(runHi, pos)) : Math.max(0, Math.min(runLo, pos) - to);
-      const old = Math.abs(step) - fresh;
-      // A push runs `impulse` times as fast as moving back through traded ground (time = distance / speed).
-      // Low on the Back & forth dial a candle covers little ground, so an uneven pace would leave it parked on one
-      // price for seconds: there the pushes fade out and it moves at a steadier pace.
-      const steady = Math.min(1, chopLevel / 25);
-      const ratio = Math.sqrt(Math.max(1, 1 + (TAPE.impulse - 1) * steady));
-      const weight = (old * ratio + fresh / ratio) * (0.75 + 0.5 * rng()) + 1e-9;
-      // A push into new territory comes as a staircase: two or three surges with short pauses between them, so a new
-      // high (or low) is often followed by a bit more instead of an instant turn.
-      const stairs = fresh > 0.03 && rng() < TAPE.stairChance * steady ? 2 + Math.floor(rng() * 2) : 1;
-      // Between surges the price either creeps on the same way or dips back a little, never stopping dead: a new high
-      // gets some give, not a straight run.
-      for (let j = 0; j < stairs; j += 1) {
-        const part = step / stairs;
-        const from = pos + part * j;
-        if (stairs > 1) {
-          // Dips are back and forth, so they grow with the Back & forth dial and never happen at 0.
-          const between = rng() < 0.5 * Math.min(1, chopLevel / 50) ? -part * 0.2 : part * 0.15;
-          segs.push({ start: from, move: part - between, weight: (weight / stairs) * 0.6 });
-          segs.push({ start: from + part - between, move: between, weight: (weight / stairs) * TAPE.pause * (0.5 + rng()) });
-        } else segs.push({ start: from, move: part, weight });
+    // Time for each move in proportion to its size, with a little variety in pace.
+    const weights = moves.map((move) => Math.abs(move) * (0.75 + 0.5 * rng()) + 1e-9);
+    const total = weights.reduce((acc, value) => acc + value, 0);
+    let segment = 0;
+    let segStart = 0;
+    let segEnd = (weights[0] / total) * ticks;
+    let base = p0;
+    for (let i = 1; i <= ticks; i += 1) {
+      while (i > segEnd && segment < moves.length - 1) {
+        base += moves[segment];
+        segment += 1;
+        segStart = segEnd;
+        segEnd += (weights[segment] / total) * ticks;
       }
-      runHi = Math.max(runHi, to);
-      runLo = Math.min(runLo, to);
-      pos = to;
-    });
-  }
-  const allWeight = segs.reduce((acc, seg) => acc + seg.weight, 0);
-  let segment = 0;
-  let segStart = 0;
-  let segEnd = segs.length ? (segs[0].weight / allWeight) * n : n;
-  for (let i = 1; i < n && segs.length; i += 1) {
-    while (i > segEnd && segment < segs.length - 1) {
-      segment += 1;
-      segStart = segEnd;
-      segEnd += (segs[segment].weight / allWeight) * n;
+      const f = Math.min(1, (i - segStart) / Math.max(1e-9, segEnd - segStart));
+      let value = base + moves[segment] * f;
+      for (let bounce = 0; bounce < 6 && (value > high || value < low); bounce += 1) value = value > high ? 2 * high - value : 2 * low - value;
+      points[at[k] + i] = Math.min(high, Math.max(low, value));
     }
-    const f = Math.min(1, (i - segStart) / Math.max(1e-9, segEnd - segStart));
-    let value = segs[segment].start + segs[segment].move * f;
-    for (let bounce = 0; bounce < 6 && (value > high || value < low); bounce += 1) value = value > high ? 2 * high - value : 2 * low - value;
-    points[i] = Math.min(high, Math.max(low, value));
-  }
-  // The chop dial: stepping and an uneven pace on top of the path (0 leaves it a smooth glide). The open and close
-  // stay exact, the path stays inside the candle, and the real high and low are put back just below.
-  const rough = TAPE.rough;
-  if (rough > 0) {
-    // Uneven pace: the minute plays faster in some stretches and slower in others.
-    const speed: number[] = [];
-    let left = 0;
-    let level = 1;
-    for (let t = 0; t < n; t += 1) {
-      if (left <= 0) {
-        left = 3 + Math.floor(rng() * 10);
-        // Gentle: the pushes already vary the pace, and the two shouldn't stack into bursts.
-        level = Math.max(0.3, 1 + (rng() * 2 - 1) * 0.45 * rough);
-      }
-      speed.push(level);
-      left -= 1;
-    }
-    const total = speed.reduce((acc, value) => acc + value, 0);
-    const warped = new Array<number>(n + 1);
-    warped[0] = points[0];
-    let u = 0;
-    for (let t = 1; t <= n; t += 1) {
-      u += (speed[t - 1] * n) / total;
-      const i = Math.min(n - 1, Math.floor(u));
-      const f = Math.min(1, u - i);
-      warped[t] = points[i] + (points[i + 1] - points[i]) * f;
-    }
-    // Stepping: the price holds, then jumps to where the path has got to, at uneven moments, like a tape that
-    // ticks. More chop means longer holds and bigger jumps. No noise is added, so it never jiggles in place.
-    const holdChance = 0.85 * rough;
-    let shown = warped[0];
-    // A hold never lasts more than about a second: past that the tape reads as frozen, not steppy.
-    let held = 0;
-    for (let t = 1; t < n; t += 1) {
-      held += 1;
-      if (rng() >= holdChance || held >= 8) {
-        shown = Math.round(warped[t] * 100) / 100;
-        held = 0;
-      }
-      points[t] = Math.min(high, Math.max(low, shown));
-    }
+    points[at[k + 1]] = p1;
   }
   points[0] = bar.o;
   points[n] = bar.c;
@@ -676,7 +544,7 @@ export function subpath(bar: MinuteBar, seed: number, sign = 1, opening = false,
   const early = minute < 30;
   if (bar.p && bar.p.length === 61) return recordedPath(bar.p);
   // SQQQ is drawn as TQQQ's mirror (mirroredPath), so the sign only keeps the two cached apart.
-  const key = `${seed >>> 0}:${sign}:${opening ? 1 : 0}:${early ? 1 : 0}:${chopLevel}:${roughLevel}:${bar.o}:${bar.h}:${bar.l}:${bar.c}`;
+  const key = `${seed >>> 0}:${sign}:${opening ? 1 : 0}:${early ? 1 : 0}:${bar.o}:${bar.h}:${bar.l}:${bar.c}`;
   const hit = paths.get(key);
   if (hit) return hit;
   const points = tapePath(bar, seed, opening, early);

@@ -56,7 +56,7 @@ import { ABTEST_KEY, holdText, marketTime, nextTechnique, parseTechnique, runSta
 import { CYCLE_KEY, drawSession, freshLeft, parseCycle, type CycleFile } from "@/lib/practice-cycle";
 import type { PracticeMarket } from "@/lib/practice-market";
 import { loadSeconds } from "@/lib/practice-seconds";
-import { chartBars, chopNow, clock, clockSeconds, onRealTape, REAL_CANDLE_MS, roughNow, setChop, setRealTape, setRough, secondsLeft, SESSION_MINUTES, SUBTICKS, buildSession, type Timeframe } from "@/lib/practice-path";
+import { chartBars, clock, clockSeconds, onRealTape, REAL_CANDLE_MS, setRealTape, secondsLeft, SESSION_MINUTES, SUBTICKS, buildSession, type Timeframe } from "@/lib/practice-path";
 import { formatCents, formatWholeDollars } from "@/lib/simulator";
 import { fillCostPerShare, slippedPrice, type FillNote, type Ticker } from "@/lib/practice-trade";
 
@@ -259,18 +259,6 @@ function sessionEnd(date: string): string {
 const VWAP_KEY = "snc-practice-vwap:v1";
 const REAL_TAPE_KEY = "snc-practice-realtape:v1";
 const HIDE_PAD_KEY = "snc-practice-hidepad:v1";
-/** Back-and-forth dial: how often the price turns around inside simulated candles (75 is like the real tape). */
-// v4: new defaults (25 and 100), so earlier saved settings start over once.
-const CHOP_KEY = "snc-practice-backforth:v4";
-const CHOP_DEFAULT = 25;
-/** On Real tape days, the fixed setting for the simulated minutes after the recording: like the recorded tape. */
-const REAL_DAY_BACK_FORTH = 75;
-const REAL_DAY_CHOP = 0;
-const chopLabel = (level: number) => (level <= 15 ? "One way" : level >= 90 ? "Extreme" : level >= 70 ? "Real tape" : level >= 40 ? "Medium" : "Calm");
-/** Chop dial: how jagged and uneven the movement is up close (0 glides smoothly). */
-const ROUGH_KEY = "snc-practice-chop:v4";
-const ROUGH_DEFAULT = 100;
-const roughLabel = (level: number) => (level <= 5 ? "Smooth" : level >= 75 ? "Very steppy" : level >= 40 ? "Steppy" : "A little");
 const TRADES_KEY = "snc-practice-trades:v1";
 
 /**
@@ -482,47 +470,6 @@ export function PracticeApp() {
   const [full, setFull] = useState(false);
   /** Show the VWAP line on the chart; remembered on this device. */
   const [showVwap, setShowVwap] = useState(false);
-  const [chop, setChopState] = useState(CHOP_DEFAULT);
-  const [rough, setRoughState] = useState(ROUGH_DEFAULT);
-  const chooseRough = (level: number) => {
-    setRough(level);
-    setRoughState(roughNow());
-    try {
-      localStorage.setItem(ROUGH_KEY, String(roughNow()));
-    } catch {
-      /* Private mode can refuse storage. */
-    }
-  };
-  const chooseChop = (level: number) => {
-    setChop(level);
-    setChopState(chopNow());
-    try {
-      localStorage.setItem(CHOP_KEY, String(chopNow()));
-    } catch {
-      /* Private mode can refuse storage. */
-    }
-  };
-  // Apply the saved chop dial before the first candles are drawn.
-  useEffect(() => {
-    let saved = CHOP_DEFAULT;
-    try {
-      const raw = localStorage.getItem(CHOP_KEY);
-      if (raw !== null && Number.isFinite(Number(raw))) saved = Number(raw);
-    } catch {
-      /* Private mode can refuse storage. */
-    }
-    setChop(saved);
-    setChopState(chopNow());
-    let savedRough = ROUGH_DEFAULT;
-    try {
-      const raw = localStorage.getItem(ROUGH_KEY);
-      if (raw !== null && Number.isFinite(Number(raw))) savedRough = Number(raw);
-    } catch {
-      /* Private mode can refuse storage. */
-    }
-    setRough(savedRough);
-    setRoughState(roughNow());
-  }, []);
   /** Play recorded days' first half hour on the real second-by-second tape. */
   const [realTapeOn, setRealTapeOn] = useState(true);
   /** Dates that have a recording, from public/practice-seconds/index.json. */
@@ -828,12 +775,6 @@ export function PracticeApp() {
     );
   }
 
-  // Real tape days play as recorded: the dials don't apply. 9:30–10:00 is the recording itself, and the simulated
-  // minutes after it use one fixed setting calibrated to the recorded tape, whatever the dials say. Other days use the
-  // dials. Set here, before any price on the page is worked out.
-  const realDay = onRealTape(session.day.date);
-  setChop(realDay ? REAL_DAY_BACK_FORTH : chop);
-  setRough(realDay ? REAL_DAY_CHOP : rough);
   const quote = liveQuote(game, session.TQQQ, session.SQQQ);
   // Play / Pause sits beside the TQQQ and SQQQ buttons, next to where orders are placed.
   const playButton = (
@@ -1605,39 +1546,6 @@ export function PracticeApp() {
                       onChange={(event) => chooseSpeed(speedFromSlider(Number(event.target.value)))}
                     />
                     <output>{speedLabel(game.speed)}</output>
-                  </label>
-                  {realDay ? <span className="pr-dialsoff">Real tape day: plays as recorded, dials off</span> : null}
-                  <label className={realDay ? "pr-speedslider pr-chopslider pr-dial-off" : "pr-speedslider pr-chopslider"} title="How often the price turns around inside each candle: 0 runs mostly one way, 75 like the real tape, 100 extreme">
-                    <span>Back &amp; forth</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      step={5}
-                      value={chop}
-                      disabled={realDay}
-                      aria-valuetext={`${chop}, ${chopLabel(chop)}`}
-                      onChange={(event) => chooseChop(Number(event.target.value))}
-                    />
-                    <output>
-                      {chop} <small>{chopLabel(chop)}</small>
-                    </output>
-                  </label>
-                  <label className={realDay ? "pr-speedslider pr-chopslider pr-dial-off" : "pr-speedslider pr-chopslider"} title="How the price moves up close: 0 glides smoothly, higher holds and then steps, at an uneven pace">
-                    <span>Chop</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      step={5}
-                      value={rough}
-                      disabled={realDay}
-                      aria-valuetext={`${rough}, ${roughLabel(rough)}`}
-                      onChange={(event) => chooseRough(Number(event.target.value))}
-                    />
-                    <output>
-                      {rough} <small>{roughLabel(rough)}</small>
-                    </output>
                   </label>
                   <button
                     type="button"

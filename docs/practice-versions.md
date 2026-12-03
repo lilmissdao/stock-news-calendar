@@ -31,3 +31,19 @@ commit, while keeping everything added since (Tempo, the cheat sheet, chart orde
 - **Settings in `TAPE` / `CHOP_STOPS`:** see `lib/practice-path.ts` at that commit (`setChop`, `setRough`).
 - **To restore:** `git show 0770f73:lib/practice-path.ts` and `git show 0770f73:components/PracticeApp.tsx` (the dials),
   keeping everything else added since.
+
+## "Dec 3 version"
+
+- **Commit:** `cde0fcf` on `main` ("Practice: default Chop to 100, holds capped at about a second"), Dec 3, 2026.
+- **What it is:** the dials plus the "intent" model (pushes into new territory run faster; impulse 1.8, staircases,
+  dips tied to the Back & forth dial), with a steadier pace at low Back & forth, a minimum pace at 25 and 50, and
+  holds capped at about a second.
+  - **Back & forth** default 25, **Chop** default 100 (saved as `snc-practice-backforth:v4` / `snc-practice-chop:v4`).
+  - Real tape days ignore the dials (fixed 75 / 0 after 10:00, dials greyed out).
+  - Measured: reversals of 2¢+ a candle at 0 / 25 / 50 / 75 / 100 = 1.5 / 4.0 / 8.1 / 14.3 / 26.8; longest stop
+    per candle about 2–3s typical.
+- **Replaced on Dec 3** by the Dec 1 movement with the dials removed (the user asked to go back to the Dec 1 version).
+- **To restore:** `git show cde0fcf:lib/practice-path.ts`, `git show cde0fcf:lib/practice-behavior.test.ts` (the
+  Back & forth 0 test) and the dial parts of `git show cde0fcf:components/PracticeApp.tsx` (`CHOP_KEY`, `ROUGH_KEY`,
+  the `chop` / `rough` state, the `realDay` block before `liveQuote`, and the two sliders), keeping everything else
+  added since.

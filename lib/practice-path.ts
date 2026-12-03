@@ -399,10 +399,10 @@ const QUANTILE_AT = [0.1, 0.25, 0.5, 0.75, 0.9];
 const CHOP_STOPS = [
   // 0: no added movement at all. The price goes straight to the candle's real opposite wick, straight to its far
   // extreme and straight to its close, at an even pace: one direction at a time, no pullbacks or wobble.
-  { at: 0, trim: 0, swingShare: 0.6, earlyWobble: 0, minSpeed: 0, pullback: 0 },
+  { at: 0, trim: 0, swingShare: 0.12, earlyWobble: 0, minSpeed: 0, pullback: 0 },
   // Everything above 0 is back and forth added on top, growing with the dial.
-  { at: 25, trim: 0.3, swingShare: 0.4, earlyWobble: 0.25, minSpeed: 0.003, pullback: 0.5 },
-  { at: 50, trim: 0.6, swingShare: 0.2, earlyWobble: 0.7, minSpeed: 0.006, pullback: 1 },
+  { at: 25, trim: 0.3, swingShare: 0.12, earlyWobble: 0.25, minSpeed: 0.016, pullback: 0.5 },
+  { at: 50, trim: 0.6, swingShare: 0.18, earlyWobble: 0.7, minSpeed: 0.016, pullback: 1 },
   { at: 75, trim: 1.2, swingShare: 0.24, earlyWobble: 1.8, minSpeed: 0.008, pullback: 1 },
   // 100: extreme, big swings up and down again and again.
   { at: 100, trim: 3.2, swingShare: 0.34, earlyWobble: 5.5, minSpeed: 0.016, pullback: 1.2 },
@@ -569,11 +569,14 @@ function tapePath(bar: MinuteBar, seed: number, opening: boolean, early = false)
       const fresh = step > 0 ? Math.max(0, to - Math.max(runHi, pos)) : Math.max(0, Math.min(runLo, pos) - to);
       const old = Math.abs(step) - fresh;
       // A push runs `impulse` times as fast as moving back through traded ground (time = distance / speed).
-      const ratio = Math.sqrt(Math.max(1, TAPE.impulse));
+      // Low on the Back & forth dial a candle covers little ground, so an uneven pace would leave it parked on one
+      // price for seconds: there the pushes fade out and it moves at a steadier pace.
+      const steady = Math.min(1, chopLevel / 25);
+      const ratio = Math.sqrt(Math.max(1, 1 + (TAPE.impulse - 1) * steady));
       const weight = (old * ratio + fresh / ratio) * (0.75 + 0.5 * rng()) + 1e-9;
       // A push into new territory comes as a staircase: two or three surges with short pauses between them, so a new
       // high (or low) is often followed by a bit more instead of an instant turn.
-      const stairs = fresh > 0.03 && rng() < TAPE.stairChance ? 2 + Math.floor(rng() * 2) : 1;
+      const stairs = fresh > 0.03 && rng() < TAPE.stairChance * steady ? 2 + Math.floor(rng() * 2) : 1;
       // Between surges the price either creeps on the same way or dips back a little, never stopping dead: a new high
       // gets some give, not a straight run.
       for (let j = 0; j < stairs; j += 1) {

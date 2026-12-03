@@ -2063,3 +2063,12 @@ text.qz-mark-120 { fill: #d0607a; }
 .pr-ruler-label.pr-ruler-up { background: var(--up); }
 .pr-ruler-label.pr-ruler-down { background: var(--down); }
 .pr-chart-tools button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* Hide the Buy/Sell buttons: only on computers (mouse); touch screens always show them, and the toggle with them. */
+.pr-padtoggle { align-self: flex-start; }
+@media (hover: hover) and (pointer: fine) {
+  .pr-pad.pr-pad-off { display: none; }
+}
+@media (hover: none), (pointer: coarse) {
+  .pr-padtoggle { display: none; }
+}

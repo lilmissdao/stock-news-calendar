@@ -258,6 +258,7 @@ function sessionEnd(date: string): string {
 
 const VWAP_KEY = "snc-practice-vwap:v1";
 const REAL_TAPE_KEY = "snc-practice-realtape:v1";
+const HIDE_PAD_KEY = "snc-practice-hidepad:v1";
 /** Back-and-forth dial: how often the price turns around inside simulated candles (75 is like the real tape). */
 // v3: new defaults (25 and 60), so earlier saved settings start over once.
 const CHOP_KEY = "snc-practice-backforth:v3";
@@ -449,6 +450,23 @@ export function PracticeApp() {
   /** Why the last hotkey order didn't go through, shown under the ticker for a few seconds. */
   const [orderNote, setOrderNote] = useState<string | null>(null);
   /** The chart-order bar that pops up where the chart was clicked: that price and its height in the chart. */
+  /** Hide the Buy/Sell 50% / 100% buttons on a computer (never on touch screens), remembered. */
+  const [hidePad, setHidePad] = useState(false);
+  useEffect(() => {
+    try {
+      setHidePad(localStorage.getItem(HIDE_PAD_KEY) === "1");
+    } catch {
+      /* Private mode can refuse storage. */
+    }
+  }, []);
+  const chooseHidePad = (on: boolean) => {
+    setHidePad(on);
+    try {
+      localStorage.setItem(HIDE_PAD_KEY, on ? "1" : "0");
+    } catch {
+      /* Private mode can refuse storage. */
+    }
+  };
   /** The chart ruler: drag to measure the price change in $ and %. */
   const [ruler, setRuler] = useState(false);
   const [ticket, setTicket] = useState<{ price: number; y: number; when: "below" | "above" } | null>(null);
@@ -1516,8 +1534,11 @@ export function PracticeApp() {
                       </div>
                     ) : null}
                     {orderNote ? <p className="pr-note pr-order-note" role="status">{orderNote}</p> : null}
-                    <OrderPad shares={position.shares} onAct={act} />
+                    <OrderPad shares={position.shares} onAct={act} hidden={hidePad} />
                     <HotkeyBar preset={preset} onPreset={choosePreset} />
+                <button type="button" className="text-btn pr-padtoggle" aria-pressed={hidePad} onClick={() => chooseHidePad(!hidePad)}>
+                  {hidePad ? "Show Buy/Sell buttons" : "Hide Buy/Sell buttons"}
+                </button>
                   </div>
                 )}
               </div>
@@ -1551,8 +1572,11 @@ export function PracticeApp() {
                   </div>
                 ) : null}
                 {orderNote ? <p className="pr-note pr-order-note" role="status">{orderNote}</p> : null}
-                <OrderPad shares={position.shares} onAct={act} />
+                <OrderPad shares={position.shares} onAct={act} hidden={hidePad} />
                 <HotkeyBar preset={preset} onPreset={choosePreset} />
+                <button type="button" className="text-btn pr-padtoggle" aria-pressed={hidePad} onClick={() => chooseHidePad(!hidePad)}>
+                  {hidePad ? "Show Buy/Sell buttons" : "Hide Buy/Sell buttons"}
+                </button>
                 </div>
                 <div className="pr-dock">
                   {SPEEDS.map((speed) => (
@@ -1749,9 +1773,10 @@ function OrderTicket({
 }
 
 /** Tap buttons for phones: buy 50% or 100% of the account (capped at the cash left), or sell 50% or 100% of the account (capped at the shares held), in whichever ticker is selected. */
-function OrderPad({ shares, onAct }: { shares: number; onAct: (side: "buy" | "sell", fraction: number) => void }) {
+function OrderPad({ shares, onAct, hidden = false }: { shares: number; onAct: (side: "buy" | "sell", fraction: number) => void; hidden?: boolean }) {
+  // Hidden only on computers (see .pr-pad-off): phones and tablets always show the buttons.
   return (
-    <div className="pr-pad">
+    <div className={hidden ? "pr-pad pr-pad-off" : "pr-pad"}>
       <div>
         {([0.5, 1] as const).map((fraction) => (
           <button key={fraction} type="button" className="pr-buy" onClick={() => onAct("buy", fraction)}>

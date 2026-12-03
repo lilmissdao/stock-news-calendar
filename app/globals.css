@@ -2072,3 +2072,8 @@ text.qz-mark-120 { fill: #d0607a; }
 @media (hover: none), (pointer: coarse) {
   .pr-padtoggle { display: none; }
 }
+
+/* Real tape days: the dials are off (greyed) and say why. */
+.pr-dial-off { opacity: 0.4; }
+.pr-dial-off input { cursor: not-allowed; }
+.pr-dialsoff { font-size: 13px; font-weight: 700; color: var(--up); }

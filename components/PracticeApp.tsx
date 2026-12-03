@@ -263,6 +263,9 @@ const HIDE_PAD_KEY = "snc-practice-hidepad:v1";
 // v3: new defaults (25 and 60), so earlier saved settings start over once.
 const CHOP_KEY = "snc-practice-backforth:v3";
 const CHOP_DEFAULT = 25;
+/** On Real tape days, the fixed setting for the simulated minutes after the recording: like the recorded tape. */
+const REAL_DAY_BACK_FORTH = 75;
+const REAL_DAY_CHOP = 0;
 const chopLabel = (level: number) => (level <= 15 ? "One way" : level >= 90 ? "Extreme" : level >= 70 ? "Real tape" : level >= 40 ? "Medium" : "Calm");
 /** Chop dial: how jagged and uneven the movement is up close (0 glides smoothly). */
 const ROUGH_KEY = "snc-practice-chop:v3";
@@ -825,6 +828,12 @@ export function PracticeApp() {
     );
   }
 
+  // Real tape days play as recorded: the dials don't apply. 9:30–10:00 is the recording itself, and the simulated
+  // minutes after it use one fixed setting calibrated to the recorded tape, whatever the dials say. Other days use the
+  // dials. Set here, before any price on the page is worked out.
+  const realDay = onRealTape(session.day.date);
+  setChop(realDay ? REAL_DAY_BACK_FORTH : chop);
+  setRough(realDay ? REAL_DAY_CHOP : rough);
   const quote = liveQuote(game, session.TQQQ, session.SQQQ);
   // Play / Pause sits beside the TQQQ and SQQQ buttons, next to where orders are placed.
   const playButton = (
@@ -1597,7 +1606,8 @@ export function PracticeApp() {
                     />
                     <output>{speedLabel(game.speed)}</output>
                   </label>
-                  <label className="pr-speedslider pr-chopslider" title="How often the price turns around inside each candle: 0 runs mostly one way, 75 like the real tape, 100 extreme">
+                  {realDay ? <span className="pr-dialsoff">Real tape day: plays as recorded, dials off</span> : null}
+                  <label className={realDay ? "pr-speedslider pr-chopslider pr-dial-off" : "pr-speedslider pr-chopslider"} title="How often the price turns around inside each candle: 0 runs mostly one way, 75 like the real tape, 100 extreme">
                     <span>Back &amp; forth</span>
                     <input
                       type="range"
@@ -1605,6 +1615,7 @@ export function PracticeApp() {
                       max={100}
                       step={5}
                       value={chop}
+                      disabled={realDay}
                       aria-valuetext={`${chop}, ${chopLabel(chop)}`}
                       onChange={(event) => chooseChop(Number(event.target.value))}
                     />
@@ -1612,7 +1623,7 @@ export function PracticeApp() {
                       {chop} <small>{chopLabel(chop)}</small>
                     </output>
                   </label>
-                  <label className="pr-speedslider pr-chopslider" title="How the price moves up close: 0 glides smoothly, higher holds and then steps, at an uneven pace">
+                  <label className={realDay ? "pr-speedslider pr-chopslider pr-dial-off" : "pr-speedslider pr-chopslider"} title="How the price moves up close: 0 glides smoothly, higher holds and then steps, at an uneven pace">
                     <span>Chop</span>
                     <input
                       type="range"
@@ -1620,6 +1631,7 @@ export function PracticeApp() {
                       max={100}
                       step={5}
                       value={rough}
+                      disabled={realDay}
                       aria-valuetext={`${rough}, ${roughLabel(rough)}`}
                       onChange={(event) => chooseRough(Number(event.target.value))}
                     />

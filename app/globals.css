@@ -2166,5 +2166,28 @@ text.qz-mark-120 { fill: #d0607a; }
 .sl-balance input { width: 7em; font: inherit; padding: 5px 7px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-elev); color: var(--ink); }
 .sl-history { margin-top: 24px; }
 .sl-tablewrap { overflow-x: auto; }
-.sl-table { border-collapse: collapse; width: 100%; max-width: 620px; font-variant-numeric: tabular-nums; font-size: 14px; }
+.sl-table { border-collapse: collapse; width: 100%; max-width: 900px; font-variant-numeric: tabular-nums; font-size: 14px; }
 .sl-table th, .sl-table td { text-align: left; padding: 5px 10px; border-bottom: 1px solid var(--line); }
+/* Slide: weeks, reports */
+.sl-week { background: var(--bg-elev); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+.sl-weekhead { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 14px; }
+.sl-weekhead span { font-weight: 700; font-variant-numeric: tabular-nums; }
+.sl-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 700px) { .sl-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sl-slot { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: grid; gap: 4px; align-content: start; font-size: 13px; font-variant-numeric: tabular-nums; min-height: 76px; }
+.sl-slot small { color: var(--ink-soft); }
+.sl-slot-done { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.sl-slot-skipped { opacity: 0.6; }
+.sl-slot-playing, .sl-slot-open { border: 2px solid var(--play, #6d4fd8); }
+.sl-slotbtns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.sl-slotbtns .sl-buy { min-height: 32px; padding: 0 14px; }
+.sl-report { background: var(--bg-elev); border: 2px solid var(--play, #6d4fd8); border-radius: 12px; padding: 14px; display: grid; gap: 10px; margin: 12px 0; }
+.sl-report h3 { margin: 0; }
+.sl-report h3 small { font-weight: 500; color: var(--ink-soft); font-size: 13px; }
+.sl-report .sl-primary { justify-self: start; }
+.sl-sumgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 16px; }
+.sl-sumgrid span { display: block; font-size: 12px; color: var(--ink-soft); }
+.sl-sumgrid b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.sl-acctline { font-size: 16px; margin: 0 0 10px; font-variant-numeric: tabular-nums; }
+.sl-history h3 { margin-top: 14px; }
+.sl-reset { margin-top: 14px; }

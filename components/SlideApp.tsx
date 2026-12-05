@@ -4,16 +4,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { SlideChart, type DrawnLine, type SlideCandle, type SlideLevel, type SlideMark, type Tool } from "@/components/SlideChart";
 import { clock } from "@/lib/practice-path";
 import { bars, candles, finish, minutesIn, replay, SYMS, volumes, type Action, type Order, type SlideDay, type Sym } from "@/lib/slide";
+import { currentWeek, dealWeek, finishDay, monthSummaries, newCareer, playing, skipDay, startDay, weekDone, weekSummary, START_BALANCE, type Career, type DaySlot, type Summary } from "@/lib/slide-career";
 
-const GAME_KEY = "snc-slide-game:v1";
-const HISTORY_KEY = "snc-slide-history:v1";
+const GAME_KEY = "snc-slide-game:v2";
+const CAREER_KEY = "snc-slide-career:v1";
 const PREFS_KEY = "snc-slide-prefs:v1";
-const DEFAULT_BALANCE = 31000;
 
-type Game = { date: string; cursor: number; actions: Action[]; lines: Record<Sym, DrawnLine[]>; balance: number; done: boolean };
-type HistoryRow = { date: string; pl: number; pct: number; trades: number; playedAt: number };
-type Prefs = { tf: 1 | 5 | 15; show: { lines: boolean; prev: boolean; today: boolean; pre: boolean; volume: boolean }; balance: number };
-const DEFAULT_PREFS: Prefs = { tf: 1, show: { lines: true, prev: true, today: true, pre: false, volume: true }, balance: DEFAULT_BALANCE };
+/** The day being played: which week and slot of the account it is. */
+type Game = { date: string; week: number; slot: number; cursor: number; actions: Action[]; lines: Record<Sym, DrawnLine[]>; balance: number; done: boolean };
+type Prefs = { tf: 1 | 5 | 15; show: { lines: boolean; prev: boolean; today: boolean; pre: boolean; volume: boolean } };
+const DEFAULT_PREFS: Prefs = { tf: 1, show: { lines: true, prev: true, today: true, pre: false, volume: true } };
 
 const load = <T,>(key: string, fallback: T): T => {
   try {
@@ -37,52 +37,59 @@ const longDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateStr
 let seq = 0;
 const newId = () => `o${Date.now().toString(36)}${(seq += 1)}`;
 
-function pickDay(days: SlideDay[], history: HistoryRow[], not?: string): SlideDay {
-  const played = new Set(history.map((h) => h.date));
-  const fresh = days.filter((d) => !played.has(d.date) && d.date !== not);
-  const pool = fresh.length ? fresh : days.filter((d) => d.date !== not);
-  return pool[Math.floor(Math.random() * pool.length)] ?? days[0];
-}
-const newGame = (day: SlideDay, balance: number): Game => ({ date: day.date, cursor: 0, actions: [], lines: { TQQQ: [], SQQQ: [] }, balance, done: false });
+const newGame = (date: string, week: number, slot: number, balance: number): Game => ({ date, week, slot, cursor: 0, actions: [], lines: { TQQQ: [], SQQQ: [] }, balance, done: false });
 
 export function SlideApp() {
   const [days, setDays] = useState<SlideDay[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [game, setGame] = useState<Game | null>(null);
-  const [history, setHistory] = useState<HistoryRow[]>([]);
+  const [career, setCareer] = useState<Career | null>(null);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [sym, setSym] = useState<Sym>("TQQQ");
   const [tool, setTool] = useState<Tool>("none");
   const [form, setForm] = useState({ buyLimit: "", buyStop: "", sellLimit: "", sellStop: "" });
   const [note, setNote] = useState<string | null>(null);
 
-  // Load the real days and whatever was saved on this device.
+  // Load the real days, the account and the day in progress saved on this device.
   useEffect(() => {
-    const savedHistory = load<HistoryRow[]>(HISTORY_KEY, []);
     const savedPrefs = load<Prefs>(PREFS_KEY, DEFAULT_PREFS);
-    setHistory(Array.isArray(savedHistory) ? savedHistory : []);
     setPrefs({ ...DEFAULT_PREFS, ...savedPrefs, show: { ...DEFAULT_PREFS.show, ...savedPrefs.show } });
     fetch("/practice-market.json")
       .then((r) => r.json())
       .then((book: { days: SlideDay[] }) => {
         const list = book.days.filter((d) => d.tqqq?.length && d.sqqq?.length === d.tqqq.length);
         setDays(list);
-        let saved: Game | null = null;
+        let saved: Career | null = null;
+        let savedGame: Game | null = null;
         try {
-          const raw = localStorage.getItem(GAME_KEY);
-          saved = raw ? (JSON.parse(raw) as Game) : null;
+          const raw = localStorage.getItem(CAREER_KEY);
+          saved = raw ? (JSON.parse(raw) as Career) : null;
+          const rawGame = localStorage.getItem(GAME_KEY);
+          savedGame = rawGame ? (JSON.parse(rawGame) as Game) : null;
         } catch {
           saved = null;
         }
-        if (saved && list.some((d) => d.date === saved?.date)) setGame(saved);
-        else setGame(newGame(pickDay(list, Array.isArray(savedHistory) ? savedHistory : []), savedPrefs.balance ?? DEFAULT_BALANCE));
+        let c = saved && Array.isArray(saved.weeks) ? saved : newCareer();
+        if (!c.weeks.length) c = dealWeek(c, list.map((d) => d.date));
+        setCareer(c);
+        const now = playing(c);
+        if (savedGame && now && savedGame.week === now.week && savedGame.slot === now.slot && list.some((d) => d.date === savedGame?.date)) setGame(savedGame);
       })
       .catch(() => setError("Couldn't load the price history. Refresh to try again."));
   }, []);
 
   useEffect(() => {
     if (game) store(GAME_KEY, game);
+    else
+      try {
+        localStorage.removeItem(GAME_KEY);
+      } catch {
+        /* Private mode can refuse storage. */
+      }
   }, [game]);
+  useEffect(() => {
+    if (career) store(CAREER_KEY, career);
+  }, [career]);
   useEffect(() => {
     store(PREFS_KEY, prefs);
   }, [prefs]);
@@ -108,16 +115,11 @@ export function SlideApp() {
     [n, update],
   );
 
-  // Reaching 4:00 ends the day and logs it.
+  // Reaching 4:00 ends the day and records it in the account.
   useEffect(() => {
     if (!day || !game || game.done || game.cursor < n) return;
     const end = finish(day, game.actions, game.balance);
-    const row: HistoryRow = { date: day.date, pl: end.pl, pct: end.pct, trades: end.trades, playedAt: Date.now() };
-    setHistory((h) => {
-      const next = [row, ...h].slice(0, 500);
-      store(HISTORY_KEY, next);
-      return next;
-    });
+    setCareer((c) => (c ? finishDay(c, game.week, game.slot, end.state.equity, end.trades) : c));
     update((g) => ({ ...g, done: true }));
   }, [day, game, n, update]);
 
@@ -150,12 +152,41 @@ export function SlideApp() {
     return Math.round(v * 100) / 100;
   };
 
-  const startNewDay = () => {
-    if (!days) return;
-    const g = newGame(pickDay(days, history, game?.date), prefs.balance);
-    setGame(g);
+  const resetTools = () => {
     setForm({ buyLimit: "", buyStop: "", sellLimit: "", sellStop: "" });
     setTool("none");
+  };
+  /** Open one of this week's days (only one day can be in progress). */
+  const playSlot = (slot: number) => {
+    if (!career) return;
+    const week = career.weeks.length - 1;
+    const d = career.weeks[week].days[slot];
+    const now = playing(career);
+    if (now && now.slot !== slot) return;
+    if (d.status === "done" || d.status === "skipped") return;
+    setCareer(d.status === "playing" ? career : startDay(career, week, slot));
+    if (!game || game.slot !== slot || game.week !== week) setGame(newGame(d.date, week, slot, career.balance));
+    resetTools();
+  };
+  const skipSlot = (slot: number) => {
+    if (!career) return;
+    const week = career.weeks.length - 1;
+    setCareer(skipDay(career, week, slot));
+    if (game && game.week === week && game.slot === slot) setGame(null);
+  };
+  const backToWeek = () => {
+    setGame(null);
+    resetTools();
+  };
+  const nextWeek = () => {
+    if (!career || !days) return;
+    setCareer(dealWeek(career, days.map((d) => d.date)));
+    setGame(null);
+  };
+  const resetAccount = () => {
+    if (!days || !window.confirm(`Start over with a new $${START_BALANCE.toLocaleString("en-US")} account? Every week and month so far is erased.`)) return;
+    setCareer(dealWeek(newCareer(), days.map((d) => d.date)));
+    setGame(null);
   };
   const finishNow = () => moveTo(n);
 
@@ -208,15 +239,35 @@ export function SlideApp() {
   }, [day, state, sym, tf]);
 
   if (error) return <Shell><p className="sl-msg">{error}</p></Shell>;
-  if (!day || !game || !state || !chart) return <Shell><p className="sl-msg">Loading real price history…</p></Shell>;
+  if (!days || !career) return <Shell><p className="sl-msg">Loading real price history…</p></Shell>;
+  const week = currentWeek(career);
+  const strip = week ? <WeekStrip week={week} career={career} openSlot={game && !game.done ? game.slot : null} onPlay={playSlot} onSkip={skipSlot} /> : null;
+  const reports = <Reports career={career} onReset={resetAccount} />;
+  if (!day || !game || !state || !chart)
+    return (
+      <Shell>
+        <div className="sl-head">
+          <div>
+            <h2>Slide</h2>
+            <p className="sl-lede">Real trading days, hidden. Each week you get 5 random days: play them in any order or skip any. One account, starting at {usd(career.start)}, carries over from day to day.</p>
+          </div>
+          <div className="sl-daytag">Account {usd(career.balance)}</div>
+        </div>
+        {strip}
+        {week && weekDone(week) ? (
+          <WeekReport week={week} career={career} onNext={nextWeek} />
+        ) : (
+          <p className="sl-small">Pick a day above to play it. Skipped days count as $0.</p>
+        )}
+        {reports}
+      </Shell>
+    );
 
   const price = state.price[sym];
   const held = state.shares[sym];
   const timeLabel = cursor === 0 ? "9:30 · nothing shown yet" : `${clock(day.start + cursor * 60)}${cursor >= n ? " · close" : ""}`;
   const dayPl = state.equity - game.balance;
   const setShow = (k: keyof Prefs["show"]) => setPrefs((p) => ({ ...p, show: { ...p.show, [k]: !p.show[k] } }));
-  const avg = history.length ? history.reduce((a, h) => a + h.pct, 0) / history.length : 0;
-  const hitGoal = history.filter((h) => h.pct >= 1).length;
 
   return (
     <Shell>
@@ -225,8 +276,11 @@ export function SlideApp() {
           <h2>Slide</h2>
           <p className="sl-lede">A real trading day, hidden. Slide to reveal it a minute at a time, place your orders where you&apos;d really trade, and see how it would have played out.</p>
         </div>
-        <div className="sl-daytag">{game.done ? longDate(day.date) : "Mystery day"}</div>
+        <div className="sl-daytag">
+          Week {game.week + 1} · Day {game.slot + 1} · {game.done ? longDate(day.date) : "date hidden"}
+        </div>
       </div>
+      {strip}
 
       <div className="sl-layout">
         <section className="sl-left">
@@ -341,8 +395,9 @@ export function SlideApp() {
               </p>
               <p className="sl-small">{result.pct >= 1 ? "Hit your 1% goal." : result.trades ? "Below your 1% goal." : "No trades this day."} Anything still held was sold at the close.</p>
               <TradeList trades={result.state.trades} start={day.start} />
-              <button type="button" className="sl-primary" onClick={startNewDay}>
-                New day
+              <p className="sl-small">Account now {usd(career.balance)}.</p>
+              <button type="button" className="sl-primary" onClick={backToWeek}>
+                {week && weekDone(week) ? "See the week's report" : "Back to the week"}
               </button>
             </div>
           ) : (
@@ -460,7 +515,7 @@ export function SlideApp() {
                   type="button"
                   className="text-btn"
                   onClick={() => {
-                    if (window.confirm("Skip this day without logging it?")) startNewDay();
+                    if (window.confirm("Skip this day? Its trades are dropped and it counts as $0.")) skipSlot(game.slot);
                   }}
                 >
                   Skip day
@@ -470,56 +525,230 @@ export function SlideApp() {
             </>
           )}
 
-          <label className="sl-balance">
-            Starting balance
-            <input
-              inputMode="decimal"
-              value={prefs.balance}
-              onChange={(e) => {
-                const v = Number(e.target.value.replace(/[$,\s]/g, ""));
-                if (Number.isFinite(v) && v > 0) setPrefs((p) => ({ ...p, balance: v }));
-              }}
-            />
-            <small>for new days</small>
-          </label>
         </aside>
       </div>
 
-      <section className="sl-history">
-        <h3>History</h3>
-        {history.length ? (
-          <>
-            <p className="sl-small">
-              {history.length} day{history.length === 1 ? "" : "s"} · average {pctText(avg)} a day · hit 1% on {hitGoal} of {history.length}
-            </p>
-            <div className="sl-tablewrap">
-              <table className="sl-table">
-                <thead>
-                  <tr>
-                    <th>Day</th>
-                    <th>P/L</th>
-                    <th>%</th>
-                    <th>Trades</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.map((h) => (
-                    <tr key={h.playedAt}>
-                      <td>{longDate(h.date)}</td>
-                      <td className={h.pl >= 0 ? "sl-up" : "sl-down"}>{signed(h.pl)}</td>
-                      <td className={h.pct >= 0 ? "sl-up" : "sl-down"}>{pctText(h.pct)}</td>
-                      <td>{h.trades}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        ) : (
-          <p className="sl-small">Finished days show up here.</p>
-        )}
-      </section>
+      {reports}
     </Shell>
+  );
+}
+
+function WeekStrip({ week, career, openSlot, onPlay, onSkip }: { week: { n: number; days: DaySlot[] }; career: Career; openSlot: number | null; onPlay: (slot: number) => void; onSkip: (slot: number) => void }) {
+  const now = playing(career);
+  return (
+    <div className="sl-week">
+      <div className="sl-weekhead">
+        <b>Week {week.n}</b>
+        <span>Account {usd(career.balance)}</span>
+      </div>
+      <div className="sl-slots">
+        {week.days.map((d, i) => {
+          const busy = now !== null && now.slot !== i;
+          return (
+            <div key={i} className={`sl-slot sl-slot-${d.status}${openSlot === i ? " sl-slot-open" : ""}`}>
+              <b>Day {i + 1}</b>
+              {d.status === "done" ? (
+                <>
+                  <span className={(d.pl ?? 0) >= 0 ? "sl-up" : "sl-down"}>
+                    {signed(d.pl ?? 0)} {pctText(d.pct ?? 0)}
+                  </span>
+                  <small>{longDate(d.date)}</small>
+                </>
+              ) : d.status === "skipped" ? (
+                <small>Skipped</small>
+              ) : (
+                <>
+                  <small>{d.status === "playing" ? "In progress" : "Date hidden"}</small>
+                  {openSlot === i ? null : (
+                    <span className="sl-slotbtns">
+                      <button type="button" className="sl-buy" disabled={busy} onClick={() => onPlay(i)} title={busy ? "Finish or skip the day in progress first" : undefined}>
+                        {d.status === "playing" ? "Resume" : "Play"}
+                      </button>
+                      {d.status === "new" ? (
+                        <button type="button" className="text-btn" onClick={() => onSkip(i)}>
+                          Skip
+                        </button>
+                      ) : null}
+                    </span>
+                  )}
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function SummaryGrid({ s }: { s: Summary }) {
+  return (
+    <div className="sl-sumgrid">
+      <div>
+        <span>Start → end</span>
+        <b>
+          {usd(s.startBalance)} → {usd(s.endBalance)}
+        </b>
+      </div>
+      <div>
+        <span>Result</span>
+        <b className={s.pl >= 0 ? "sl-up" : "sl-down"}>
+          {signed(s.pl)} {pctText(s.pct)}
+        </b>
+      </div>
+      <div>
+        <span>Days played / skipped</span>
+        <b>
+          {s.played} / {s.skipped}
+        </b>
+      </div>
+      <div>
+        <span>Green days</span>
+        <b>
+          {s.wins} of {s.played}
+        </b>
+      </div>
+      <div>
+        <span>Hit 1%</span>
+        <b>
+          {s.goalDays} of {s.played}
+        </b>
+      </div>
+      <div>
+        <span>Average day</span>
+        <b className={s.avgPct >= 0 ? "sl-up" : "sl-down"}>{pctText(s.avgPct)}</b>
+      </div>
+      <div>
+        <span>Best day</span>
+        <b>{s.best ? `${pctText(s.best.pct ?? 0)} · ${longDate(s.best.date)}` : "—"}</b>
+      </div>
+      <div>
+        <span>Worst day</span>
+        <b>{s.worst ? `${pctText(s.worst.pct ?? 0)} · ${longDate(s.worst.date)}` : "—"}</b>
+      </div>
+      <div>
+        <span>Trades</span>
+        <b>{s.trades}</b>
+      </div>
+    </div>
+  );
+}
+
+function WeekReport({ week, career, onNext }: { week: { n: number; days: DaySlot[]; startBalance: number; dealtAt: number }; career: Career; onNext: () => void }) {
+  const s = weekSummary(week);
+  const months = monthSummaries(career);
+  const month = months[months.length - 1];
+  const monthJustEnded = month?.complete && month.weeks[month.weeks.length - 1] === week.n;
+  return (
+    <section className="sl-report">
+      <h3>Week {week.n} report</h3>
+      <SummaryGrid s={s} />
+      {monthJustEnded ? (
+        <>
+          <h3>
+            Month {month.month} report <small>(weeks {month.weeks[0]}–{month.weeks[month.weeks.length - 1]})</small>
+          </h3>
+          <SummaryGrid s={month} />
+        </>
+      ) : null}
+      <button type="button" className="sl-primary" onClick={onNext}>
+        Start week {week.n + 1}
+      </button>
+    </section>
+  );
+}
+
+function Reports({ career, onReset }: { career: Career; onReset: () => void }) {
+  const months = monthSummaries(career);
+  const total = career.balance - career.start;
+  return (
+    <section className="sl-history">
+      <h3>Account</h3>
+      <p className="sl-acctline">
+        Started with {usd(career.start)} · now <b>{usd(career.balance)}</b>{" "}
+        <span className={total >= 0 ? "sl-up" : "sl-down"}>
+          {signed(total)} {pctText((total / career.start) * 100)}
+        </span>
+      </p>
+      <h3>Weeks</h3>
+      <div className="sl-tablewrap">
+        <table className="sl-table">
+          <thead>
+            <tr>
+              <th>Week</th>
+              <th>Played</th>
+              <th>Skipped</th>
+              <th>P/L</th>
+              <th>%</th>
+              <th>Hit 1%</th>
+              <th>End balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...career.weeks].reverse().map((w) => {
+              const s = weekSummary(w);
+              return (
+                <tr key={w.n}>
+                  <td>
+                    {w.n}
+                    {weekDone(w) ? "" : " (in progress)"}
+                  </td>
+                  <td>{s.played}</td>
+                  <td>{s.skipped}</td>
+                  <td className={s.pl >= 0 ? "sl-up" : "sl-down"}>{signed(s.pl)}</td>
+                  <td className={s.pct >= 0 ? "sl-up" : "sl-down"}>{pctText(s.pct)}</td>
+                  <td>{s.goalDays}</td>
+                  <td>{usd(s.endBalance)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <h3>Months (4 weeks each)</h3>
+      <div className="sl-tablewrap">
+        <table className="sl-table">
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th>Weeks</th>
+              <th>Played</th>
+              <th>P/L</th>
+              <th>%</th>
+              <th>Green days</th>
+              <th>Hit 1%</th>
+              <th>Avg day</th>
+              <th>End balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...months].reverse().map((m) => (
+              <tr key={m.month}>
+                <td>
+                  {m.month}
+                  {m.complete ? "" : " (in progress)"}
+                </td>
+                <td>
+                  {m.weeks[0]}–{m.weeks[m.weeks.length - 1]}
+                </td>
+                <td>{m.played}</td>
+                <td className={m.pl >= 0 ? "sl-up" : "sl-down"}>{signed(m.pl)}</td>
+                <td className={m.pct >= 0 ? "sl-up" : "sl-down"}>{pctText(m.pct)}</td>
+                <td>
+                  {m.wins} of {m.played}
+                </td>
+                <td>{m.goalDays}</td>
+                <td className={m.avgPct >= 0 ? "sl-up" : "sl-down"}>{pctText(m.avgPct)}</td>
+                <td>{usd(m.endBalance)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button type="button" className="text-btn sl-reset" onClick={onReset}>
+        Reset account to {usd(START_BALANCE)}
+      </button>
+    </section>
   );
 }
 

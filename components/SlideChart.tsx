@@ -1,0 +1,405 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { IChartApi, IPriceLine, ISeriesApi, ISeriesMarkersPluginApi, SeriesMarker, Time, UTCTimestamp } from "lightweight-charts";
+import { clock } from "@/lib/practice-path";
+
+export type SlideCandle = { time: number; o: number; h: number; l: number; c: number; v?: number };
+export type SlideLevel = { price: number; title: string; kind: "level" | "buy" | "sell" | "stop" };
+export type SlideMark = { time: number; side: "buy" | "sell"; text: string };
+export type DrawnLine = { id: string; t1: number; p1: number; t2: number; p2: number };
+export type Tool = "none" | "line" | "ruler";
+
+type Props = {
+  candles: SlideCandle[];
+  /** Start time of every candle of the day (revealed or not), so the axis spans the whole day. */
+  slots: number[];
+  start: number;
+  /** Seconds per candle. */
+  step: number;
+  /** Time of the first candle not shown yet (null when the whole day is shown). */
+  futureFrom: number | null;
+  levels: SlideLevel[];
+  marks: SlideMark[];
+  showVolume: boolean;
+  lines: DrawnLine[];
+  showLines: boolean;
+  tool: Tool;
+  onLines: (lines: DrawnLine[]) => void;
+  onToolDone: () => void;
+  /** Changes when the view should refit (new day, new timeframe, new symbol). */
+  fitKey: string;
+};
+
+type Pt = { t: number; p: number };
+
+/** "#rrggbb" (or "#rgb") with transparency, as rgba(): the chart library can't read color-mix(). */
+function fade(hex: string, alpha: number): string {
+  let h = hex.trim().replace("#", "");
+  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+  const n = Number.parseInt(h.slice(0, 6), 16);
+  if (!Number.isFinite(n)) return `rgba(128, 128, 128, ${alpha})`;
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+export function SlideChart(props: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+  const candleRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
+  const volRef = useRef<ISeriesApi<"Histogram"> | null>(null);
+  const markRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  const priceLines = useRef<IPriceLine[]>([]);
+  const [ready, setReady] = useState(false);
+  const [, setFrame] = useState(0);
+  const latest = useRef(props);
+  latest.current = props;
+
+  // Drawing state.
+  const [pending, setPending] = useState<Pt | null>(null);
+  const [hover, setHover] = useState<Pt | null>(null);
+  const [ruler, setRuler] = useState<{ a: Pt; b: Pt; live: boolean } | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const drag = useRef<{ id: string; from: Pt; orig: DrawnLine } | null>(null);
+
+  useEffect(() => {
+    let chart: IChartApi | null = null;
+    let disposed = false;
+    let raf = 0;
+    void import("lightweight-charts").then(({ CandlestickSeries, HistogramSeries, ColorType, createChart, createSeriesMarkers }) => {
+      if (disposed || !host.current) return;
+      const css = getComputedStyle(document.documentElement);
+      const pick = (name: string) => css.getPropertyValue(name).trim() || "#888";
+      chart = createChart(host.current, {
+        autoSize: true,
+        layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: pick("--ink-soft"), fontSize: 12, attributionLogo: false },
+        grid: { vertLines: { color: pick("--line") }, horzLines: { color: pick("--line") } },
+        rightPriceScale: { borderColor: pick("--line") },
+        timeScale: { borderColor: pick("--line"), timeVisible: true, secondsVisible: false, tickMarkFormatter: (time: Time) => clock(time as number), rightOffset: 2 },
+        localization: { timeFormatter: (time: Time) => clock(time as number) },
+        crosshair: { mode: 0 },
+      });
+      const series = chart.addSeries(CandlestickSeries, {
+        upColor: pick("--up"),
+        downColor: pick("--down"),
+        borderVisible: false,
+        wickUpColor: pick("--up"),
+        wickDownColor: pick("--down"),
+        priceFormat: { type: "price", precision: 2, minMove: 0.01 },
+      });
+      const vol = chart.addSeries(HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
+      chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+      chartRef.current = chart;
+      candleRef.current = series;
+      volRef.current = vol;
+      markRef.current = createSeriesMarkers(series, []);
+      setReady(true);
+      // Keep the overlay (lines, ruler, hidden area) glued to the chart as it pans, zooms and rescales.
+      let sig = "";
+      const loop = () => {
+        raf = requestAnimationFrame(loop);
+        const c = chartRef.current;
+        const s = candleRef.current;
+        if (!c || !s) return;
+        const range = c.timeScale().getVisibleLogicalRange();
+        const next = `${range?.from}:${range?.to}:${s.priceToCoordinate(100)}:${s.priceToCoordinate(50)}:${c.timeScale().width()}:${host.current?.clientHeight}`;
+        if (next !== sig) {
+          sig = next;
+          setFrame((f) => f + 1);
+        }
+      };
+      loop();
+    });
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(raf);
+      chart?.remove();
+      chartRef.current = null;
+      candleRef.current = null;
+    };
+  }, []);
+
+  // Candles, the empty rest of the day, and volume.
+  useEffect(() => {
+    const series = candleRef.current;
+    const vol = volRef.current;
+    if (!ready || !series || !vol) return;
+    const shown = new Set(props.candles.map((c) => c.time));
+    const data = [
+      ...props.candles.map((c) => ({ time: c.time as UTCTimestamp, open: c.o, high: c.h, low: c.l, close: c.c })),
+      ...props.slots.filter((t) => !shown.has(t)).map((t) => ({ time: t as UTCTimestamp })),
+    ].sort((a, b) => (a.time as number) - (b.time as number));
+    series.setData(data);
+    const css = getComputedStyle(document.documentElement);
+    const up = css.getPropertyValue("--up").trim();
+    const down = css.getPropertyValue("--down").trim();
+    vol.setData(props.candles.map((c) => ({ time: c.time as UTCTimestamp, value: c.v ?? 0, color: fade(c.c >= c.o ? up : down, 0.35) })));
+  }, [ready, props.candles, props.slots]);
+
+  useEffect(() => {
+    volRef.current?.applyOptions({ visible: props.showVolume });
+  }, [ready, props.showVolume]);
+
+  // Fit the whole day when the day, timeframe or symbol changes.
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!ready || !chart) return;
+    chart.timeScale().setVisibleLogicalRange({ from: -1, to: props.slots.length + 1 });
+    chart.priceScale("right").applyOptions({ autoScale: true });
+  }, [ready, props.fitKey, props.slots.length]);
+
+  // Price lines: reference levels (faint) and working orders.
+  useEffect(() => {
+    const series = candleRef.current;
+    if (!ready || !series) return;
+    for (const line of priceLines.current) series.removePriceLine(line);
+    const css = getComputedStyle(document.documentElement);
+    const soft = css.getPropertyValue("--ink-soft").trim();
+    const colors = { buy: "#3d8bd9", sell: css.getPropertyValue("--up").trim(), stop: css.getPropertyValue("--down").trim() };
+    priceLines.current = props.levels.map((lv) =>
+      lv.kind === "level"
+        ? series.createPriceLine({ price: lv.price, color: fade(soft, 0.5), lineWidth: 1, lineStyle: 1, axisLabelVisible: false, title: lv.title })
+        : series.createPriceLine({ price: lv.price, color: colors[lv.kind], lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: lv.title }),
+    );
+  }, [ready, props.levels]);
+
+  useEffect(() => {
+    if (!ready || !markRef.current) return;
+    const markers: SeriesMarker<Time>[] = props.marks
+      .map((m) => ({
+        time: m.time as UTCTimestamp,
+        position: m.side === "buy" ? ("belowBar" as const) : ("aboveBar" as const),
+        shape: m.side === "buy" ? ("arrowUp" as const) : ("arrowDown" as const),
+        color: m.side === "buy" ? "#3d8bd9" : "#e3a33a",
+        text: m.text,
+      }))
+      .sort((a, b) => (a.time as number) - (b.time as number));
+    markRef.current.setMarkers(markers);
+  }, [ready, props.marks]);
+
+  // Esc cancels drawing; Delete removes the selected line.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "SELECT" || target.tagName === "TEXTAREA")) return;
+      if (e.key === "Escape") {
+        setPending(null);
+        setRuler(null);
+        setSelected(null);
+        if (latest.current.tool !== "none") latest.current.onToolDone();
+      }
+      if ((e.key === "Delete" || e.key === "Backspace") && selected) {
+        e.preventDefault();
+        latest.current.onLines(latest.current.lines.filter((l) => l.id !== selected));
+        setSelected(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected]);
+
+  useEffect(() => {
+    if (props.tool === "none") setPending(null);
+    if (props.tool !== "ruler" && ruler?.live) setRuler(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.tool]);
+
+  // Conversions between the chart's time/price and pixels.
+  const chart = chartRef.current;
+  const series = candleRef.current;
+  // logicalToCoordinate only handles whole bars, so positions between bars are interpolated.
+  const toX = (t: number) => {
+    if (!chart) return null;
+    const ts = chart.timeScale();
+    const logical = (t - props.start) / props.step;
+    const i = Math.floor(logical);
+    const a = ts.logicalToCoordinate(i as never);
+    const b = ts.logicalToCoordinate((i + 1) as never);
+    return a === null || b === null ? null : a + (logical - i) * (b - a);
+  };
+  const toY = (p: number) => (series ? series.priceToCoordinate(p) : null);
+  const fromXY = (x: number, y: number): Pt | null => {
+    if (!chart || !series) return null;
+    const logical = chart.timeScale().coordinateToLogical(x);
+    const p = series.coordinateToPrice(y);
+    if (logical === null || p === null) return null;
+    return { t: props.start + (logical as number) * props.step, p: p as number };
+  };
+  const local = (e: { clientX: number; clientY: number }) => {
+    const box = wrap.current?.getBoundingClientRect();
+    return box ? { x: e.clientX - box.left, y: e.clientY - box.top } : { x: 0, y: 0 };
+  };
+  const paneW = chart ? chart.timeScale().width() : 0;
+  const paneH = chart && host.current ? host.current.clientHeight - chart.timeScale().height() : 0;
+
+  // Pointer handling. Captured on the wrapper so Shift+drag measures instead of panning the chart.
+  const onDown = (e: React.PointerEvent) => {
+    const { x, y } = local(e);
+    if (x > paneW || y > paneH) return;
+    const at = fromXY(x, y);
+    if (!at) return;
+    if (e.shiftKey || props.tool === "ruler") {
+      e.stopPropagation();
+      e.preventDefault();
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      setRuler({ a: at, b: at, live: true });
+      return;
+    }
+    if (props.tool === "line") {
+      e.stopPropagation();
+      e.preventDefault();
+      if (!pending) setPending(at);
+      else {
+        const line = { id: `l${Date.now()}`, t1: pending.t, p1: pending.p, t2: at.t, p2: at.p };
+        props.onLines([...props.lines, line]);
+        setPending(null);
+        setSelected(line.id);
+        props.onToolDone();
+      }
+      return;
+    }
+    if (ruler && !ruler.live) setRuler(null);
+    // Clicking off a line deselects it (a click on a line selects it again right after this).
+    setSelected(null);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const { x, y } = local(e);
+    const at = fromXY(x, y);
+    if (!at) return;
+    if (ruler?.live) setRuler({ ...ruler, b: at });
+    if (pending) setHover(at);
+    if (drag.current) {
+      const d = drag.current;
+      const dt = at.t - d.from.t;
+      const dp = at.p - d.from.p;
+      props.onLines(props.lines.map((l) => (l.id === d.id ? { ...l, t1: d.orig.t1 + dt, t2: d.orig.t2 + dt, p1: d.orig.p1 + dp, p2: d.orig.p2 + dp } : l)));
+    }
+  };
+  const onUp = () => {
+    if (ruler?.live) {
+      setRuler({ ...ruler, live: false });
+      if (props.tool === "ruler") props.onToolDone();
+    }
+    drag.current = null;
+  };
+
+  const capture = props.tool !== "none" || Boolean(ruler?.live) || Boolean(drag.current);
+  const futureX = props.futureFrom === null ? null : toX(props.futureFrom - props.step / 2);
+  const rulerView = (() => {
+    if (!ruler) return null;
+    const ax = toX(ruler.a.t);
+    const bx = toX(ruler.b.t);
+    const ay = toY(ruler.a.p);
+    const by = toY(ruler.b.p);
+    if (ax === null || bx === null || ay === null || by === null) return null;
+    const dp = ruler.b.p - ruler.a.p;
+    const pct = (dp / ruler.a.p) * 100;
+    const bars = Math.round(Math.abs(ruler.b.t - ruler.a.t) / props.step);
+    return { ax, bx, ay, by, up: dp >= 0, text: `${dp >= 0 ? "+" : "−"}$${Math.abs(dp).toFixed(2)}  ${pct >= 0 ? "+" : "−"}${Math.abs(pct).toFixed(2)}%  ${bars} bar${bars === 1 ? "" : "s"}` };
+  })();
+
+  return (
+    <div
+      ref={wrap}
+      className={`sl-chartwrap${capture ? " sl-drawing" : ""}`}
+      onPointerDownCapture={onDown}
+      onPointerMove={onMove}
+      onPointerUp={onUp}
+      onPointerCancel={onUp}
+    >
+      <div ref={host} className="sl-chart" />
+      <svg className="sl-overlay" width={paneW} height={Math.max(0, paneH)} style={{ pointerEvents: "none" }}>
+        {futureX !== null && futureX < paneW ? (
+          <g>
+            <rect x={Math.max(0, futureX)} y={0} width={Math.max(0, paneW - Math.max(0, futureX))} height={Math.max(0, paneH)} className="sl-future" />
+            {paneW - futureX > 120 ? (
+              <text x={Math.max(0, futureX) + (paneW - Math.max(0, futureX)) / 2} y={Math.max(0, paneH) / 2} className="sl-futuretext" textAnchor="middle">
+                not shown yet
+              </text>
+            ) : null}
+          </g>
+        ) : null}
+        {props.showLines
+          ? props.lines.map((l) => {
+              const x1 = toX(l.t1);
+              const x2 = toX(l.t2);
+              const y1 = toY(l.p1);
+              const y2 = toY(l.p2);
+              if (x1 === null || x2 === null || y1 === null || y2 === null) return null;
+              const on = selected === l.id;
+              return (
+                <g key={l.id}>
+                  <line x1={x1} y1={y1} x2={x2} y2={y2} className={on ? "sl-line sl-line-on" : "sl-line"} />
+                  <line
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    className="sl-linehit"
+                    style={{ pointerEvents: props.tool === "none" ? "stroke" : "none" }}
+                    onPointerDown={(e) => {
+                      if (e.shiftKey) return;
+                      e.stopPropagation();
+                      e.preventDefault();
+                      const { x, y } = local(e);
+                      const at = fromXY(x, y);
+                      setSelected(l.id);
+                      if (at) {
+                        drag.current = { id: l.id, from: at, orig: l };
+                        wrap.current?.setPointerCapture(e.pointerId);
+                      }
+                    }}
+                  />
+                  {on ? (
+                    <g
+                      className="sl-linex"
+                      style={{ pointerEvents: "all" }}
+                      transform={`translate(${(x1 + x2) / 2 + 12}, ${(y1 + y2) / 2 - 12})`}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        props.onLines(props.lines.filter((x) => x.id !== l.id));
+                        setSelected(null);
+                      }}
+                    >
+                      <circle r={10} />
+                      <text textAnchor="middle" dy="4">
+                        ✕
+                      </text>
+                    </g>
+                  ) : null}
+                </g>
+              );
+            })
+          : null}
+        {pending && hover
+          ? (() => {
+              const x1 = toX(pending.t);
+              const x2 = toX(hover.t);
+              const y1 = toY(pending.p);
+              const y2 = toY(hover.p);
+              return x1 !== null && x2 !== null && y1 !== null && y2 !== null ? <line x1={x1} y1={y1} x2={x2} y2={y2} className="sl-line sl-line-on" strokeDasharray="4 4" /> : null;
+            })()
+          : null}
+        {rulerView ? (
+          <g>
+            <rect
+              x={Math.min(rulerView.ax, rulerView.bx)}
+              y={Math.min(rulerView.ay, rulerView.by)}
+              width={Math.abs(rulerView.bx - rulerView.ax)}
+              height={Math.abs(rulerView.by - rulerView.ay)}
+              className={rulerView.up ? "sl-ruler sl-ruler-up" : "sl-ruler sl-ruler-down"}
+            />
+            <line x1={rulerView.ax} y1={rulerView.ay} x2={rulerView.bx} y2={rulerView.by} className="sl-rulerline" />
+            <g transform={`translate(${Math.min(Math.max(rulerView.bx, 80), paneW - 80)}, ${Math.max(18, rulerView.by + (rulerView.up ? -14 : 24))})`}>
+              <rect x={-78} y={-14} width={156} height={22} rx={6} className="sl-rulertag" />
+              <text textAnchor="middle" dy="2" className="sl-rulertext">
+                {rulerView.text}
+              </text>
+            </g>
+          </g>
+        ) : null}
+      </svg>
+    </div>
+  );
+}

@@ -383,6 +383,7 @@ export function TempoApp() {
             <a href="/tempo" aria-current="page">
               Tempo
             </a>
+            <a href="/slide">Slide</a>
             <a href="/cheat-sheet">Cheat sheet</a>
           </nav>
         </div>

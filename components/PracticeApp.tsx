@@ -1065,6 +1065,7 @@ export function PracticeApp() {
               Practice
             </a>
             <a href="/tempo">Tempo</a>
+            <a href="/slide">Slide</a>
             <a href="/cheat-sheet">Cheat sheet</a>
           </nav>
           <button type="button" className="theme" aria-pressed={theme === "dark"} onClick={() => toggle(setTheme)}>

@@ -224,6 +224,9 @@ export function App({
             <a href="/tempo" role="tab" aria-selected={false}>
               Tempo
             </a>
+            <a href="/slide" role="tab" aria-selected={false}>
+              Slide
+            </a>
             <a href="/cheat-sheet" role="tab" aria-selected={false}>
               Cheat sheet
             </a>

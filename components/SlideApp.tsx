@@ -457,6 +457,7 @@ export function SlideApp() {
         </section>
 
         <aside className="sl-panel">
+          {slotNow?.status === "done" && !slotNow.actions ? null : (
           <div className="sl-acct">
             <div>
               <span>Account</span>
@@ -473,15 +474,30 @@ export function SlideApp() {
               </b>
             </div>
           </div>
+          )}
 
           {game.done && result ? (
             <div className="sl-result">
               <h3>{longDate(day.date)}</h3>
-              <p className={result.pl >= 0 ? "sl-big sl-up" : "sl-big sl-down"}>
-                {signed(result.pl)} <small>{pctText(result.pct)}</small>
-              </p>
-              <p className="sl-small">{result.pct >= 1 ? "Hit your 1% goal." : result.trades ? "Below your 1% goal." : "No trades this day."} Anything still held was sold at the close.</p>
-              <TradeList trades={result.state.trades} start={day.start} />
+              {slotNow?.status === "done" && !slotNow.actions ? (
+                <>
+                  {/* Finished before trades were saved with the day: show the recorded result, not a replay. */}
+                  <p className={(slotNow.pl ?? 0) >= 0 ? "sl-big sl-up" : "sl-big sl-down"}>
+                    {signed(slotNow.pl ?? 0)} <small>{pctText(slotNow.pct ?? 0)}</small>
+                  </p>
+                  <p className="sl-small">
+                    {slotNow.trades ?? 0} trade{slotNow.trades === 1 ? "" : "s"}. This day was played before the game saved each day&apos;s trades, so they can&apos;t be drawn on the chart. Days you finish from now on keep them. You can still write the journal and mark the chart.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className={result.pl >= 0 ? "sl-big sl-up" : "sl-big sl-down"}>
+                    {signed(result.pl)} <small>{pctText(result.pct)}</small>
+                  </p>
+                  <p className="sl-small">{result.pct >= 1 ? "Hit your 1% goal." : result.trades ? "Below your 1% goal." : "No trades this day."} Anything still held was sold at the close.</p>
+                  <TradeList trades={result.state.trades} start={day.start} />
+                </>
+              )}
               <p className="sl-small">Account now {usd(career.balance)}.</p>
               <button type="button" className="sl-primary" onClick={backToWeek}>
                 {week && weekDone(week) ? "See the week's report" : "Back to the week"}

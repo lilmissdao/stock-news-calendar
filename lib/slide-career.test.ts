@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { currentWeek, dealWeek, finishDay, monthSummaries, newCareer, playing, skipDay, startDay, weekDone, weekSummary } from "./slide-career";
+import { currentWeek, dealWeek, swapDay, finishDay, monthSummaries, newCareer, playing, skipDay, startDay, weekDone, weekSummary } from "./slide-career";
 
 const dates = Array.from({ length: 30 }, (_, i) => `2026-01-${String(i + 1).padStart(2, "0")}`);
 let seed = 1;
@@ -46,4 +46,18 @@ assert.equal(months.length, 1);
 assert.ok(months[0].complete);
 assert.equal(months[0].endBalance, 30600);
 assert.equal(months[0].pl, 600);
+// Swapping a day gives one not dealt before, ready to play.
+{
+  const before = new Set(c.weeks.flatMap((x) => x.days.map((d) => d.date)));
+  let d = dealWeek(c, dates, rng);
+  const k = d.weeks.length - 1;
+  d = startDay(d, k, 2);
+  const old = d.weeks[k].days[2].date;
+  d = swapDay(d, k, 2, dates, rng);
+  const now = d.weeks[k].days[2];
+  assert.notEqual(now.date, old);
+  assert.equal(now.status, "new");
+  assert.ok(!before.has(now.date));
+  assert.equal(new Set(d.weeks[k].days.map((x) => x.date)).size, 5);
+}
 console.log("slide career ok");

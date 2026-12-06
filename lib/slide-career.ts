@@ -48,6 +48,17 @@ export const playing = (career: Career): { week: number; slot: number } | null =
 function setSlot(career: Career, week: number, slot: number, fn: (d: DaySlot) => DaySlot): Career {
   return { ...career, weeks: career.weeks.map((w, i) => (i !== week ? w : { ...w, days: w.days.map((d, j) => (j === slot ? fn(d) : d)) })) };
 }
+/** Swaps one unfinished day for another random day not dealt before (falls back to any other day). */
+export function swapDay(career: Career, week: number, slot: number, dates: string[], rng: () => number = Math.random): Career {
+  const used = new Set(career.weeks.flatMap((w) => w.days.map((d) => d.date)));
+  const current = career.weeks[week]?.days[slot]?.date;
+  const thisWeek = new Set(career.weeks[week]?.days.map((d) => d.date));
+  const fresh = dates.filter((d) => !used.has(d));
+  const pool = fresh.length ? fresh : dates.filter((d) => d !== current && !thisWeek.has(d));
+  if (!pool.length) return career;
+  const date = pool[Math.floor(rng() * pool.length)];
+  return setSlot(career, week, slot, () => ({ date, status: "new" }));
+}
 export const startDay = (career: Career, week: number, slot: number): Career => setSlot(career, week, slot, (d) => ({ ...d, status: "playing", startBalance: career.balance }));
 export const skipDay = (career: Career, week: number, slot: number): Career => setSlot(career, week, slot, (d) => ({ date: d.date, status: "skipped", finishedAt: Date.now() }));
 export function finishDay(career: Career, week: number, slot: number, endBalance: number, trades: number): Career {

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { SlideChart, type DrawnLine, type SlideCandle, type SlideLevel, type SlideMark, type Tool } from "@/components/SlideChart";
 import { clock } from "@/lib/practice-path";
 import { bars, candles, finish, minutesIn, replay, SYMS, volumes, type Action, type Order, type SlideDay, type Sym } from "@/lib/slide";
-import { currentWeek, dealWeek, finishDay, monthSummaries, newCareer, playing, skipDay, startDay, weekDone, weekSummary, START_BALANCE, type Career, type DaySlot, type Summary } from "@/lib/slide-career";
+import { currentWeek, dealWeek, swapDay, finishDay, monthSummaries, newCareer, playing, skipDay, startDay, weekDone, weekSummary, START_BALANCE, type Career, type DaySlot, type Summary } from "@/lib/slide-career";
 
 const GAME_KEY = "snc-slide-game:v2";
 const CAREER_KEY = "snc-slide-career:v1";
@@ -174,6 +174,16 @@ export function SlideApp() {
     setCareer(skipDay(career, week, slot));
     if (game && game.week === week && game.slot === slot) setGame(null);
   };
+  /** Swap a day that isn't finished for another random day. */
+  const swapSlot = (slot: number) => {
+    if (!career || !days) return;
+    const week = career.weeks.length - 1;
+    const d = career.weeks[week].days[slot];
+    if (d.status === "playing" && !window.confirm("Swap this day for a different one? This day's trades are dropped.")) return;
+    setCareer(swapDay(career, week, slot, days.map((x) => x.date)));
+    if (game && game.week === week && game.slot === slot) setGame(null);
+    resetTools();
+  };
   const backToWeek = () => {
     setGame(null);
     resetTools();
@@ -241,7 +251,7 @@ export function SlideApp() {
   if (error) return <Shell><p className="sl-msg">{error}</p></Shell>;
   if (!days || !career) return <Shell><p className="sl-msg">Loading real price history…</p></Shell>;
   const week = currentWeek(career);
-  const strip = week ? <WeekStrip week={week} career={career} openSlot={game && !game.done ? game.slot : null} onPlay={playSlot} onSkip={skipSlot} /> : null;
+  const strip = week ? <WeekStrip week={week} career={career} openSlot={game && !game.done ? game.slot : null} onPlay={playSlot} onSkip={skipSlot} onSwap={swapSlot} /> : null;
   const reports = <Reports career={career} onReset={resetAccount} />;
   if (!day || !game || !state || !chart)
     return (
@@ -533,7 +543,7 @@ export function SlideApp() {
   );
 }
 
-function WeekStrip({ week, career, openSlot, onPlay, onSkip }: { week: { n: number; days: DaySlot[] }; career: Career; openSlot: number | null; onPlay: (slot: number) => void; onSkip: (slot: number) => void }) {
+function WeekStrip({ week, career, openSlot, onPlay, onSkip, onSwap }: { week: { n: number; days: DaySlot[] }; career: Career; openSlot: number | null; onPlay: (slot: number) => void; onSkip: (slot: number) => void; onSwap: (slot: number) => void }) {
   const now = playing(career);
   return (
     <div className="sl-week">
@@ -559,7 +569,13 @@ function WeekStrip({ week, career, openSlot, onPlay, onSkip }: { week: { n: numb
               ) : (
                 <>
                   <small>{d.status === "playing" ? "In progress" : "Date hidden"}</small>
-                  {openSlot === i ? null : (
+                  {openSlot === i ? (
+                    <span className="sl-slotbtns">
+                      <button type="button" className="text-btn" onClick={() => onSwap(i)} title="Swap for a different random day">
+                        ↻ New day
+                      </button>
+                    </span>
+                  ) : (
                     <span className="sl-slotbtns">
                       <button type="button" className="sl-buy" disabled={busy} onClick={() => onPlay(i)} title={busy ? "Finish or skip the day in progress first" : undefined}>
                         {d.status === "playing" ? "Resume" : "Play"}
@@ -569,6 +585,9 @@ function WeekStrip({ week, career, openSlot, onPlay, onSkip }: { week: { n: numb
                           Skip
                         </button>
                       ) : null}
+                      <button type="button" className="text-btn" disabled={busy} onClick={() => onSwap(i)} title="Swap for a different random day">
+                        ↻
+                      </button>
                     </span>
                   )}
                 </>

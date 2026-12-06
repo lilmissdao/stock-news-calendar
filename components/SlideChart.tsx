@@ -140,13 +140,37 @@ export function SlideChart(props: Props) {
     volRef.current?.applyOptions({ visible: props.showVolume });
   }, [ready, props.showVolume]);
 
-  // Fit the whole day when the day, timeframe or symbol changes.
+  // Bars about 12px wide, like a trading app, instead of squeezing the whole day in. On a new day, timeframe or
+  // symbol the view opens on the latest candles with some empty room to the right for what comes next.
+  const BAR_PX = 12;
+  const AHEAD = 10;
+  const fitTo = (shown: number) => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const bars = Math.max(20, chart.timeScale().width() / BAR_PX);
+    const to = Math.max(shown + AHEAD, bars - 2);
+    chart.timeScale().setVisibleLogicalRange({ from: to - bars, to });
+    chart.priceScale("right").applyOptions({ autoScale: true });
+  };
+  useEffect(() => {
+    if (!ready) return;
+    fitTo(props.candles.length);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, props.fitKey]);
+  // As the slider reveals more, keep the newest candle on screen (scrolling, not squeezing); sliding back leaves
+  // the view where it is unless the newest candle is off to the left.
   useEffect(() => {
     const chart = chartRef.current;
     if (!ready || !chart) return;
-    chart.timeScale().setVisibleLogicalRange({ from: -1, to: props.slots.length + 1 });
-    chart.priceScale("right").applyOptions({ autoScale: true });
-  }, [ready, props.fitKey, props.slots.length]);
+    const range = chart.timeScale().getVisibleLogicalRange();
+    if (!range) return;
+    const last = props.candles.length - 1;
+    const width = range.to - range.from;
+    if (last > range.to - 3 || last < range.from) {
+      const to = Math.max(last + AHEAD, width - 2);
+      chart.timeScale().setVisibleLogicalRange({ from: to - width, to });
+    }
+  }, [ready, props.candles.length]);
 
   // Price lines: reference levels (faint) and working orders.
   useEffect(() => {

@@ -3,23 +3,44 @@
  * % (and rough $) on what each habit cost or gained. Summed up for any set of days (a week, a month, all).
  */
 
+/** In the order a trade happens. Kept to a few words so they can be ticked at a glance. */
 export const CHECKS = [
-  { id: "wait", label: "Waited for confirmation to enter" },
-  { id: "nopanic", label: "No panic selling or in & out" },
-  { id: "ride", label: "Held until the candle closed" },
-  { id: "stop", label: "Set a stop in case I was wrong" },
-  { id: "reversal", label: "Got out fast when it reversed" },
-  { id: "target", label: "Took profit at my target" },
-  { id: "patience", label: "No revenge trades" },
-  { id: "limit", label: "Respected my daily loss limit" },
+  { id: "wait", label: "Waited for setup", short: "Setup", hint: "Didn't jump in before it confirmed" },
+  { id: "ride", label: "Let candle close", short: "Candle", hint: "Didn't react mid-candle or panic in & out" },
+  { id: "stop", label: "Cut losers fast", short: "Cut", hint: "Stop set, out quickly when it reversed" },
+  { id: "target", label: "Took target", short: "Target", hint: "Sold at the plan, not greedy" },
+  { id: "patience", label: "No revenge", short: "Revenge", hint: "No forced trade after a loss" },
+  { id: "limit", label: "Under daily limit", short: "Limit", hint: "Stopped at the day's loss limit" },
 ] as const;
 export type CheckId = (typeof CHECKS)[number]["id"];
-export const checkLabel = (id: string) => CHECKS.find((c) => c.id === id)?.label ?? id;
+/** Older habits folded into the merged ones. */
+const MERGED: Record<string, string> = { nopanic: "ride", reversal: "stop" };
+const KNOWN = new Set<string>(CHECKS.map((c) => c.id));
+export const checkLabel = (id: string) => CHECKS.find((c) => c.id === id)?.label ?? "Pick a cause";
+export const checkShort = (id: string) => CHECKS.find((c) => c.id === id)?.short ?? "?";
 
 /** A measured spot on the chart: from where you acted to where you should have, and whether it cost or gained. */
 export type JournalMark = { id: string; item: string; sym: "TQQQ" | "SQQQ"; t1: number; p1: number; t2: number; p2: number; effect: "cost" | "gain" };
 export type Journal = { notes: string; checks: Partial<Record<string, "yes" | "no">>; marks: JournalMark[] };
 export const emptyJournal = (): Journal => ({ notes: "", checks: {}, marks: [] });
+
+/**
+ * Brings a journal saved with older habits up to the current ones: merged habits take a "no" if any of them was a
+ * "no"; marks on merged habits move over; marks on removed habits wait for a new cause (item "").
+ */
+export function normalizeJournal(j: Journal): Journal {
+  const checks: Journal["checks"] = {};
+  for (const [id, v] of Object.entries(j.checks)) {
+    const to = MERGED[id] ?? id;
+    if (!KNOWN.has(to) || !v) continue;
+    checks[to] = checks[to] === "no" || v === "no" ? "no" : "yes";
+  }
+  const marks = j.marks.map((m) => {
+    const to = MERGED[m.item] ?? m.item;
+    return to === m.item && (KNOWN.has(to) || to === "") ? m : { ...m, item: KNOWN.has(to) ? to : "" };
+  });
+  return { ...j, checks, marks };
+}
 
 /** Size of a mark as a percent of the starting price, always positive; `effect` gives the sign. */
 export const markPct = (m: JournalMark) => Math.abs(m.p2 / m.p1 - 1) * 100;
@@ -30,15 +51,17 @@ export type JournalDay = { journal?: Journal; startBalance?: number; date: strin
 export type CheckRow = { id: string; label: string; yes: number; no: number; followed: number | null; cost: number; gain: number; costUsd: number; gainUsd: number; marks: number };
 
 /**
- * Totals for each habit over some days. Dollar amounts are rough: the mark's % times the day's starting balance, so
+ * Totals for each habit over some days. Every mark has one main cause, so nothing is counted twice. Dollar amounts are rough: the mark's % times the day's starting balance, so
  * what it would be with the whole account in the trade.
  */
 export function journalReport(days: JournalDay[]): { rows: CheckRow[]; journaled: number; netPct: number; netUsd: number } {
   const rows: CheckRow[] = CHECKS.map((c) => ({ id: c.id, label: c.label, yes: 0, no: 0, followed: null, cost: 0, gain: 0, costUsd: 0, gainUsd: 0, marks: 0 }));
   let journaled = 0;
+  let netPct = 0;
+  let netUsd = 0;
   for (const day of days) {
-    const j = day.journal;
-    if (!j) continue;
+    if (!day.journal) continue;
+    const j = normalizeJournal(day.journal);
     if (j.notes.trim() || Object.keys(j.checks).length || j.marks.length) journaled += 1;
     for (const row of rows) {
       const v = j.checks[row.id];
@@ -46,10 +69,13 @@ export function journalReport(days: JournalDay[]): { rows: CheckRow[]; journaled
       if (v === "no") row.no += 1;
     }
     for (const m of j.marks) {
-      const row = rows.find((r) => r.id === m.item);
-      if (!row) continue;
       const pct = markPct(m);
       const usd = (pct / 100) * (day.startBalance ?? 0);
+      // Each mark counts once in the total, whether or not it has a cause yet.
+      netPct += m.effect === "gain" ? pct : -pct;
+      netUsd += m.effect === "gain" ? usd : -usd;
+      const row = rows.find((r) => r.id === m.item);
+      if (!row) continue;
       row.marks += 1;
       if (m.effect === "gain") {
         row.gain += pct;
@@ -61,10 +87,5 @@ export function journalReport(days: JournalDay[]): { rows: CheckRow[]; journaled
     }
   }
   for (const row of rows) row.followed = row.yes + row.no ? (row.yes / (row.yes + row.no)) * 100 : null;
-  return {
-    rows,
-    journaled,
-    netPct: rows.reduce((acc, r) => acc + r.gain - r.cost, 0),
-    netUsd: rows.reduce((acc, r) => acc + r.gainUsd - r.costUsd, 0),
-  };
+  return { rows, journaled, netPct, netUsd };
 }

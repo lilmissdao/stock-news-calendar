@@ -2248,3 +2248,19 @@ text.qz-mark-120 { fill: #d0607a; }
 .sl-notelist summary { cursor: pointer; font-weight: 700; }
 .sl-noteitem { border-bottom: 1px solid var(--line); padding: 8px 0; font-size: 14px; }
 .sl-noteitem p { margin: 4px 0 0; white-space: pre-wrap; }
+/* Journal: one mark = one move with one main cause */
+.sl-hnum { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--line); color: var(--ink-soft); font-size: 11px; font-weight: 700; margin-right: 6px; }
+.sl-checks td.sl-dim { color: var(--ink-soft); }
+.sl-checks td.sl-up, .sl-checks td.sl-down { font-weight: 700; font-variant-numeric: tabular-nums; }
+.sl-mistakes { margin-top: 14px; display: grid; gap: 8px; }
+.sl-mhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sl-mlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sl-mlist li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; }
+.sl-mlist li.sl-mnew { border-color: var(--accent); }
+button.sl-markchip { border: 0; color: #fff; padding: 3px 10px; cursor: pointer; }
+.sl-mcause { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; flex: 1; }
+.sl-mask { font-size: 12px; font-weight: 700; color: var(--accent); margin-right: 2px; }
+.sl-cause { border: 1px solid var(--line); background: transparent; color: var(--ink-soft); font: inherit; font-size: 12px; border-radius: 999px; padding: 2px 9px; cursor: pointer; }
+.sl-cause-on { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 700; }
+.sl-mx { border: 0; background: transparent; color: var(--ink-soft); cursor: pointer; font-size: 13px; margin-left: auto; }
+.sl-mnet { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }

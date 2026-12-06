@@ -13,8 +13,8 @@ const PREFS_KEY = "snc-slide-prefs:v1";
 
 /** The day being played: which week and slot of the account it is. */
 type Game = { date: string; week: number; slot: number; cursor: number; actions: Action[]; lines: Record<Sym, DrawnLine[]>; balance: number; done: boolean };
-type Prefs = { tf: 1 | 5 | 15; show: { lines: boolean; prev: boolean; today: boolean; pre: boolean; volume: boolean; marks: boolean } };
-const DEFAULT_PREFS: Prefs = { tf: 1, show: { lines: true, prev: true, today: true, pre: false, volume: true, marks: true } };
+type Prefs = { tf: 1 | 5 | 15; show: { lines: boolean; prev: boolean; today: boolean; pre: boolean; volume: boolean; marks: boolean; trades: boolean; otherTrades: boolean } };
+const DEFAULT_PREFS: Prefs = { tf: 1, show: { lines: true, prev: true, today: true, pre: false, volume: true, marks: true, trades: true, otherTrades: true } };
 /** Short names for journal marks on the chart. */
 const SHORT: Record<string, string> = { wait: "Wait", nopanic: "Panic", ride: "Ride", patience: "Patience", stop: "Stop", target: "Target", size: "Size", side: "Side", chop: "Chop", limit: "Limit" };
 
@@ -264,13 +264,16 @@ export function SlideApp() {
   const marks = useMemo<SlideMark[]>(() => {
     if (!day || !state) return [];
     return state.fills
-      .filter((f) => f.sym === sym)
+      .filter((f) => (f.sym === sym ? prefs.show.trades : prefs.show.otherTrades))
       .map((f) => {
         // A market order fills at the last shown close, so it marks the last shown candle.
         const minute = f.kind === "market" ? Math.max(0, f.minute - 1) : f.minute;
-        return { time: day.start + Math.floor(minute / tf) * tf * 60, side: f.side, text: `${f.side === "buy" ? "B" : "S"} ${f.shares} @ ${f.price.toFixed(2)}` };
+        const time = day.start + Math.floor(minute / tf) * tf * 60;
+        const what = `${f.side === "buy" ? "B" : "S"} ${f.shares} @ ${f.price.toFixed(2)}`;
+        // This chart's trades sit at their exact price; the other symbol's show at their time, labeled with the symbol.
+        return f.sym === sym ? { time, side: f.side, text: what, price: f.price } : { time, side: f.side, text: `${f.sym} ${what}`, other: true };
       });
-  }, [day, state, sym, tf]);
+  }, [day, state, sym, tf, prefs.show.trades, prefs.show.otherTrades]);
 
   if (error) return <Shell><p className="sl-msg">{error}</p></Shell>;
   if (!days || !career) return <Shell><p className="sl-msg">Loading real price history…</p></Shell>;
@@ -362,6 +365,8 @@ export function SlideApp() {
                 ["today", "Today H/L"],
                 ["pre", "Pre-mkt"],
                 ["volume", "Volume"],
+                ["trades", "My trades"],
+                ["otherTrades", "Other side"],
                 ["marks", "Journal marks"],
               ] as const
             ).map(([k, label]) => (

@@ -6,7 +6,8 @@ import { clock } from "@/lib/practice-path";
 
 export type SlideCandle = { time: number; o: number; h: number; l: number; c: number; v?: number };
 export type SlideLevel = { price: number; title: string; kind: "level" | "buy" | "sell" | "stop"; /** Working orders: shows a ✕ tag to cancel. */ id?: string };
-export type SlideMark = { time: number; side: "buy" | "sell"; text: string };
+/** A fill on the chart. With `price` it sits exactly at that price; `other` marks a trade in the other symbol. */
+export type SlideMark = { time: number; side: "buy" | "sell"; text: string; price?: number; other?: boolean };
 export type DrawnLine = { id: string; t1: number; p1: number; t2: number; p2: number };
 export type Tool = "none" | "line" | "ruler" | "mark";
 /** A journal mark drawn on the chart: a measured box labeled with what it cost or gained. */
@@ -211,13 +212,13 @@ export function SlideChart(props: Props) {
   useEffect(() => {
     if (!ready || !markRef.current) return;
     const markers: SeriesMarker<Time>[] = props.marks
-      .map((m) => ({
-        time: m.time as UTCTimestamp,
-        position: m.side === "buy" ? ("belowBar" as const) : ("aboveBar" as const),
-        shape: m.side === "buy" ? ("arrowUp" as const) : ("arrowDown" as const),
-        color: m.side === "buy" ? "#3d8bd9" : "#e3a33a",
-        text: m.text,
-      }))
+      .map((m): SeriesMarker<Time> => {
+        const color = m.other ? (m.side === "buy" ? "#8a6fe0" : "#c9a227") : m.side === "buy" ? "#3d8bd9" : "#e3a33a";
+        if (m.other) return { time: m.time as UTCTimestamp, position: m.side === "buy" ? "belowBar" : "aboveBar", shape: "circle", color, text: m.text };
+        if (m.price !== undefined)
+          return { time: m.time as UTCTimestamp, position: m.side === "buy" ? "atPriceBottom" : "atPriceTop", price: m.price, shape: m.side === "buy" ? "arrowUp" : "arrowDown", color, text: m.text };
+        return { time: m.time as UTCTimestamp, position: m.side === "buy" ? "belowBar" : "aboveBar", shape: m.side === "buy" ? "arrowUp" : "arrowDown", color, text: m.text };
+      })
       .sort((a, b) => (a.time as number) - (b.time as number));
     markRef.current.setMarkers(markers);
   }, [ready, props.marks]);

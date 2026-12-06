@@ -2211,3 +2211,40 @@ text.qz-mark-120 { fill: #d0607a; }
 .sl-otagx text { fill: var(--bg); font-size: 10px; }
 .sl-warn { display: block; color: var(--down); font-size: 12px; margin-top: 2px; }
 .sl-warn .text-btn { font-size: 12px; padding: 2px 8px; min-height: 0; }
+/* Slide: journal marks on the chart */
+.sl-note > rect { stroke-width: 1.5; stroke-dasharray: 5 3; }
+.sl-note > line { stroke-width: 1; stroke-dasharray: 2 3; }
+.sl-note-cost > rect { fill: color-mix(in srgb, var(--down) 12%, transparent); stroke: var(--down); }
+.sl-note-cost > line { stroke: var(--down); }
+.sl-note-gain > rect { fill: color-mix(in srgb, var(--up) 12%, transparent); stroke: var(--up); }
+.sl-note-gain > line { stroke: var(--up); }
+.sl-note .sl-notetag { stroke: none; stroke-dasharray: none; }
+.sl-note-cost .sl-notetag { fill: var(--down); }
+.sl-note-gain .sl-notetag { fill: var(--up); }
+.sl-note text { fill: #fff; font-size: 11px; font-weight: 700; }
+/* Slide: journal */
+.sl-journal { margin-top: 18px; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; }
+.sl-journal h3 { margin: 0; font-size: 16px; }
+.sl-notes { width: 100%; min-height: 110px; resize: vertical; font: inherit; font-size: 14px; line-height: 1.5; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); box-sizing: border-box; }
+.sl-marking { margin: 0; color: var(--accent); font-weight: 700; }
+.sl-checks { width: 100%; border-collapse: collapse; font-size: 14px; }
+.sl-checks th { text-align: left; font-size: 12px; color: var(--ink-soft); font-weight: 600; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.sl-checks td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.sl-checks th:nth-child(2), .sl-checks th:nth-child(3), .sl-checks td:nth-child(2), .sl-checks td:nth-child(3) { text-align: center; width: 48px; }
+.sl-yn { width: 30px; height: 30px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--bg); color: #fff; font-weight: 800; font-size: 15px; cursor: pointer; }
+.sl-yn-yes[aria-pressed="true"] { background: var(--up); border-color: var(--up); }
+.sl-yn-no[aria-pressed="true"] { background: var(--down); border-color: var(--down); }
+.sl-marks { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sl-markchip { display: inline-flex; border-radius: 999px; overflow: hidden; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sl-markchip button { border: 0; background: transparent; color: #fff; font: inherit; padding: 3px 8px; cursor: pointer; }
+.sl-markchip-cost { background: var(--down); }
+.sl-markchip-gain { background: var(--up); }
+.sl-markbtn { border: 1px dashed var(--line); background: transparent; color: var(--ink-soft); font: inherit; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.sl-markbtn-on { border-color: var(--accent); color: var(--accent); border-style: solid; }
+.sl-scope { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; margin-bottom: 6px; }
+.sl-scope select { font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-elev); color: var(--ink); }
+.sl-jtable tfoot td { font-weight: 700; border-bottom: 0; }
+.sl-notelist { margin-top: 8px; max-width: 900px; }
+.sl-notelist summary { cursor: pointer; font-weight: 700; }
+.sl-noteitem { border-bottom: 1px solid var(--line); padding: 8px 0; font-size: 14px; }
+.sl-noteitem p { margin: 4px 0 0; white-space: pre-wrap; }

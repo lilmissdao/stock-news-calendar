@@ -3,6 +3,9 @@
  * order, any skipped) and months of 4 weeks.
  */
 
+import type { Journal } from "./slide-journal";
+import type { Action } from "./slide";
+
 export const START_BALANCE = 30000;
 export const DAYS_PER_WEEK = 5;
 export const WEEKS_PER_MONTH = 4;
@@ -17,6 +20,10 @@ export type DaySlot = {
   pct?: number;
   trades?: number;
   finishedAt?: number;
+  /** Notes, checklist and chart marks for the day. */
+  journal?: Journal;
+  /** What was played, kept so a finished day can be reviewed on its chart. */
+  actions?: Action[];
 };
 export type Week = { n: number; days: DaySlot[]; startBalance: number; dealtAt: number };
 export type Career = { start: number; balance: number; weeks: Week[] };
@@ -61,10 +68,11 @@ export function swapDay(career: Career, week: number, slot: number, dates: strin
 }
 export const startDay = (career: Career, week: number, slot: number): Career => setSlot(career, week, slot, (d) => ({ ...d, status: "playing", startBalance: career.balance }));
 export const skipDay = (career: Career, week: number, slot: number): Career => setSlot(career, week, slot, (d) => ({ date: d.date, status: "skipped", finishedAt: Date.now() }));
-export function finishDay(career: Career, week: number, slot: number, endBalance: number, trades: number): Career {
+export const setJournal = (career: Career, week: number, slot: number, journal: Journal): Career => setSlot(career, week, slot, (d) => ({ ...d, journal }));
+export function finishDay(career: Career, week: number, slot: number, endBalance: number, trades: number, actions?: Action[]): Career {
   const next = setSlot(career, week, slot, (d) => {
     const start = d.startBalance ?? career.balance;
-    return { ...d, status: "done", startBalance: start, endBalance: r2(endBalance), pl: r2(endBalance - start), pct: (endBalance / start - 1) * 100, trades, finishedAt: Date.now() };
+    return { ...d, actions, status: "done", startBalance: start, endBalance: r2(endBalance), pl: r2(endBalance - start), pct: (endBalance / start - 1) * 100, trades, finishedAt: Date.now() };
   });
   return { ...next, balance: r2(endBalance) };
 }

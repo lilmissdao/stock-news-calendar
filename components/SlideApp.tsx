@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { SlideChart, type DrawnLine, type SlideCandle, type SlideLevel, type SlideMark, type Tool } from "@/components/SlideChart";
+import { SlideChart, type ChartNote, type DrawnLine, type SlideCandle, type SlideLevel, type SlideMark, type Tool } from "@/components/SlideChart";
 import { clock } from "@/lib/practice-path";
 import { bars, candles, finish, minutesIn, replay, SYMS, volumes, type Action, type Order, type SlideDay, type Sym } from "@/lib/slide";
-import { currentWeek, dealWeek, swapDay, finishDay, monthSummaries, newCareer, playing, skipDay, startDay, weekDone, weekSummary, START_BALANCE, type Career, type DaySlot, type Summary } from "@/lib/slide-career";
+import { CHECKS, emptyJournal, journalReport, markPct, type Journal, type JournalDay } from "@/lib/slide-journal";
+import { setJournal, currentWeek, dealWeek, swapDay, finishDay, monthSummaries, newCareer, playing, skipDay, startDay, weekDone, weekSummary, START_BALANCE, type Career, type DaySlot, type Summary } from "@/lib/slide-career";
 
 const GAME_KEY = "snc-slide-game:v2";
 const CAREER_KEY = "snc-slide-career:v1";
@@ -12,8 +13,10 @@ const PREFS_KEY = "snc-slide-prefs:v1";
 
 /** The day being played: which week and slot of the account it is. */
 type Game = { date: string; week: number; slot: number; cursor: number; actions: Action[]; lines: Record<Sym, DrawnLine[]>; balance: number; done: boolean };
-type Prefs = { tf: 1 | 5 | 15; show: { lines: boolean; prev: boolean; today: boolean; pre: boolean; volume: boolean } };
-const DEFAULT_PREFS: Prefs = { tf: 1, show: { lines: true, prev: true, today: true, pre: false, volume: true } };
+type Prefs = { tf: 1 | 5 | 15; show: { lines: boolean; prev: boolean; today: boolean; pre: boolean; volume: boolean; marks: boolean } };
+const DEFAULT_PREFS: Prefs = { tf: 1, show: { lines: true, prev: true, today: true, pre: false, volume: true, marks: true } };
+/** Short names for journal marks on the chart. */
+const SHORT: Record<string, string> = { wait: "Wait", nopanic: "Panic", ride: "Ride", patience: "Patience", stop: "Stop", target: "Target", size: "Size", side: "Side", chop: "Chop", limit: "Limit" };
 
 const load = <T,>(key: string, fallback: T): T => {
   try {
@@ -49,6 +52,8 @@ export function SlideApp() {
   const [tool, setTool] = useState<Tool>("none");
   const [form, setForm] = useState({ buyLimit: "", buyStop: "", sellLimit: "", sellStop: "" });
   const [note, setNote] = useState<string | null>(null);
+  /** The checklist row being measured with the Mark tool. */
+  const [markItem, setMarkItem] = useState<string | null>(null);
   /** The order ticket opened by clicking a price on the chart. */
   const [pick, setPick] = useState<{ price: number; x: number; y: number } | null>(null);
 
@@ -121,7 +126,7 @@ export function SlideApp() {
   useEffect(() => {
     if (!day || !game || game.done || game.cursor < n) return;
     const end = finish(day, game.actions, game.balance);
-    setCareer((c) => (c ? finishDay(c, game.week, game.slot, end.state.equity, end.trades) : c));
+    setCareer((c) => (c ? finishDay(c, game.week, game.slot, end.state.equity, end.trades, game.actions) : c));
     update((g) => ({ ...g, done: true }));
   }, [day, game, n, update]);
 
@@ -192,6 +197,16 @@ export function SlideApp() {
     if (game && game.week === week && game.slot === slot) setGame(null);
     resetTools();
   };
+  /** Open a finished day again: the whole day on the chart with its trades, to review it and fill in the journal. */
+  const reviewSlot = (slot: number) => {
+    if (!career || !days) return;
+    const week = career.weeks.length - 1;
+    const d = career.weeks[week].days[slot];
+    const data = days.find((x) => x.date === d.date);
+    if (!data || d.status !== "done") return;
+    setGame({ ...newGame(d.date, week, slot, d.startBalance ?? career.balance), actions: d.actions ?? [], cursor: minutesIn(data), done: true });
+    resetTools();
+  };
   const backToWeek = () => {
     setGame(null);
     resetTools();
@@ -260,8 +275,13 @@ export function SlideApp() {
   if (error) return <Shell><p className="sl-msg">{error}</p></Shell>;
   if (!days || !career) return <Shell><p className="sl-msg">Loading real price history…</p></Shell>;
   const week = currentWeek(career);
-  const strip = week ? <WeekStrip week={week} career={career} openSlot={game && !game.done ? game.slot : null} onPlay={playSlot} onSkip={skipSlot} onSwap={swapSlot} /> : null;
+  const strip = week ? <WeekStrip week={week} career={career} openSlot={game ? game.slot : null} onPlay={playSlot} onSkip={skipSlot} onSwap={swapSlot} onReview={reviewSlot} /> : null;
   const reports = <Reports career={career} onReset={resetAccount} />;
+  const slotNow = game ? career.weeks[game.week]?.days[game.slot] : undefined;
+  const journal: Journal = slotNow?.journal ?? emptyJournal();
+  const saveJournal = (j: Journal) => {
+    if (game) setCareer((c) => (c ? setJournal(c, game.week, game.slot, j) : c));
+  };
   if (!day || !game || !state || !chart)
     return (
       <Shell>
@@ -342,6 +362,7 @@ export function SlideApp() {
                 ["today", "Today H/L"],
                 ["pre", "Pre-mkt"],
                 ["volume", "Volume"],
+                ["marks", "Journal marks"],
               ] as const
             ).map(([k, label]) => (
               <label key={k} className="sl-toggle">
@@ -357,6 +378,12 @@ export function SlideApp() {
           <SlideChart
             onPriceClick={(p, x, y) => (game.done ? null : setPick({ price: p, x, y }))}
             onCancel={cancel}
+            notes={prefs.show.marks ? journal.marks.filter((m) => m.sym === sym).map<ChartNote>((m) => ({ ...m, label: SHORT[m.item] ?? m.item })) : []}
+            onMark={(m) => {
+              if (!markItem) return;
+              saveJournal({ ...journal, marks: [...journal.marks, { id: `m${Date.now()}`, item: markItem, sym, ...m, effect: journal.checks[markItem] === "yes" ? "gain" : "cost" }] });
+              setMarkItem(null);
+            }}
             candles={chart.shown}
             slots={chart.slots}
             start={day.start}
@@ -369,8 +396,12 @@ export function SlideApp() {
             showLines={prefs.show.lines}
             tool={tool}
             onLines={(lines) => update((g) => ({ ...g, lines: { ...g.lines, [sym]: lines } }))}
-            onToolDone={() => setTool("none")}
-            fitKey={`${day.date}:${tf}:${sym}`}
+            onToolDone={() => {
+              setTool("none");
+              setMarkItem(null);
+            }}
+            fitKey={`${day.date}:${tf}:${sym}:${game.done ? "review" : "play"}`}
+            focus={game.done && state.fills.length ? day.start + Math.max(0, state.fills[0].minute - 1) * 60 : null}
           />
           {pick ? (
             <ChartTicket
@@ -406,6 +437,18 @@ export function SlideApp() {
             </button>
           </div>
           <p className="sl-small">← → step a minute · Shift for 5 · sliding back undoes trades after that point</p>
+          <JournalPanel
+            journal={journal}
+            startBalance={slotNow?.startBalance ?? game.balance}
+            marking={markItem}
+            onChange={saveJournal}
+            onMark={(item) => {
+              setMarkItem(item);
+              setTool("mark");
+              // The chart sits above the journal: bring it into view to drag the mark on it.
+              document.querySelector(".sl-chartbox")?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }}
+          />
         </section>
 
         <aside className="sl-panel">
@@ -581,7 +624,7 @@ export function SlideApp() {
   );
 }
 
-function WeekStrip({ week, career, openSlot, onPlay, onSkip, onSwap }: { week: { n: number; days: DaySlot[] }; career: Career; openSlot: number | null; onPlay: (slot: number) => void; onSkip: (slot: number) => void; onSwap: (slot: number) => void }) {
+function WeekStrip({ week, career, openSlot, onPlay, onSkip, onSwap, onReview }: { week: { n: number; days: DaySlot[] }; career: Career; openSlot: number | null; onPlay: (slot: number) => void; onSkip: (slot: number) => void; onSwap: (slot: number) => void; onReview: (slot: number) => void }) {
   const now = playing(career);
   return (
     <div className="sl-week">
@@ -601,6 +644,13 @@ function WeekStrip({ week, career, openSlot, onPlay, onSkip, onSwap }: { week: {
                     {signed(d.pl ?? 0)} {pctText(d.pct ?? 0)}
                   </span>
                   <small>{longDate(d.date)}</small>
+                  {openSlot === i ? null : (
+                    <span className="sl-slotbtns">
+                      <button type="button" className="text-btn" disabled={busy} onClick={() => onReview(i)} title="Look at the day again and fill in the journal">
+                        Review{d.journal ? "" : " · journal"}
+                      </button>
+                    </span>
+                  )}
                 </>
               ) : d.status === "skipped" ? (
                 <small>Skipped</small>
@@ -700,12 +750,14 @@ function WeekReport({ week, career, onNext }: { week: { n: number; days: DaySlot
     <section className="sl-report">
       <h3>Week {week.n} report</h3>
       <SummaryGrid s={s} />
+      <JournalTable days={week.days} />
       {monthJustEnded ? (
         <>
           <h3>
             Month {month.month} report <small>(weeks {month.weeks[0]}–{month.weeks[month.weeks.length - 1]})</small>
           </h3>
           <SummaryGrid s={month} />
+          <JournalTable days={career.weeks.filter((w) => month.weeks.includes(w.n)).flatMap((w) => w.days)} />
         </>
       ) : null}
       <button type="button" className="sl-primary" onClick={onNext}>
@@ -802,6 +854,7 @@ function Reports({ career, onReset }: { career: Career; onReset: () => void }) {
           </tbody>
         </table>
       </div>
+      <JournalReports career={career} />
       <button type="button" className="text-btn sl-reset" onClick={onReset}>
         Reset account to {usd(START_BALANCE)}
       </button>
@@ -874,6 +927,181 @@ function ChartTicket({ sym, price, now, held, otherHeld, x, y, onClose, onPlace 
         Every order here fires when {sym} {below ? "falls" : "rises"} to {price.toFixed(2)}, from the next candle on. Cancel any time with ✕.
       </p>
     </div>
+  );
+}
+
+/** Per-day journal: free notes, the yes/no habit checklist, and chart marks that put a % on each habit. */
+function JournalPanel({ journal, startBalance, marking, onChange, onMark }: { journal: Journal; startBalance: number; marking: string | null; onChange: (j: Journal) => void; onMark: (item: string) => void }) {
+  const [notes, setNotes] = useState(journal.notes);
+  useEffect(() => setNotes(journal.notes), [journal.notes]);
+  const setCheck = (id: string, v: "yes" | "no") => {
+    const checks = { ...journal.checks };
+    if (checks[id] === v) delete checks[id];
+    else checks[id] = v;
+    onChange({ ...journal, checks });
+  };
+  return (
+    <section className="sl-journal">
+      <h3>Journal</h3>
+      <textarea
+        className="sl-notes"
+        placeholder="What did you do right? What would you do differently? Anything you noticed about this day…"
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        onBlur={() => notes !== journal.notes && onChange({ ...journal, notes })}
+      />
+      {marking ? <p className="sl-hint sl-marking">Drag on the chart from where you acted to where you should have. Esc cancels.</p> : null}
+      <div className="sl-tablewrap">
+        <table className="sl-checks">
+          <thead>
+            <tr>
+              <th>Did I…</th>
+              <th>Yes</th>
+              <th>No</th>
+              <th>Cost / gained (chart marks)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {CHECKS.map((c) => {
+              const marks = journal.marks.filter((m) => m.item === c.id);
+              return (
+                <tr key={c.id}>
+                  <td>{c.label}</td>
+                  {(["yes", "no"] as const).map((v) => (
+                    <td key={v}>
+                      <button type="button" className={`sl-yn sl-yn-${v}`} aria-pressed={journal.checks[c.id] === v} aria-label={`${c.label}: ${v}`} onClick={() => setCheck(c.id, v)}>
+                        {journal.checks[c.id] === v ? (v === "yes" ? "✓" : "✗") : ""}
+                      </button>
+                    </td>
+                  ))}
+                  <td>
+                    <div className="sl-marks">
+                      {marks.map((m) => {
+                        const pct = markPct(m);
+                        return (
+                          <span key={m.id} className={`sl-markchip sl-markchip-${m.effect}`}>
+                            <button
+                              type="button"
+                              title="Switch between cost and gained"
+                              onClick={() => onChange({ ...journal, marks: journal.marks.map((x) => (x.id === m.id ? { ...x, effect: x.effect === "cost" ? "gain" : "cost" } : x)) })}
+                            >
+                              {m.effect === "cost" ? "cost" : "gained"} {pct.toFixed(2)}% ≈ ${Math.round((pct / 100) * startBalance).toLocaleString("en-US")}
+                            </button>
+                            <button type="button" aria-label="Remove mark" onClick={() => onChange({ ...journal, marks: journal.marks.filter((x) => x.id !== m.id) })}>
+                              ✕
+                            </button>
+                          </span>
+                        );
+                      })}
+                      <button type="button" className={marking === c.id ? "sl-markbtn sl-markbtn-on" : "sl-markbtn"} onClick={() => onMark(c.id)} title="Measure on the chart what this cost or gained you">
+                        📏 Mark
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="sl-small">Click a box again to clear it. A mark is the % between the two points you drag; ≈$ is that % of the day's starting balance (as if all in). Click a mark to switch cost / gained.</p>
+    </section>
+  );
+}
+
+const pct1 = (v: number | null) => (v === null ? "—" : `${Math.round(v)}%`);
+const usd0 = (v: number) => `$${Math.round(v).toLocaleString("en-US")}`;
+
+/** The habit table for a set of days: how often each was followed and what the marks say it cost or gained. */
+function JournalTable({ days }: { days: JournalDay[] }) {
+  const r = journalReport(days);
+  if (!r.journaled) return <p className="sl-small">No journal entries for these days yet.</p>;
+  return (
+    <div className="sl-tablewrap">
+      <table className="sl-table sl-jtable">
+        <thead>
+          <tr>
+            <th>Habit</th>
+            <th>Yes</th>
+            <th>No</th>
+            <th>Followed</th>
+            <th>Cost</th>
+            <th>Gained</th>
+          </tr>
+        </thead>
+        <tbody>
+          {r.rows.map((row) => (
+            <tr key={row.id}>
+              <td>{row.label}</td>
+              <td>{row.yes}</td>
+              <td>{row.no}</td>
+              <td className={row.followed === null ? "" : row.followed >= 80 ? "sl-up" : row.followed < 50 ? "sl-down" : ""}>{pct1(row.followed)}</td>
+              <td className={row.cost ? "sl-down" : ""}>{row.cost ? `−${row.cost.toFixed(2)}% · ${usd0(row.costUsd)}` : "—"}</td>
+              <td className={row.gain ? "sl-up" : ""}>{row.gain ? `+${row.gain.toFixed(2)}% · ${usd0(row.gainUsd)}` : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colSpan={4}>
+              {r.journaled} day{r.journaled === 1 ? "" : "s"} journaled · net from marks
+            </td>
+            <td colSpan={2} className={r.netPct >= 0 ? "sl-up" : "sl-down"}>
+              {r.netPct >= 0 ? "+" : "−"}
+              {Math.abs(r.netPct).toFixed(2)}% · {r.netUsd >= 0 ? "+" : "−"}
+              {usd0(Math.abs(r.netUsd))}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
+/** Journal report for all time, a month, or a week, with the notes written for those days. */
+function JournalReports({ career }: { career: Career }) {
+  const [scope, setScope] = useState("all");
+  const months = monthSummaries(career);
+  const weeks = scope === "all" ? career.weeks : scope.startsWith("m") ? career.weeks.filter((w) => months[Number(scope.slice(1)) - 1]?.weeks.includes(w.n)) : career.weeks.filter((w) => w.n === Number(scope.slice(1)));
+  const days = weeks.flatMap((w) => w.days.map((d, i) => ({ ...d, week: w.n, slot: i }))).filter((d) => d.status === "done");
+  const noted = days.filter((d) => d.journal?.notes.trim());
+  return (
+    <>
+      <h3>Journal report</h3>
+      <label className="sl-scope">
+        Show{" "}
+        <select value={scope} onChange={(e) => setScope(e.target.value)}>
+          <option value="all">All time</option>
+          {months.map((m) => (
+            <option key={`m${m.month}`} value={`m${m.month}`}>
+              Month {m.month}
+            </option>
+          ))}
+          {[...career.weeks].reverse().map((w) => (
+            <option key={`w${w.n}`} value={`w${w.n}`}>
+              Week {w.n}
+            </option>
+          ))}
+        </select>
+      </label>
+      <JournalTable days={days} />
+      {noted.length ? (
+        <details className="sl-notelist">
+          <summary>Notes ({noted.length})</summary>
+          {noted.map((d) => (
+            <div key={`${d.week}-${d.slot}`} className="sl-noteitem">
+              <b>
+                Week {d.week} · Day {d.slot + 1} · {longDate(d.date)}
+              </b>{" "}
+              <span className={(d.pl ?? 0) >= 0 ? "sl-up" : "sl-down"}>
+                {signed(d.pl ?? 0)} {pctText(d.pct ?? 0)}
+              </span>
+              <p>{d.journal?.notes}</p>
+            </div>
+          ))}
+        </details>
+      ) : null}
+    </>
   );
 }
 

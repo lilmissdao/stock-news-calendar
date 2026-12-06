@@ -7,6 +7,7 @@
  *   npx tsx scripts/build-practice-full.ts                 add any trading days since the last one in the file
  *   npx tsx scripts/build-practice-full.ts YYYY-MM-DD ...  add these days
  *   npx tsx scripts/build-practice-full.ts --random 40     add 40 random trading days from the last 6 months
+ *   npx tsx scripts/build-practice-full.ts --random 100 --months 24   ... from the last 24 months
  * Days already in the file are kept as they are and in the same order, so saved games (which store a day by its
  * position) still point at the same day. New days go after them.
  *
@@ -91,7 +92,9 @@ async function main() {
   const previous = JSON.parse(await readFile(path, "utf8")) as { days: { date: string }[] };
   const have = new Set(previous.days.map((day) => day.date));
   const now = Date.now();
-  const daily = await bars("1Day", new Date(now - 200 * 24 * 3600 * 1000).toISOString(), new Date(now - 20 * 60 * 1000).toISOString());
+  const monthsAt = process.argv.indexOf("--months");
+  const months = monthsAt >= 0 ? Math.max(1, Number(process.argv[monthsAt + 1] ?? 6)) : 6;
+  const daily = await bars("1Day", new Date(now - (months * 31 + 20) * 24 * 3600 * 1000).toISOString(), new Date(now - 20 * 60 * 1000).toISOString());
   const tradingDays = daily.TQQQ.map((bar) => et(bar.t).date);
   const args = process.argv.slice(2);
   const asked = args.filter((arg) => /^\d{4}-\d{2}-\d{2}$/.test(arg));
@@ -99,8 +102,8 @@ async function main() {
   let dates: string[];
   if (randomAt >= 0) {
     const count = Number(args[randomAt + 1] ?? 40);
-    const sixMonthsAgo = new Date(now - 183 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-    const pool = tradingDays.filter((date, i) => i >= 1 && date >= sixMonthsAgo && !have.has(date));
+    const since = new Date(now - months * 30.5 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+    const pool = tradingDays.filter((date, i) => i >= 1 && date >= since && !have.has(date));
     for (let i = pool.length - 1; i > 0; i -= 1) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];

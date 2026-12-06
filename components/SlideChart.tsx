@@ -8,7 +8,9 @@ export type SlideCandle = { time: number; o: number; h: number; l: number; c: nu
 export type SlideLevel = { price: number; title: string; kind: "level" | "buy" | "sell" | "stop"; /** Working orders: shows a ✕ tag to cancel. */ id?: string };
 export type SlideMark = { time: number; side: "buy" | "sell"; text: string };
 export type DrawnLine = { id: string; t1: number; p1: number; t2: number; p2: number };
-export type Tool = "none" | "line" | "ruler";
+export type Tool = "none" | "line" | "ruler" | "mark";
+/** A journal mark drawn on the chart: a measured box labeled with what it cost or gained. */
+export type ChartNote = { id: string; t1: number; p1: number; t2: number; p2: number; effect: "cost" | "gain"; label: string };
 
 type Props = {
   candles: SlideCandle[];
@@ -30,8 +32,13 @@ type Props = {
   /** A plain click on the chart (no drag): the price there and where it was clicked inside the chart box. */
   onPriceClick?: (price: number, x: number, y: number) => void;
   onCancel?: (id: string) => void;
+  /** Journal marks to draw, and the callback when a new one is dragged out with the Mark tool. */
+  notes?: ChartNote[];
+  onMark?: (m: { t1: number; p1: number; t2: number; p2: number }) => void;
   /** Changes when the view should refit (new day, new timeframe, new symbol). */
   fitKey: string;
+  /** When set (reviewing a finished day), open the view around this time instead of on the latest candles. */
+  focus?: number | null;
 };
 
 type Pt = { t: number; p: number };
@@ -159,6 +166,14 @@ export function SlideChart(props: Props) {
   };
   useEffect(() => {
     if (!ready) return;
+    const chart = chartRef.current;
+    if (chart && props.focus != null) {
+      const bars = Math.max(20, chart.timeScale().width() / BAR_PX);
+      const at = (props.focus - props.start) / props.step;
+      chart.timeScale().setVisibleLogicalRange({ from: at - bars * 0.3, to: at + bars * 0.7 });
+      chart.priceScale("right").applyOptions({ autoScale: true });
+      return;
+    }
     fitTo(props.candles.length);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, props.fitKey]);
@@ -166,7 +181,8 @@ export function SlideChart(props: Props) {
   // the view where it is unless the newest candle is off to the left.
   useEffect(() => {
     const chart = chartRef.current;
-    if (!ready || !chart) return;
+    // Reviewing a finished day: stay where the review opened (on the first trade).
+    if (!ready || !chart || props.focus != null) return;
     const range = chart.timeScale().getVisibleLogicalRange();
     if (!range) return;
     const last = props.candles.length - 1;
@@ -267,7 +283,7 @@ export function SlideChart(props: Props) {
     if (x > paneW || y > paneH) return;
     const at = fromXY(x, y);
     if (!at) return;
-    if (e.shiftKey || props.tool === "ruler") {
+    if (e.shiftKey || props.tool === "ruler" || props.tool === "mark") {
       e.stopPropagation();
       e.preventDefault();
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -315,7 +331,12 @@ export function SlideChart(props: Props) {
         if (at) props.onPriceClick(Math.round(at.p * 100) / 100, x, y);
       }
     }
-    if (ruler?.live) {
+    if (ruler?.live && props.tool === "mark") {
+      // The Mark tool saves the measured span to the journal instead of leaving a ruler on screen.
+      if (ruler.a.p !== ruler.b.p) props.onMark?.({ t1: ruler.a.t, p1: ruler.a.p, t2: ruler.b.t, p2: ruler.b.p });
+      setRuler(null);
+      props.onToolDone();
+    } else if (ruler?.live) {
       setRuler({ ...ruler, live: false });
       if (props.tool === "ruler") props.onToolDone();
     }
@@ -453,6 +474,28 @@ export function SlideChart(props: Props) {
               </g>
             );
           })}
+        {(props.notes ?? []).map((m) => {
+          const x1 = toX(m.t1);
+          const x2 = toX(m.t2);
+          const y1 = toY(m.p1);
+          const y2 = toY(m.p2);
+          if (x1 === null || x2 === null || y1 === null || y2 === null) return null;
+          const pct = Math.abs(m.p2 / m.p1 - 1) * 100;
+          const text = `${m.label} ${m.effect === "cost" ? "−" : "+"}${pct.toFixed(2)}%`;
+          const w = text.length * 6.4 + 14;
+          return (
+            <g key={m.id} className={`sl-note sl-note-${m.effect}`}>
+              <rect x={Math.min(x1, x2)} y={Math.min(y1, y2)} width={Math.max(2, Math.abs(x2 - x1))} height={Math.max(2, Math.abs(y2 - y1))} />
+              <line x1={x1} y1={y1} x2={x2} y2={y2} />
+              <g transform={`translate(${Math.min(Math.max(x1, 4), paneW - w - 4)}, ${Math.max(4, Math.min(y1, y2) - 22)})`}>
+                <rect className="sl-notetag" width={w} height={18} rx={4} />
+                <text x={7} y={13}>
+                  {text}
+                </text>
+              </g>
+            </g>
+          );
+        })}
         {rulerView ? (
           <g>
             <rect

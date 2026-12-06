@@ -49,6 +49,8 @@ export function SlideApp() {
   const [tool, setTool] = useState<Tool>("none");
   const [form, setForm] = useState({ buyLimit: "", buyStop: "", sellLimit: "", sellStop: "" });
   const [note, setNote] = useState<string | null>(null);
+  /** The order ticket opened by clicking a price on the chart. */
+  const [pick, setPick] = useState<{ price: number; x: number; y: number } | null>(null);
 
   // Load the real days, the account and the day in progress saved on this device.
   useEffect(() => {
@@ -232,7 +234,7 @@ export function SlideApp() {
       if (o.sym !== sym || o.price === undefined) continue;
       const kind = o.side === "buy" ? "buy" : o.kind === "stop" ? "stop" : "sell";
       const title = o.side === "buy" ? `Buy ${o.kind} ${Math.round((o.fraction ?? 1) * 100)}%` : `Sell ${o.kind}`;
-      out.push({ price: o.price, title, kind });
+      out.push({ price: o.price, title, kind, id: o.id });
     }
     return out;
   }, [day, state, chart, sym, prefs.show, game]);
@@ -344,7 +346,10 @@ export function SlideApp() {
             {tool === "ruler" ? <span className="sl-hint">Drag on the chart to measure.</span> : null}
             {tool === "none" ? <span className="sl-hint">Shift+drag to measure · click a line to move or delete it</span> : null}
           </div>
+          <div className="sl-chartbox">
           <SlideChart
+            onPriceClick={(p, x, y) => (game.done ? null : setPick({ price: p, x, y }))}
+            onCancel={cancel}
             candles={chart.shown}
             slots={chart.slots}
             start={day.start}
@@ -360,6 +365,22 @@ export function SlideApp() {
             onToolDone={() => setTool("none")}
             fitKey={`${day.date}:${tf}:${sym}`}
           />
+          {pick ? (
+            <ChartTicket
+              sym={sym}
+              price={pick.price}
+              now={price}
+              held={held}
+              x={pick.x}
+              y={pick.y}
+              onClose={() => setPick(null)}
+              onPlace={(order) => {
+                place(order);
+                setPick(null);
+              }}
+            />
+          ) : null}
+          </div>
           <div className="sl-slider">
             <button type="button" className="sl-step" onClick={() => moveTo(cursor - 1)} disabled={game.done || cursor <= 0} aria-label="Back one minute">
               ◀
@@ -768,6 +789,54 @@ function Reports({ career, onReset }: { career: Career; onReset: () => void }) {
         Reset account to {usd(START_BALANCE)}
       </button>
     </section>
+  );
+}
+
+/** Ticket opened by clicking a price on the chart: limit or stop orders at that price, working from the next candle. */
+function ChartTicket({ sym, price, now, held, x, y, onClose, onPlace }: { sym: Sym; price: number; now: number; held: number; x: number; y: number; onClose: () => void; onPlace: (order: Omit<Order, "id">) => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const below = price <= now;
+  const buyKind = below ? "limit" : "stop";
+  const sellKind = below ? "stop" : "limit";
+  const pct = ((price / now - 1) * 100).toFixed(2);
+  return (
+    <div className="sl-pick" style={{ left: Math.max(8, x - 110), top: Math.max(8, y + 14) }} role="dialog" aria-label={`Order at ${price.toFixed(2)}`}>
+      <div className="sl-pickhead">
+        <b>
+          {sym} @ {price.toFixed(2)}
+        </b>
+        <small>
+          {Number(pct) >= 0 ? "+" : ""}
+          {pct}% from now
+        </small>
+        <button type="button" className="sl-x" onClick={onClose} aria-label="Close">
+          ✕
+        </button>
+      </div>
+      <div className="sl-pickrow">
+        <span>Buy {buyKind}</span>
+        {[0.5, 1].map((fraction) => (
+          <button key={fraction} type="button" className="sl-buy" onClick={() => onPlace({ sym, side: "buy", kind: buyKind, price, fraction })}>
+            {fraction * 100}%
+          </button>
+        ))}
+      </div>
+      <div className="sl-pickrow">
+        <span>Sell {sellKind}</span>
+        <button type="button" className="sl-sell" onClick={() => onPlace({ sym, side: "sell", kind: sellKind, price })}>
+          Sell all{held ? ` ${held}` : ""}
+        </button>
+      </div>
+      <p className="sl-small">
+        {below ? "Buys if it dips to this price; sells if it falls to it." : "Buys if it breaks up to this price; sells if it rises to it."} Works from the next candle. Cancel any time with ✕.
+      </p>
+    </div>
   );
 }
 

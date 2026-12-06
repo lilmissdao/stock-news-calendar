@@ -2191,3 +2191,21 @@ text.qz-mark-120 { fill: #d0607a; }
 .sl-acctline { font-size: 16px; margin: 0 0 10px; font-variant-numeric: tabular-nums; }
 .sl-history h3 { margin-top: 14px; }
 .sl-reset { margin-top: 14px; }
+/* Slide: click-to-order ticket and order tags on the chart */
+.sl-chartbox { position: relative; }
+.sl-pick { position: absolute; z-index: 10; width: 240px; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 10px; display: grid; gap: 8px; }
+.sl-pickhead { display: flex; align-items: center; gap: 8px; }
+.sl-pickhead b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.sl-pickhead small { color: var(--ink-soft); font-size: 12px; margin-right: auto; }
+.sl-pickrow { display: flex; gap: 6px; align-items: center; }
+.sl-pickrow span { flex: 0 0 82px; font-size: 13px; font-weight: 600; }
+.sl-pickrow button { flex: 1; min-height: 34px; }
+.sl-pick .sl-small { margin: 0; font-size: 12px; }
+.sl-otag rect { fill: var(--bg-elev); stroke-width: 1.5; }
+.sl-otag text { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sl-otag-buy rect { stroke: #3d8bd9; } .sl-otag-buy > text { fill: #3d8bd9; }
+.sl-otag-sell rect { stroke: var(--up); } .sl-otag-sell > text { fill: var(--up); }
+.sl-otag-stop rect { stroke: var(--down); } .sl-otag-stop > text { fill: var(--down); }
+.sl-otagx { cursor: pointer; }
+.sl-otagx circle { fill: var(--ink); }
+.sl-otagx text { fill: var(--bg); font-size: 10px; }

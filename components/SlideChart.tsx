@@ -5,7 +5,7 @@ import type { IChartApi, IPriceLine, ISeriesApi, ISeriesMarkersPluginApi, Series
 import { clock } from "@/lib/practice-path";
 
 export type SlideCandle = { time: number; o: number; h: number; l: number; c: number; v?: number };
-export type SlideLevel = { price: number; title: string; kind: "level" | "buy" | "sell" | "stop" };
+export type SlideLevel = { price: number; title: string; kind: "level" | "buy" | "sell" | "stop"; /** Working orders: shows a ✕ tag to cancel. */ id?: string };
 export type SlideMark = { time: number; side: "buy" | "sell"; text: string };
 export type DrawnLine = { id: string; t1: number; p1: number; t2: number; p2: number };
 export type Tool = "none" | "line" | "ruler";
@@ -27,6 +27,9 @@ type Props = {
   tool: Tool;
   onLines: (lines: DrawnLine[]) => void;
   onToolDone: () => void;
+  /** A plain click on the chart (no drag): the price there and where it was clicked inside the chart box. */
+  onPriceClick?: (price: number, x: number, y: number) => void;
+  onCancel?: (id: string) => void;
   /** Changes when the view should refit (new day, new timeframe, new symbol). */
   fitKey: string;
 };
@@ -61,6 +64,8 @@ export function SlideChart(props: Props) {
   const [ruler, setRuler] = useState<{ a: Pt; b: Pt; live: boolean } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const drag = useRef<{ id: string; from: Pt; orig: DrawnLine } | null>(null);
+  /** Where a plain press started, to tell a click (opens the order ticket) from a drag (pans the chart). */
+  const press = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     let chart: IChartApi | null = null;
@@ -183,7 +188,7 @@ export function SlideChart(props: Props) {
     priceLines.current = props.levels.map((lv) =>
       lv.kind === "level"
         ? series.createPriceLine({ price: lv.price, color: fade(soft, 0.5), lineWidth: 1, lineStyle: 1, axisLabelVisible: false, title: lv.title })
-        : series.createPriceLine({ price: lv.price, color: colors[lv.kind], lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: lv.title }),
+        : series.createPriceLine({ price: lv.price, color: colors[lv.kind], lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: lv.id ? "" : lv.title }),
     );
   }, [ready, props.levels]);
 
@@ -283,6 +288,7 @@ export function SlideChart(props: Props) {
       return;
     }
     if (ruler && !ruler.live) setRuler(null);
+    press.current = { x, y };
     // Clicking off a line deselects it (a click on a line selects it again right after this).
     setSelected(null);
   };
@@ -299,7 +305,16 @@ export function SlideChart(props: Props) {
       props.onLines(props.lines.map((l) => (l.id === d.id ? { ...l, t1: d.orig.t1 + dt, t2: d.orig.t2 + dt, p1: d.orig.p1 + dp, p2: d.orig.p2 + dp } : l)));
     }
   };
-  const onUp = () => {
+  const onUp = (e: React.PointerEvent) => {
+    const start = press.current;
+    press.current = null;
+    if (start && !drag.current && props.onPriceClick) {
+      const { x, y } = local(e);
+      if (Math.hypot(x - start.x, y - start.y) < 5) {
+        const at = fromXY(x, y);
+        if (at) props.onPriceClick(Math.round(at.p * 100) / 100, x, y);
+      }
+    }
     if (ruler?.live) {
       setRuler({ ...ruler, live: false });
       if (props.tool === "ruler") props.onToolDone();
@@ -363,6 +378,7 @@ export function SlideChart(props: Props) {
                     style={{ pointerEvents: props.tool === "none" ? "stroke" : "none" }}
                     onPointerDown={(e) => {
                       if (e.shiftKey) return;
+                      press.current = null;
                       e.stopPropagation();
                       e.preventDefault();
                       const { x, y } = local(e);
@@ -405,6 +421,38 @@ export function SlideChart(props: Props) {
               return x1 !== null && x2 !== null && y1 !== null && y2 !== null ? <line x1={x1} y1={y1} x2={x2} y2={y2} className="sl-line sl-line-on" strokeDasharray="4 4" /> : null;
             })()
           : null}
+        {props.levels
+          .filter((lv) => lv.id && props.onCancel)
+          .map((lv) => {
+            const y = toY(lv.price);
+            if (y === null || y < 0 || y > paneH) return null;
+            const label = `${lv.title} ${lv.price.toFixed(2)}`;
+            const w = label.length * 6.6 + 34;
+            return (
+              <g key={lv.id} transform={`translate(${paneW - w - 6}, ${y - 11})`} className={`sl-otag sl-otag-${lv.kind}`}>
+                <rect width={w} height={22} rx={5} />
+                <text x={8} y={15}>
+                  {label}
+                </text>
+                <g
+                  className="sl-otagx"
+                  style={{ pointerEvents: "all" }}
+                  transform={`translate(${w - 13}, 11)`}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    press.current = null;
+                    props.onCancel?.(lv.id as string);
+                  }}
+                >
+                  <circle r={9} />
+                  <text textAnchor="middle" dy="4">
+                    ✕
+                  </text>
+                </g>
+              </g>
+            );
+          })}
         {rulerView ? (
           <g>
             <rect

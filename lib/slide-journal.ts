@@ -4,16 +4,14 @@
  */
 
 export const CHECKS = [
-  { id: "wait", label: "Waited until sure before getting in" },
-  { id: "nopanic", label: "No panic selling / jumping in & out" },
-  { id: "ride", label: "Rode it & waited for the candle to close" },
-  { id: "patience", label: "Patience, no revenge trade" },
-  { id: "stop", label: "Set my stop right away" },
-  { id: "target", label: "Took profit at my target (not greedy)" },
-  { id: "size", label: "Used my planned size (50% / 100%)" },
-  { id: "side", label: "Traded with the trend (right side, TQQQ vs SQQQ)" },
-  { id: "chop", label: "Sat out the chop" },
-  { id: "limit", label: "Stopped at my daily loss limit" },
+  { id: "wait", label: "Waited for confirmation to enter" },
+  { id: "nopanic", label: "No panic selling or in & out" },
+  { id: "ride", label: "Held until the candle closed" },
+  { id: "stop", label: "Set a stop in case I was wrong" },
+  { id: "reversal", label: "Got out fast when it reversed" },
+  { id: "target", label: "Took profit at my target" },
+  { id: "patience", label: "No revenge trades" },
+  { id: "limit", label: "Respected my daily loss limit" },
 ] as const;
 export type CheckId = (typeof CHECKS)[number]["id"];
 export const checkLabel = (id: string) => CHECKS.find((c) => c.id === id)?.label ?? id;

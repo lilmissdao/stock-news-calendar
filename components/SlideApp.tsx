@@ -976,7 +976,7 @@ function JournalPanel({ journal, startBalance, marking, onChange, onMark }: { jo
         <table className="sl-checks">
           <thead>
             <tr>
-              <th>Did I…</th>
+              <th>Habit</th>
               <th>Yes</th>
               <th>No</th>
               <th>Cost / gained (chart marks)</th>

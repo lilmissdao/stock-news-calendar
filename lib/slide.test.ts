@@ -85,4 +85,19 @@ const sell = (at: number, kind: "market" | "limit" | "stop", price?: number, id 
   assert.equal(c[0].c, 9.6);
   assert.equal(c[0].h, 10.6);
 }
+// Sell SQQQ when TQQQ falls to 9.8 (set on the TQQQ chart while holding SQQQ).
+{
+  const acts: Action[] = [
+    { at: 0, type: "place", order: { id: "q", sym: "SQQQ", side: "buy", kind: "market", fraction: 1 } },
+    { at: 0, type: "place", order: { id: "x", sym: "SQQQ", side: "sell", kind: "stop", price: 9.8, trigger: "TQQQ" } },
+  ];
+  const st = replay(day, acts, 5, 1000);
+  const out = st.fills.find((f) => f.side === "sell");
+  assert.equal(out?.minute, 2, "fires in the minute TQQQ reaches 9.8");
+  assert.equal(st.shares.SQQQ, 0);
+  // TQQQ fell 10.4 -> 9.8 (-5.8%) from that minute's open, so SQQQ is about +5.8% from its open, inside its bar.
+  const bar = s[2];
+  assert.ok(out!.price >= bar[2] && out!.price <= bar[1]);
+  assert.ok(out!.price > bar[0]);
+}
 console.log("slide ok");

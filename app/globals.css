@@ -2209,3 +2209,5 @@ text.qz-mark-120 { fill: #d0607a; }
 .sl-otagx { cursor: pointer; }
 .sl-otagx circle { fill: var(--ink); }
 .sl-otagx text { fill: var(--bg); font-size: 10px; }
+.sl-warn { display: block; color: var(--down); font-size: 12px; margin-top: 2px; }
+.sl-warn .text-btn { font-size: 12px; padding: 2px 8px; min-height: 0; }

@@ -143,6 +143,12 @@ export function SlideApp() {
     if (!game || game.done) return;
     update((g) => ({ ...g, actions: [...g.actions, { at: g.cursor, type: "place", order: { ...order, id: newId() } }] }));
   };
+  /** A sell order set on the chart of a symbol not held: make it sell the other one when this chart hits the price. */
+  const retarget = (order: Order) =>
+    update((g) => ({
+      ...g,
+      actions: g.actions.map((a) => (a.type === "place" && a.order.id === order.id ? { ...a, order: { ...a.order, sym: order.sym === "TQQQ" ? "SQQQ" : "TQQQ", trigger: order.sym } } : a)),
+    }));
   const cancel = (id: string) => update((g) => ({ ...g, actions: [...g.actions, { at: g.cursor, type: "cancel", id }] }));
   const priced = (field: keyof typeof form) => {
     const v = Number(form[field].replace(/[$,\s]/g, ""));
@@ -231,9 +237,10 @@ export function SlideApp() {
       out.push({ price: Math.max(...seen.map((b) => b.h)), title: "Today high", kind: "level" }, { price: Math.min(...seen.map((b) => b.l)), title: "Today low", kind: "level" });
     }
     for (const o of state.open) {
-      if (o.sym !== sym || o.price === undefined) continue;
+      if ((o.trigger ?? o.sym) !== sym || o.price === undefined) continue;
       const kind = o.side === "buy" ? "buy" : o.kind === "stop" ? "stop" : "sell";
-      const title = o.side === "buy" ? `Buy ${o.kind} ${Math.round((o.fraction ?? 1) * 100)}%` : `Sell ${o.kind}`;
+      const other = o.trigger && o.trigger !== o.sym ? ` ${o.sym}` : "";
+      const title = o.side === "buy" ? `Buy${other} ${o.kind} ${Math.round((o.fraction ?? 1) * 100)}%` : `Sell${other} ${o.kind}`;
       out.push({ price: o.price, title, kind, id: o.id });
     }
     return out;
@@ -371,6 +378,7 @@ export function SlideApp() {
               price={pick.price}
               now={price}
               held={held}
+              otherHeld={state.shares[sym === "TQQQ" ? "SQQQ" : "TQQQ"]}
               x={pick.x}
               y={pick.y}
               onClose={() => setPick(null)}
@@ -521,8 +529,17 @@ export function SlideApp() {
                 {state.open.map((o) => (
                   <p key={o.id} className="sl-order">
                     <span>
-                      <b>{o.sym}</b> {o.side} {o.kind} {o.price?.toFixed(2)}
+                      <b>{o.sym}</b> {o.side} {o.kind} {o.trigger && o.trigger !== o.sym ? `when ${o.trigger} hits ` : ""}
+                      {o.price?.toFixed(2)}
                       {o.side === "buy" ? ` · ${Math.round((o.fraction ?? 1) * 100)}%` : " · all"}
+                      {o.side === "sell" && !o.trigger && !state.shares[o.sym] && state.shares[o.sym === "TQQQ" ? "SQQQ" : "TQQQ"] ? (
+                        <span className="sl-warn">
+                          You hold no {o.sym}, so this sells nothing.{" "}
+                          <button type="button" className="text-btn" onClick={() => retarget(o)}>
+                            Make it sell {o.sym === "TQQQ" ? "SQQQ" : "TQQQ"}
+                          </button>
+                        </span>
+                      ) : null}
                     </span>
                     <button type="button" className="sl-x" onClick={() => cancel(o.id)} aria-label="Cancel order">
                       ✕
@@ -793,7 +810,8 @@ function Reports({ career, onReset }: { career: Career; onReset: () => void }) {
 }
 
 /** Ticket opened by clicking a price on the chart: limit or stop orders at that price, working from the next candle. */
-function ChartTicket({ sym, price, now, held, x, y, onClose, onPlace }: { sym: Sym; price: number; now: number; held: number; x: number; y: number; onClose: () => void; onPlace: (order: Omit<Order, "id">) => void }) {
+function ChartTicket({ sym, price, now, held, otherHeld, x, y, onClose, onPlace }: { sym: Sym; price: number; now: number; held: number; otherHeld: number; x: number; y: number; onClose: () => void; onPlace: (order: Omit<Order, "id">) => void }) {
+  const other: Sym = sym === "TQQQ" ? "SQQQ" : "TQQQ";
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -827,14 +845,33 @@ function ChartTicket({ sym, price, now, held, x, y, onClose, onPlace }: { sym: S
           </button>
         ))}
       </div>
+      {held > 0 || otherHeld === 0 ? (
+        <div className="sl-pickrow">
+          <span>Sell {sellKind}</span>
+          <button type="button" className="sl-sell" onClick={() => onPlace({ sym, side: "sell", kind: sellKind, price })}>
+            Sell {sym}
+            {held ? ` ${held}` : ""}
+          </button>
+        </div>
+      ) : null}
+      {otherHeld > 0 ? (
+        <div className="sl-pickrow">
+          <span>Sell {other}</span>
+          <button type="button" className="sl-sell" onClick={() => onPlace({ sym: other, trigger: sym, side: "sell", kind: sellKind, price })}>
+            Sell {other} {otherHeld}
+          </button>
+        </div>
+      ) : null}
       <div className="sl-pickrow">
-        <span>Sell {sellKind}</span>
-        <button type="button" className="sl-sell" onClick={() => onPlace({ sym, side: "sell", kind: sellKind, price })}>
-          Sell all{held ? ` ${held}` : ""}
-        </button>
+        <span>Buy {other}</span>
+        {[0.5, 1].map((fraction) => (
+          <button key={fraction} type="button" className="sl-buy sl-ghost" onClick={() => onPlace({ sym: other, trigger: sym, side: "buy", kind: buyKind, price, fraction })}>
+            {fraction * 100}%
+          </button>
+        ))}
       </div>
       <p className="sl-small">
-        {below ? "Buys if it dips to this price; sells if it falls to it." : "Buys if it breaks up to this price; sells if it rises to it."} Works from the next candle. Cancel any time with ✕.
+        Every order here fires when {sym} {below ? "falls" : "rises"} to {price.toFixed(2)}, from the next candle on. Cancel any time with ✕.
       </p>
     </div>
   );

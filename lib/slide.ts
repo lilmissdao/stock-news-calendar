@@ -29,6 +29,8 @@ export type Order = {
   price?: number;
   /** Buys: share of the whole account, 0.5 or 1. Sells always sell everything held. */
   fraction?: number;
+  /** The chart whose price triggers the order, when it isn't the symbol traded (e.g. sell SQQQ when TQQQ hits $X). */
+  trigger?: Sym;
 };
 export type Action = { at: number; type: "place"; order: Order } | { at: number; type: "cancel"; id: string };
 
@@ -67,6 +69,26 @@ export function fillPrice(order: Order, bar: Bar): number | null {
   if (order.side === "sell" && order.kind === "limit") return bar.o >= p ? bar.o : bar.h >= p ? p : null;
   if (order.side === "sell" && order.kind === "stop") return bar.o <= p ? bar.o : bar.l <= p ? p : null;
   return null;
+}
+
+/**
+ * Where an order fills on one minute, with both symbols' bars. An order watching the other chart triggers on that
+ * chart's price and fills the traded symbol at the matching point of its own minute: SQQQ moves the opposite way to
+ * TQQQ by about the same percent, so the fill is the traded symbol's open moved by the trigger's move from its open
+ * (kept inside the traded bar). A gap through the trigger price fills at the traded symbol's open.
+ */
+export function fillOn(order: Order, bars: Record<Sym, Bar>): number | null {
+  const watch = order.trigger ?? order.sym;
+  if (watch === order.sym) return fillPrice(order, bars[order.sym]);
+  const t = bars[watch];
+  const p = order.price ?? 0;
+  // Which way the trigger chart has to go: buy limit and sell stop wait for a fall, buy stop and sell limit a rise.
+  const falls = (order.side === "buy" && order.kind === "limit") || (order.side === "sell" && order.kind === "stop");
+  const traded = bars[order.sym];
+  if (falls ? t.o <= p : t.o >= p) return traded.o;
+  if (falls ? t.l > p : t.h < p) return null;
+  const mirrored = traded.o * (2 - p / t.o);
+  return Math.round(Math.min(traded.h, Math.max(traded.l, mirrored)) * 100) / 100;
 }
 
 /** Replays the day up to `cursor` revealed minutes. */
@@ -136,7 +158,7 @@ export function replay(day: SlideDay, actions: Action[], cursor: number, balance
     // Buys first, so a sell order can protect a position bought in the same minute.
     const boughtNow = new Set<Sym>();
     for (const order of [...s.open].filter((o) => o.side === "buy")) {
-      const price = fillPrice(order, bar[order.sym]);
+      const price = fillOn(order, bar);
       if (price === null) continue;
       s.open = s.open.filter((o) => o.id !== order.id);
       if (buy(order, price, m, opens)) boughtNow.add(order.sym);
@@ -144,14 +166,14 @@ export function replay(day: SlideDay, actions: Action[], cursor: number, balance
     for (const sym of SYMS) {
       if (s.shares[sym] <= 0) continue;
       const sells = s.open.filter((o) => o.sym === sym && o.side === "sell");
-      const stop = sells.find((o) => o.kind === "stop" && fillPrice(o, bar[sym]) !== null);
+      const stop = sells.find((o) => o.kind === "stop" && fillOn(o, bar) !== null);
       // Bought this minute: we can't know whether the high came after the fill, so only a stop can fill (the worse
       // case). Otherwise, when the bar touches both a stop and a limit, the stop wins (also the worse case).
-      const limit = boughtNow.has(sym) ? undefined : sells.find((o) => o.kind === "limit" && fillPrice(o, bar[sym]) !== null);
+      const limit = boughtNow.has(sym) ? undefined : sells.find((o) => o.kind === "limit" && fillOn(o, bar) !== null);
       const hit = stop ?? limit;
       if (hit) {
-        const both = Boolean(stop && sells.some((o) => o.kind === "limit" && fillPrice(o, bar[sym]) !== null));
-        sell(hit, fillPrice(hit, bar[sym]) as number, m, both ? "Limit and stop both touched in this minute: the stop counts (worst case)" : undefined);
+        const both = Boolean(stop && sells.some((o) => o.kind === "limit" && fillOn(o, bar) !== null));
+        sell(hit, fillOn(hit, bar) as number, m, both ? "Limit and stop both touched in this minute: the stop counts (worst case)" : undefined);
       }
     }
   }

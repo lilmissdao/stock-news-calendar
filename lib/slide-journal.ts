@@ -26,7 +26,8 @@ export const emptyJournal = (): Journal => ({ notes: "", checks: {}, marks: [] }
 
 /**
  * Brings a journal saved with older habits up to the current ones: merged habits take a "no" if any of them was a
- * "no"; marks on merged habits move over; marks on removed habits wait for a new cause (item "").
+ * "no"; marks on merged habits move over; marks on removed habits wait for a new habit (item ""). A mark's sign
+ * follows its habit's Yes / No.
  */
 export function normalizeJournal(j: Journal): Journal {
   const checks: Journal["checks"] = {};
@@ -37,7 +38,11 @@ export function normalizeJournal(j: Journal): Journal {
   }
   const marks = j.marks.map((m) => {
     const to = MERGED[m.item] ?? m.item;
-    return to === m.item && (KNOWN.has(to) || to === "") ? m : { ...m, item: KNOWN.has(to) ? to : "" };
+    const item = KNOWN.has(to) ? to : "";
+    // The sign follows the habit's answer: followed it (Yes) = what it saved, broke it (No) = what it cost.
+    const answer = checks[item];
+    const effect = answer === "yes" ? "gain" : answer === "no" ? "cost" : m.effect;
+    return item === m.item && effect === m.effect ? m : { ...m, item, effect };
   });
   return { ...j, checks, marks };
 }

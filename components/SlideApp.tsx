@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { SlideChart, type ChartNote, type DrawnLine, type SlideCandle, type SlideLevel, type SlideMark, type Tool } from "@/components/SlideChart";
 import { clock } from "@/lib/practice-path";
 import { bars, candles, finish, minutesIn, replay, SYMS, volumes, type Action, type Order, type SlideDay, type Sym } from "@/lib/slide";
-import { CHECKS, checkShort, emptyJournal, journalReport, markPct, markSigned, normalizeJournal, type Journal, type JournalDay } from "@/lib/slide-journal";
+import { CHECKS, checkShort, emptyJournal, journalReport, markSigned, normalizeJournal, type Journal, type JournalDay } from "@/lib/slide-journal";
 import { setJournal, currentWeek, dealWeek, swapDay, finishDay, monthSummaries, newCareer, playing, skipDay, startDay, weekDone, weekSummary, START_BALANCE, type Career, type DaySlot, type Summary } from "@/lib/slide-career";
 
 const GAME_KEY = "snc-slide-game:v2";
@@ -385,8 +385,8 @@ export function SlideApp() {
             notes={prefs.show.marks ? journal.marks.filter((m) => m.sym === sym).map<ChartNote>((m) => ({ ...m, label: checkShort(m.item) })) : []}
             onMark={(m) => {
               if (!markItem) return;
-              // New marks start as a cost with no cause; the journal asks for the one main cause next.
-              saveJournal({ ...journal, marks: [...journal.marks, { id: `m${Date.now()}`, item: "", sym, ...m, effect: "cost" }] });
+              // The sign follows the habit: Yes = saved (+), No = cost (−).
+              saveJournal({ ...journal, marks: [...journal.marks, { id: `m${Date.now()}`, item: markItem, sym, ...m, effect: journal.checks[markItem] === "yes" ? "gain" : "cost" }] });
               setMarkItem(null);
             }}
             candles={chart.shown}
@@ -447,8 +447,8 @@ export function SlideApp() {
             startBalance={slotNow?.startBalance ?? game.balance}
             marking={markItem}
             onChange={saveJournal}
-            onMark={() => {
-              setMarkItem("mark");
+            onMark={(item) => {
+              setMarkItem(item);
               setTool("mark");
               // The chart sits above the journal: bring it into view to drag the mark on it.
               document.querySelector(".sl-chartbox")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -952,7 +952,7 @@ function ChartTicket({ sym, price, now, held, otherHeld, x, y, onClose, onPlace 
 }
 
 /** Per-day journal: free notes, the yes/no habit checklist, and chart marks that put a % on each habit. */
-function JournalPanel({ journal, startBalance, marking, onChange, onMark }: { journal: Journal; startBalance: number; marking: string | null; onChange: (j: Journal) => void; onMark: () => void }) {
+function JournalPanel({ journal, startBalance, marking, onChange, onMark }: { journal: Journal; startBalance: number; marking: string | null; onChange: (j: Journal) => void; onMark: (item: string) => void }) {
   const [notes, setNotes] = useState(journal.notes);
   useEffect(() => setNotes(journal.notes), [journal.notes]);
   const setCheck = (id: string, v: "yes" | "no") => {
@@ -961,10 +961,23 @@ function JournalPanel({ journal, startBalance, marking, onChange, onMark }: { jo
     else checks[id] = v;
     onChange({ ...journal, checks });
   };
-  const setMark = (id: string, patch: Partial<Journal["marks"][number]>) => onChange({ ...journal, marks: journal.marks.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
-  const dollars = (pct: number) => Math.round((Math.abs(pct) / 100) * startBalance).toLocaleString("en-US");
-  const signedUsd = (pct: number) => `${pct >= 0 ? "+" : "−"}$${dollars(pct)}`;
+  const usdOf = (pct: number) => `${pct >= 0 ? "+" : "−"}$${Math.round((Math.abs(pct) / 100) * startBalance).toLocaleString("en-US")}`;
+  const remove = (id: string) => onChange({ ...journal, marks: journal.marks.filter((x) => x.id !== id) });
   const net = journal.marks.reduce((a, m) => a + markSigned(m), 0);
+  const loose = journal.marks.filter((m) => !m.item);
+  const chip = (m: Journal["marks"][number]) => {
+    const v = markSigned(m);
+    return (
+      <span key={m.id} className={`sl-markchip sl-markchip-${m.effect}`}>
+        <span title="≈ that % of the day's starting balance, as if all in">
+          {usdOf(v)} <small>({Math.abs(v).toFixed(2)}%)</small>
+        </span>
+        <button type="button" aria-label="Remove mark" onClick={() => remove(m.id)}>
+          ✕
+        </button>
+      </span>
+    );
+  };
   return (
     <section className="sl-journal">
       <h3>Journal</h3>
@@ -975,6 +988,7 @@ function JournalPanel({ journal, startBalance, marking, onChange, onMark }: { jo
         onChange={(e) => setNotes(e.target.value)}
         onBlur={() => notes !== journal.notes && onChange({ ...journal, notes })}
       />
+      {marking ? <p className="sl-hint sl-marking">Drag on the chart over the move this habit made or saved you. Esc cancels.</p> : null}
       <div className="sl-tablewrap">
         <table className="sl-checks">
           <thead>
@@ -982,74 +996,71 @@ function JournalPanel({ journal, startBalance, marking, onChange, onMark }: { jo
               <th>Habit</th>
               <th>Yes</th>
               <th>No</th>
-              <th>Marks</th>
+              <th>+ saved / − cost</th>
             </tr>
           </thead>
           <tbody>
-            {CHECKS.map((c, i) => {
-              const mine = journal.marks.filter((m) => m.item === c.id);
-              const sum = mine.reduce((a, m) => a + markSigned(m), 0);
-              return (
-                <tr key={c.id}>
-                  <td title={c.hint}>
-                    <span className="sl-hnum">{i + 1}</span> {c.label}
+            {CHECKS.map((c, i) => (
+              <tr key={c.id}>
+                <td title={c.hint}>
+                  <span className="sl-hnum">{i + 1}</span> {c.label}
+                </td>
+                {(["yes", "no"] as const).map((v) => (
+                  <td key={v}>
+                    <button type="button" className={`sl-yn sl-yn-${v}`} aria-pressed={journal.checks[c.id] === v} aria-label={`${c.label}: ${v}`} onClick={() => setCheck(c.id, v)}>
+                      {journal.checks[c.id] === v ? (v === "yes" ? "✓" : "✗") : ""}
+                    </button>
                   </td>
-                  {(["yes", "no"] as const).map((v) => (
-                    <td key={v}>
-                      <button type="button" className={`sl-yn sl-yn-${v}`} aria-pressed={journal.checks[c.id] === v} aria-label={`${c.label}: ${v}`} onClick={() => setCheck(c.id, v)}>
-                        {journal.checks[c.id] === v ? (v === "yes" ? "✓" : "✗") : ""}
-                      </button>
-                    </td>
-                  ))}
-                  <td className={!mine.length ? "sl-dim" : sum >= 0 ? "sl-up" : "sl-down"}>{mine.length ? signedUsd(sum) : "—"}</td>
-                </tr>
-              );
-            })}
+                ))}
+                <td>
+                  <div className="sl-marks">
+                    {journal.marks.filter((m) => m.item === c.id).map(chip)}
+                    <button type="button" className={marking === c.id ? "sl-markbtn sl-markbtn-on" : "sl-markbtn"} onClick={() => onMark(c.id)} title="Measure on the chart what this habit saved or cost you">
+                      📏
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {loose.length ? (
+              <tr>
+                <td>Older marks: pick a habit</td>
+                <td colSpan={3}>
+                  <div className="sl-marks">
+                    {loose.map((m) => (
+                      <span key={m.id} className="sl-marks">
+                        {chip(m)}
+                        <select aria-label="Habit for this mark" value="" onChange={(e) => onChange({ ...journal, marks: journal.marks.map((x) => (x.id === m.id ? { ...x, item: e.target.value } : x)) })}>
+                          <option value="">Habit…</option>
+                          {CHECKS.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.label}
+                            </option>
+                          ))}
+                        </select>
+                      </span>
+                    ))}
+                  </div>
+                </td>
+              </tr>
+            ) : null}
           </tbody>
+          {journal.marks.length ? (
+            <tfoot>
+              <tr>
+                <td colSpan={3}>Net from habits</td>
+                <td className={net >= 0 ? "sl-up" : "sl-down"}>
+                  <b>
+                    {net >= 0 ? "+" : "−"}
+                    {Math.abs(net).toFixed(2)}% ≈ {usdOf(net)}
+                  </b>
+                </td>
+              </tr>
+            </tfoot>
+          ) : null}
         </table>
       </div>
-
-      <div className="sl-mistakes">
-        <div className="sl-mhead">
-          <b>Chart marks</b>
-          <button type="button" className={marking ? "sl-markbtn sl-markbtn-on" : "sl-markbtn"} onClick={onMark} title="Drag on the chart from where you acted to where you should have">
-            📏 Mark a move
-          </button>
-        </div>
-        {marking ? <p className="sl-hint sl-marking">Drag on the chart from where you acted to where you should have. Esc cancels.</p> : null}
-        {journal.marks.length ? (
-          <ul className="sl-mlist">
-            {journal.marks.map((m) => {
-              const pct = markPct(m);
-              return (
-                <li key={m.id} className={m.item ? "" : "sl-mnew"}>
-                  <button type="button" className={`sl-markchip sl-markchip-${m.effect}`} title="Switch between cost and gained" onClick={() => setMark(m.id, { effect: m.effect === "cost" ? "gain" : "cost" })}>
-                    {m.effect === "cost" ? "cost" : "gained"} {pct.toFixed(2)}% ≈ ${dollars(pct)}
-                  </button>
-                  <span className="sl-mcause" role="group" aria-label="Main cause">
-                    {!m.item ? <span className="sl-mask">Main cause?</span> : null}
-                    {CHECKS.map((c) => (
-                      <button key={c.id} type="button" className={m.item === c.id ? "sl-cause sl-cause-on" : "sl-cause"} aria-pressed={m.item === c.id} title={c.label} onClick={() => setMark(m.id, { item: c.id })}>
-                        {c.short}
-                      </button>
-                    ))}
-                  </span>
-                  <button type="button" className="sl-mx" aria-label="Remove mark" onClick={() => onChange({ ...journal, marks: journal.marks.filter((x) => x.id !== m.id) })}>
-                    ✕
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-        {journal.marks.length ? (
-          <p className={net >= 0 ? "sl-mnet sl-up" : "sl-mnet sl-down"}>
-            Net {net >= 0 ? "+" : "−"}
-            {Math.abs(net).toFixed(2)}% ≈ {signedUsd(net)}
-          </p>
-        ) : null}
-      </div>
-      <p className="sl-small">Tap a box again to clear it. Each mark is one move with one main cause, so nothing is counted twice. ≈$ is that % of the day&apos;s starting balance (as if all in). Tap a mark to switch cost / gained.</p>
+      <p className="sl-small">Tap a box again to clear it. 📏 measures a move on the chart: Yes counts it as saved (+), No as cost (−). Mark each move on one habit only. ≈$ is that % of the day&apos;s starting balance (as if all in).</p>
     </section>
   );
 }

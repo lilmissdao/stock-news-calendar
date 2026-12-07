@@ -9,16 +9,16 @@ const j1: Journal = {
     { id: "b", item: "ride", sym: "TQQQ", t1: 0, p1: 50, t2: 60, p2: 50.25, effect: "gain" }, // 0.5%
   ],
 };
-const j2: Journal = { notes: "", checks: { wait: "yes" }, marks: [{ id: "c", item: "wait", sym: "SQQQ", t1: 0, p1: 40, t2: 60, p2: 40.8, effect: "cost" }] }; // 2%
+const j2: Journal = { notes: "", checks: { wait: "no" }, marks: [{ id: "c", item: "wait", sym: "SQQQ", t1: 0, p1: 40, t2: 60, p2: 40.8, effect: "cost" }] }; // 2%
 const r = journalReport([
   { date: "d1", startBalance: 30000, journal: j1 },
   { date: "d2", startBalance: 31000, journal: j2 },
   { date: "d3", startBalance: 31000 },
 ]);
 const wait = r.rows.find((x) => x.id === "wait")!;
-assert.equal(wait.yes, 1);
-assert.equal(wait.no, 1);
-assert.equal(wait.followed, 50);
+assert.equal(wait.yes, 0);
+assert.equal(wait.no, 2);
+assert.equal(wait.followed, 0);
 assert.ok(Math.abs(wait.cost - 3) < 1e-9);
 assert.ok(Math.abs(wait.costUsd - (300 + 620)) < 1e-6);
 const ride = r.rows.find((x) => x.id === "ride")!;
@@ -39,10 +39,20 @@ assert.ok(markSigned(j1.marks[0]) < 0);
   const n = normalizeJournal(old);
   assert.deepEqual(n.checks, { ride: "no", stop: "no", target: "yes" });
   assert.equal(n.marks[0].item, "ride");
+  assert.equal(n.marks[0].effect, "cost");
   assert.equal(n.marks[1].item, "");
   // The mark with no cause still counts once in the total, and in no habit row.
   const rr = journalReport([{ date: "d", startBalance: 10000, journal: old }]);
-  assert.ok(Math.abs(rr.netPct - 0) < 1e-9);
+  // The panic gain moved under "let candle close", answered No, so it now counts as a cost: −1% −1%.
+  assert.ok(Math.abs(rr.netPct - -2) < 1e-9);
   assert.equal(rr.rows.reduce((a, x) => a + x.marks, 0), 1);
+}
+// Sign follows the answer: a mark on a habit you followed is what it saved, even if drawn as a cost.
+{
+  const j: Journal = { notes: "", checks: { patience: "yes" }, marks: [{ id: "r", item: "patience", sym: "TQQQ", t1: 0, p1: 50, t2: 60, p2: 49.4, effect: "cost" }] };
+  assert.equal(normalizeJournal(j).marks[0].effect, "gain");
+  const rr = journalReport([{ date: "d", startBalance: 30000, journal: j }]);
+  assert.ok(rr.netPct > 0);
+  assert.ok(Math.abs(rr.rows.find((x) => x.id === "patience")!.gainUsd - 360) < 1e-6);
 }
 console.log("slide journal ok");

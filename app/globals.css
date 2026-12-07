@@ -2264,3 +2264,6 @@ button.sl-markchip { border: 0; color: #fff; padding: 3px 10px; cursor: pointer;
 .sl-cause-on { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 700; }
 .sl-mx { border: 0; background: transparent; color: var(--ink-soft); cursor: pointer; font-size: 13px; margin-left: auto; }
 .sl-mnet { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sl-checks th:last-child, .sl-checks td:last-child { min-width: 190px; }
+.sl-markchip > span { padding: 3px 2px 3px 10px; white-space: nowrap; color: #fff; }
+.sl-markchip > span small { opacity: 0.85; font-weight: 600; }

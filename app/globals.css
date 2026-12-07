@@ -2299,3 +2299,6 @@ button.sl-markchip { border: 0; color: #fff; padding: 3px 10px; cursor: pointer;
 /* 🔗 on a mark: link it to another mark as the same move */
 .sl-link { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: #fff; font: inherit; font-size: 12px; padding: 0 4px; cursor: pointer; width: 22px; text-align: center; }
 .sl-link option { color: var(--ink); background: var(--bg-elev); }
+
+.sl-copyreview { margin: 14px 0 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sl-copyreview textarea { flex-basis: 100%; min-height: 200px; font-family: ui-monospace, monospace; font-size: 12px; }

@@ -290,7 +290,7 @@ export function SlideApp() {
   if (!days || !career) return <Shell><p className="sl-msg">Loading real price history…</p></Shell>;
   const week = currentWeek(career);
   const strip = week ? <WeekStrip week={week} career={career} openSlot={game ? game.slot : null} onPlay={playSlot} onSkip={skipSlot} onSwap={swapSlot} onReview={reviewSlot} /> : null;
-  const reports = <Reports career={career} onReset={resetAccount} />;
+  const reports = <Reports career={career} days={days} onReset={resetAccount} />;
   const slotNow = game ? career.weeks[game.week]?.days[game.slot] : undefined;
   const journal: Journal = normalizeJournal(slotNow?.journal ?? emptyJournal());
   const saveJournal = (j: Journal) => {
@@ -818,7 +818,82 @@ function WeekReport({ week, career, onNext }: { week: { n: number; days: DaySlot
   );
 }
 
-function Reports({ career, onReset }: { career: Career; onReset: () => void }) {
+/**
+ * Plain-text write-up of every played day (trades with times and prices, orders placed, journal), to paste into a
+ * chat for a review. The dates are included so the real candles can be looked up.
+ */
+function reviewText(career: Career, days: SlideDay[]): string {
+  const byDate = new Map(days.map((d) => [d.date, d]));
+  const out: string[] = [`Slide game review: account ${usd(career.start)} -> ${usd(career.balance)}`];
+  career.weeks.forEach((w) =>
+    w.days.forEach((slot, i) => {
+      if (slot.status !== "done") return;
+      const data = byDate.get(slot.date);
+      out.push("", `=== Week ${w.n} Day ${i + 1}: ${slot.date} (${longDate(slot.date)}) ===`);
+      out.push(`Start ${usd(slot.startBalance ?? 0)} -> end ${usd(slot.endBalance ?? 0)}: ${signed(slot.pl ?? 0)} (${pctText(slot.pct ?? 0)}), ${slot.trades ?? 0} trades`);
+      if (data && slot.actions?.length) {
+        const t = (m: number) => clock(data.start + m * 60);
+        out.push("Orders (time placed):");
+        for (const a of slot.actions) {
+          if (a.type === "cancel") out.push(`  ${t(a.at)} cancel ${a.id}`);
+          else {
+            const o = a.order;
+            const watch = o.trigger && o.trigger !== o.sym ? ` (when ${o.trigger} hits it)` : "";
+            out.push(`  ${t(a.at)} ${o.side} ${o.sym} ${o.kind}${o.price !== undefined ? ` @ ${o.price.toFixed(2)}${watch}` : ""}${o.side === "buy" ? ` ${Math.round((o.fraction ?? 1) * 100)}%` : ""} [${o.id}]`);
+          }
+        }
+        const end = finish(data, slot.actions, slot.startBalance ?? career.start);
+        out.push("Fills:");
+        for (const f of end.state.fills) out.push(`  ${t(f.minute)} ${f.side} ${f.shares} ${f.sym} @ ${f.price.toFixed(2)} (${f.kind}${f.reason ? `, ${f.reason}` : ""})`);
+        out.push("Trades:");
+        for (const tr of end.state.trades)
+          out.push(`  ${tr.sym} ${tr.shares} sh ${t(tr.entryMinute)} @ ${tr.entry.toFixed(2)} -> ${tr.open ? "close" : t(tr.exitMinute)} @ ${tr.exit.toFixed(2)}: ${signed(tr.pl)} (${pctText(tr.pct)})`);
+      } else out.push("(Trades not saved for this day: it was played before the game kept them.)");
+      const j = slot.journal ? normalizeJournal(slot.journal) : null;
+      if (j) {
+        if (j.notes.trim()) out.push(`Notes: ${j.notes.trim()}`);
+        out.push(`Checklist: ${CHECKS.map((c) => `${c.label} = ${j.checks[c.id] ?? "-"}`).join("; ")}`);
+        const shares = markShares(j.marks);
+        for (const m of j.marks) {
+          const when = (s: number) => (data ? clock(s) : String(s));
+          const sh = shares.get(m.id);
+          out.push(
+            `  Mark on "${checkLabel(m.item)}" ${m.sym} ${when(m.t1)} ${m.p1.toFixed(2)} -> ${when(m.t2)} ${m.p2.toFixed(2)}: ${m.effect}${m.flip ? " (result went against the answer)" : ""}${sh?.shared.length ? `, same move as ${sh.shared.map(checkLabel).join(", ")}` : ""}`,
+          );
+        }
+      }
+    }),
+  );
+  return out.join("\n");
+}
+
+function CopyReview({ career, days }: { career: Career; days: SlideDay[] }) {
+  const [state, setState] = useState<"idle" | "copied" | "show">("idle");
+  const text = useMemo(() => reviewText(career, days), [career, days]);
+  if (!career.weeks.some((w) => w.days.some((d) => d.status === "done"))) return null;
+  return (
+    <div className="sl-copyreview">
+      <button
+        type="button"
+        className="sl-primary"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(text);
+            setState("copied");
+          } catch {
+            setState("show");
+          }
+        }}
+      >
+        📋 Copy my days for a review
+      </button>
+      <span className="sl-small">{state === "copied" ? " Copied. Paste it into the chat with Claude." : " Your trades, orders and journal as text, to paste into a chat."}</span>
+      {state === "show" ? <textarea className="sl-notes" readOnly value={text} onFocus={(e) => e.currentTarget.select()} /> : null}
+    </div>
+  );
+}
+
+function Reports({ career, days, onReset }: { career: Career; days: SlideDay[]; onReset: () => void }) {
   const months = monthSummaries(career);
   const total = career.balance - career.start;
   return (
@@ -906,6 +981,7 @@ function Reports({ career, onReset }: { career: Career; onReset: () => void }) {
         </table>
       </div>
       <JournalReports career={career} />
+      <CopyReview career={career} days={days} />
       <button type="button" className="text-btn sl-reset" onClick={onReset}>
         Reset account to {usd(START_BALANCE)}
       </button>

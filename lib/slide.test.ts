@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { candles, finish, replay, type Action, type SlideDay } from "./slide";
+import { candles, finish, mirrorPrice, replay, type Action, type SlideDay } from "./slide";
 
 // A tiny made-up day: TQQQ bars, SQQQ mirrors roughly.
 const t = [
@@ -99,5 +99,11 @@ const sell = (at: number, kind: "market" | "limit" | "stop", price?: number, id 
   const bar = s[2];
   assert.ok(out!.price >= bar[2] && out!.price <= bar[1]);
   assert.ok(out!.price > bar[0]);
+}
+// A line drawn on one chart shows mirrored on the other: +2% on TQQQ is about −2% on SQQQ, and back again.
+{
+  const q = mirrorPrice(day, "TQQQ", 60, 10.1 * 1.02); // minute 1: TQQQ opens 10.1, SQQQ 9.9
+  assert.ok(Math.abs(q - 9.9 * 0.98) < 1e-9);
+  assert.ok(Math.abs(mirrorPrice(day, "SQQQ", 60, q) - 10.1 * 1.02) < 1e-9);
 }
 console.log("slide ok");

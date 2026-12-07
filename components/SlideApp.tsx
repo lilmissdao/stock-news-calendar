@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SlideChart, type ChartNote, type DrawnLine, type SlideCandle, type SlideLevel, type SlideMark, type Tool } from "@/components/SlideChart";
 import { clock } from "@/lib/practice-path";
-import { bars, candles, finish, minutesIn, replay, SYMS, volumes, type Action, type Order, type SlideDay, type Sym } from "@/lib/slide";
+import { bars, candles, finish, minutesIn, mirrorPrice, replay, SYMS, volumes, type Action, type Order, type SlideDay, type Sym } from "@/lib/slide";
 import { CHECKS, checkLabel, checkShort, emptyJournal, journalReport, markShares, markSigned, normalizeJournal, type Journal, type JournalDay } from "@/lib/slide-journal";
 import { setJournal, currentWeek, dealWeek, swapDay, finishDay, monthSummaries, newCareer, playing, skipDay, startDay, weekDone, weekSummary, START_BALANCE, type Career, type DaySlot, type Summary } from "@/lib/slide-career";
 
@@ -226,6 +226,7 @@ export function SlideApp() {
 
   // Chart data for the chosen symbol and timeframe.
   const tf = prefs.tf;
+  const otherSym: Sym = sym === "TQQQ" ? "SQQQ" : "TQQQ";
   const chart = useMemo(() => {
     if (!day || !game) return null;
     const list = bars(day, sym);
@@ -424,10 +425,25 @@ export function SlideApp() {
             levels={levels}
             marks={marks}
             showVolume={prefs.show.volume}
-            lines={game.lines[sym]}
+            lines={[
+              ...game.lines[sym],
+              // Lines drawn on the other chart, reversed onto this one (moving or deleting them changes the original).
+              ...game.lines[otherSym].map((l) => ({ ...l, id: `~${l.id}`, mirror: true, p1: mirrorPrice(day, otherSym, l.t1, l.p1), p2: mirrorPrice(day, otherSym, l.t2, l.p2) })),
+            ]}
             showLines={prefs.show.lines}
             tool={tool}
-            onLines={(lines) => update((g) => ({ ...g, lines: { ...g.lines, [sym]: lines } }))}
+            onLines={(lines) =>
+              update((g) => ({
+                ...g,
+                lines: {
+                  ...g.lines,
+                  [sym]: lines.filter((l) => !l.mirror).map(({ mirror: _m, ...l }) => l),
+                  [otherSym]: lines
+                    .filter((l) => l.mirror)
+                    .map(({ mirror: _m, ...l }) => ({ ...l, id: l.id.slice(1), p1: mirrorPrice(day, sym, l.t1, l.p1), p2: mirrorPrice(day, sym, l.t2, l.p2) })),
+                },
+              }))
+            }
             onToolDone={() => {
               setTool("none");
               setMarkItem(null);

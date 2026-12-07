@@ -191,6 +191,18 @@ export function replay(day: SlideDay, actions: Action[], cursor: number, balance
   return s;
 }
 
+/**
+ * The price on the other symbol matching `p` on `from` at time `t` (unix seconds): SQQQ moves the opposite way to
+ * TQQQ by about the same percent, measured from each one's price in that minute. Mirroring twice gives `p` back.
+ */
+export function mirrorPrice(day: SlideDay, from: Sym, t: number, p: number): number {
+  const n = minutesIn(day);
+  const m = Math.max(0, Math.min(n - 1, Math.floor((t - day.start) / 60)));
+  const a = day[key(from)][m][0];
+  const b = day[key(from === "TQQQ" ? "SQQQ" : "TQQQ")][m][0];
+  return b * (2 - p / a);
+}
+
 /** Final result: the whole day replayed, anything still held sold at the close. */
 export function finish(day: SlideDay, actions: Action[], balance: number) {
   const n = minutesIn(day);

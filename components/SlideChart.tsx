@@ -9,7 +9,8 @@ export type SlideCandle = { time: number; o: number; h: number; l: number; c: nu
 export type SlideLevel = { price: number; title: string; kind: "level" | "buy" | "sell" | "stop"; /** Working orders: shows a ✕ tag to cancel. */ id?: string };
 /** A fill on the chart. With `price` it sits exactly at that price; `other` marks a trade in the other symbol. */
 export type SlideMark = { time: number; side: "buy" | "sell"; text: string; price?: number; other?: boolean };
-export type DrawnLine = { id: string; t1: number; p1: number; t2: number; p2: number };
+/** `mirror`: drawn on the other symbol's chart and shown here reversed. */
+export type DrawnLine = { id: string; t1: number; p1: number; t2: number; p2: number; mirror?: boolean };
 export type Tool = "none" | "line" | "ruler" | "mark";
 /** A journal mark drawn on the chart: a measured box labeled with what it cost or gained. */
 /** A journal mark. `dim` fades it (another habit is singled out); `edit` shows handles to drag its ends or move it. */
@@ -465,7 +466,7 @@ export function SlideChart(props: Props) {
               const on = selected === l.id;
               return (
                 <g key={l.id}>
-                  <line x1={x1} y1={y1} x2={x2} y2={y2} className={on ? "sl-line sl-line-on" : "sl-line"} />
+                  <line x1={x1} y1={y1} x2={x2} y2={y2} className={`sl-line${on ? " sl-line-on" : ""}${l.mirror ? " sl-line-mirror" : ""}`} />
                   <line
                     x1={x1}
                     y1={y1}

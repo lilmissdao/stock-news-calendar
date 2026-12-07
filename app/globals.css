@@ -2302,3 +2302,6 @@ button.sl-markchip { border: 0; color: #fff; padding: 3px 10px; cursor: pointer;
 
 .sl-copyreview { margin: 14px 0 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .sl-copyreview textarea { flex-basis: 100%; min-height: 200px; font-family: ui-monospace, monospace; font-size: 12px; }
+
+/* A line drawn on the other chart, shown reversed */
+.sl-line-mirror { stroke-dasharray: 6 4; opacity: 0.85; }

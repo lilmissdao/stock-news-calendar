@@ -212,7 +212,7 @@ export function SlideChart(props: Props) {
     const colors = { buy: "#3d8bd9", sell: css.getPropertyValue("--up").trim(), stop: css.getPropertyValue("--down").trim() };
     priceLines.current = props.levels.map((lv) =>
       lv.kind === "level"
-        ? series.createPriceLine({ price: lv.price, color: fade(soft, 0.5), lineWidth: 1, lineStyle: 1, axisLabelVisible: false, title: lv.title })
+        ? series.createPriceLine({ price: lv.price, color: fade(soft, 0.7), lineWidth: 1, lineStyle: 1, axisLabelVisible: false, title: "" })
         : series.createPriceLine({ price: lv.price, color: colors[lv.kind], lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: lv.id ? "" : lv.title }),
     );
   }, [ready, props.levels]);
@@ -482,6 +482,39 @@ export function SlideChart(props: Props) {
               return x1 !== null && x2 !== null && y1 !== null && y2 !== null ? <line x1={x1} y1={y1} x2={x2} y2={y2} className="sl-line sl-line-on" strokeDasharray="4 4" /> : null;
             })()
           : null}
+        {(() => {
+          // Reference levels: a small label on each line, or an arrow at the edge when it's off the visible range.
+          const refs = props.levels.filter((lv) => lv.kind === "level");
+          const above: SlideLevel[] = [];
+          const below: SlideLevel[] = [];
+          const inView: { lv: SlideLevel; y: number }[] = [];
+          for (const lv of refs) {
+            const y = toY(lv.price);
+            if (y === null) continue;
+            if (y < 6) above.push(lv);
+            else if (y > paneH - 6) below.push(lv);
+            else inView.push({ lv, y });
+          }
+          const edge = (list: SlideLevel[], top: boolean) =>
+            list
+              .sort((a, b) => (top ? a.price - b.price : b.price - a.price))
+              .map((lv, i) => (
+                <text key={`e${lv.title}`} className="sl-levtext sl-levedge" x={8} y={top ? 14 + i * 14 : paneH - 8 - i * 14}>
+                  {top ? "▲" : "▼"} {lv.title} {lv.price.toFixed(2)}
+                </text>
+              ));
+          return (
+            <g>
+              {inView.map(({ lv, y }) => (
+                <text key={lv.title} className="sl-levtext" x={8} y={y - 3}>
+                  {lv.title} {lv.price.toFixed(2)}
+                </text>
+              ))}
+              {edge(above, true)}
+              {edge(below, false)}
+            </g>
+          );
+        })()}
         {props.levels
           .filter((lv) => lv.id && props.onCancel)
           .map((lv) => {

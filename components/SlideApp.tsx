@@ -231,7 +231,17 @@ export function SlideApp() {
     const list = bars(day, sym);
     const key = sym === "TQQQ" ? "tqqq" : "sqqq";
     const vols = volumes(day.vol?.[key], game.cursor, tf);
-    const shown: SlideCandle[] = candles(list, game.cursor, tf).map((c) => ({ time: day.start + c.i * tf * 60, o: c.o, h: c.h, l: c.l, c: c.c, v: vols[c.i] }));
+    const done = game.cursor % tf === 0 || game.cursor >= n;
+    const shown: SlideCandle[] = candles(list, game.cursor, tf).map((c, i, all) => ({
+      time: day.start + c.i * tf * 60,
+      o: c.o,
+      h: c.h,
+      l: c.l,
+      c: c.c,
+      v: vols[c.i],
+      // The last candle is still forming until its tf minutes are all shown.
+      ...(!done && i === all.length - 1 ? { forming: game.cursor % tf, of: tf } : {}),
+    }));
     const count = Math.ceil(n / tf);
     const slots = Array.from({ length: count }, (_, i) => day.start + i * tf * 60);
     // The forming candle counts as shown; the next one starts the hidden part.

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { IChartApi, IPriceLine, ISeriesApi, ISeriesMarkersPluginApi, SeriesMarker, Time, UTCTimestamp } from "lightweight-charts";
 import { clock } from "@/lib/practice-path";
 
-export type SlideCandle = { time: number; o: number; h: number; l: number; c: number; v?: number };
+/** `forming`: minutes so far of a candle that hasn't closed yet, out of `of` (drawn hollow). */
+export type SlideCandle = { time: number; o: number; h: number; l: number; c: number; v?: number; forming?: number; of?: number };
 export type SlideLevel = { price: number; title: string; kind: "level" | "buy" | "sell" | "stop"; /** Working orders: shows a ✕ tag to cancel. */ id?: string };
 /** A fill on the chart. With `price` it sits exactly at that price; `other` marks a trade in the other symbol. */
 export type SlideMark = { time: number; side: "buy" | "sell"; text: string; price?: number; other?: boolean };
@@ -103,7 +104,10 @@ export function SlideChart(props: Props) {
       const series = chart.addSeries(CandlestickSeries, {
         upColor: pick("--up"),
         downColor: pick("--down"),
-        borderVisible: false,
+        // Borders in the body colour, so a forming candle can be drawn hollow (outline only).
+        borderVisible: true,
+        borderUpColor: pick("--up"),
+        borderDownColor: pick("--down"),
         wickUpColor: pick("--up"),
         wickDownColor: pick("--down"),
         priceFormat: { type: "price", precision: 2, minMove: 0.01 },
@@ -146,15 +150,19 @@ export function SlideChart(props: Props) {
     const vol = volRef.current;
     if (!ready || !series || !vol) return;
     const shown = new Set(props.candles.map((c) => c.time));
-    const data = [
-      ...props.candles.map((c) => ({ time: c.time as UTCTimestamp, open: c.o, high: c.h, low: c.l, close: c.c })),
-      ...props.slots.filter((t) => !shown.has(t)).map((t) => ({ time: t as UTCTimestamp })),
-    ].sort((a, b) => (a.time as number) - (b.time as number));
-    series.setData(data);
     const css = getComputedStyle(document.documentElement);
     const up = css.getPropertyValue("--up").trim();
     const down = css.getPropertyValue("--down").trim();
-    vol.setData(props.candles.map((c) => ({ time: c.time as UTCTimestamp, value: c.v ?? 0, color: fade(c.c >= c.o ? up : down, 0.35) })));
+    const data = [
+      ...props.candles.map((c) => {
+        const bar = { time: c.time as UTCTimestamp, open: c.o, high: c.h, low: c.l, close: c.c };
+        // Not closed yet: hollow, faded body so it doesn't read as a finished candle.
+        return c.forming ? { ...bar, color: fade(c.c >= c.o ? up : down, 0.15) } : bar;
+      }),
+      ...props.slots.filter((t) => !shown.has(t)).map((t) => ({ time: t as UTCTimestamp })),
+    ].sort((a, b) => (a.time as number) - (b.time as number));
+    series.setData(data);
+    vol.setData(props.candles.map((c) => ({ time: c.time as UTCTimestamp, value: c.v ?? 0, color: fade(c.c >= c.o ? up : down, c.forming ? 0.15 : 0.35) })));
   }, [ready, props.candles, props.slots]);
 
   useEffect(() => {
@@ -482,6 +490,19 @@ export function SlideChart(props: Props) {
               return x1 !== null && x2 !== null && y1 !== null && y2 !== null ? <line x1={x1} y1={y1} x2={x2} y2={y2} className="sl-line sl-line-on" strokeDasharray="4 4" /> : null;
             })()
           : null}
+        {(() => {
+          // Label over a candle that hasn't closed yet, e.g. "3/5 min".
+          const last = props.candles[props.candles.length - 1];
+          if (!last?.forming || !last.of) return null;
+          const x = toX(last.time);
+          const y = toY(last.h);
+          if (x === null || y === null) return null;
+          return (
+            <text className="sl-levtext" x={x} y={Math.max(12, y - 8)} textAnchor="middle">
+              {last.forming}/{last.of} min
+            </text>
+          );
+        })()}
         {(() => {
           // Reference levels: a small label on each line, or an arrow at the edge when it's off the visible range.
           const refs = props.levels.filter((lv) => lv.kind === "level");

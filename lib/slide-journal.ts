@@ -11,7 +11,7 @@ export const CHECKS = [
   { id: "stop", label: "Cut losers fast", short: "Cut", hint: "Stop set, out quickly when it reversed" },
   { id: "target", label: "Took target", short: "Target", hint: "Sold at the plan, not greedy" },
   { id: "patience", label: "No revenge", short: "Revenge", hint: "No forced trade after a loss" },
-  { id: "limit", label: "Under daily limit", short: "Limit", hint: "Stopped at the day's loss limit" },
+  { id: "limit", label: "Stopped at max daily loss", short: "Max loss", hint: "Quit trading for the day once my losses hit my max daily loss (Yes if I never hit it)" },
 ] as const;
 export type CheckId = (typeof CHECKS)[number]["id"];
 /** Older habits folded into the merged ones. */

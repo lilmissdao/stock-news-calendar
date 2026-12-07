@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { SlideChart, type ChartNote, type DrawnLine, type SlideCandle, type SlideLevel, type SlideMark, type Tool } from "@/components/SlideChart";
 import { clock } from "@/lib/practice-path";
 import { bars, candles, finish, minutesIn, replay, SYMS, volumes, type Action, type Order, type SlideDay, type Sym } from "@/lib/slide";
-import { CHECKS, checkShort, emptyJournal, journalReport, markSigned, normalizeJournal, type Journal, type JournalDay } from "@/lib/slide-journal";
+import { CHECKS, checkLabel, checkShort, emptyJournal, journalReport, markShares, markSigned, normalizeJournal, type Journal, type JournalDay } from "@/lib/slide-journal";
 import { setJournal, currentWeek, dealWeek, swapDay, finishDay, monthSummaries, newCareer, playing, skipDay, startDay, weekDone, weekSummary, START_BALANCE, type Career, type DaySlot, type Summary } from "@/lib/slide-career";
 
 const GAME_KEY = "snc-slide-game:v2";
@@ -456,10 +456,7 @@ export function SlideApp() {
             startBalance={slotNow?.startBalance ?? game.balance}
             marking={markItem}
             focus={focusHabit}
-            onFocus={(id) => {
-              setFocusHabit((f) => (f === id ? null : id));
-              if (focusHabit !== id) document.querySelector(".sl-chartbox")?.scrollIntoView({ behavior: "smooth", block: "center" });
-            }}
+            onFocus={(id) => setFocusHabit((f) => (f === id ? null : id))}
             onChange={saveJournal}
             onMark={(item) => {
               setMarkItem(item);
@@ -978,14 +975,22 @@ function JournalPanel({ journal, startBalance, marking, focus, onFocus, onChange
   };
   const usdOf = (pct: number) => `${pct >= 0 ? "+" : "−"}$${Math.round((Math.abs(pct) / 100) * startBalance).toLocaleString("en-US")}`;
   const remove = (id: string) => onChange({ ...journal, marks: journal.marks.filter((x) => x.id !== id) });
-  const net = journal.marks.reduce((a, m) => a + markSigned(m), 0);
+  // A move marked on two habits counts once, split between them.
+  const shares = markShares(journal.marks);
+  const share = (m: Journal["marks"][number]) => shares.get(m.id)?.pct ?? markSigned(m);
+  const net = journal.marks.reduce((a, m) => a + share(m), 0);
   const loose = journal.marks.filter((m) => !m.item);
   const chip = (m: Journal["marks"][number]) => {
-    const v = markSigned(m);
+    const v = share(m);
+    const with_ = shares.get(m.id)?.shared ?? [];
+    const tip = with_.length
+      ? `Same move as a mark on ${with_.map(checkLabel).join(", ")}: counted once (${Math.abs(markSigned(m)).toFixed(2)}% here), split between them. Tap to show this habit's marks.`
+      : "Tap to show this habit's marks on the chart";
     return (
       <span key={m.id} className={`sl-markchip sl-markchip-${m.effect}`}>
-        <span title="Tap to show this habit's marks on the chart" role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => m.item && onFocus(m.item)}>
+        <span title={tip} role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => m.item && onFocus(m.item)}>
           {usdOf(v)} <small>({Math.abs(v).toFixed(2)}%)</small>
+          {with_.length ? <small className="sl-shared"> · shared ÷{with_.length + 1}</small> : null}
         </span>
         <button type="button" aria-label="Remove mark" onClick={() => remove(m.id)}>
           ✕
@@ -1197,7 +1202,7 @@ function TradeList({ trades, start }: { trades: { sym: Sym; shares: number; entr
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="shell">
+    <div className="shell sl-shell">
       <header className="topbar">
         <div className="brand">
           <p className="kicker">For Dao</p>

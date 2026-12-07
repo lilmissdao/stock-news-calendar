@@ -2276,3 +2276,11 @@ button.sl-markchip { border: 0; color: #fff; padding: 3px 10px; cursor: pointer;
 .sl-hname:hover { text-decoration: underline; text-underline-offset: 3px; }
 .sl-hshow { color: var(--accent); font-size: 12px; font-weight: 700; margin-left: 4px; }
 .sl-checks tr.sl-hfocus td { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+/* Slide uses the full width of the screen */
+.shell.sl-shell { width: min(1840px, calc(100% - 28px)); }
+.sl-shell .sl-main { max-width: none; padding-left: 0; padding-right: 0; }
+.sl-shell .sl-table, .sl-shell .sl-notelist { max-width: none; }
+.sl-layout { grid-template-columns: minmax(0, 1fr) 380px; }
+@media (max-width: 900px) { .sl-layout { grid-template-columns: minmax(0, 1fr); } }
+.sl-shared { font-weight: 700; opacity: 0.95; }

@@ -50,6 +50,37 @@ export function normalizeJournal(j: Journal): Journal {
 
 /** Size of a mark as a percent of the starting price, always positive; `effect` gives the sign. */
 export const markPct = (m: JournalMark) => Math.abs(m.p2 / m.p1 - 1) * 100;
+/**
+ * Marks that cover the same move (same chart, same sign, overlapping in time and over most of the smaller one's
+ * price range) are one move: it counts once, at the biggest of their sizes, split evenly between them.
+ * Returns each mark's signed share (%) and the habits it shares with.
+ */
+export function markShares(marks: JournalMark[]): Map<string, { pct: number; shared: string[] }> {
+  const parent = marks.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const span = (a: number, b: number) => [Math.min(a, b), Math.max(a, b)] as const;
+  const overlap = (a: JournalMark, b: JournalMark) => {
+    if (a.sym !== b.sym || a.effect !== b.effect) return false;
+    const [at1, at2] = span(a.t1, a.t2);
+    const [bt1, bt2] = span(b.t1, b.t2);
+    if (Math.min(at2, bt2) < Math.max(at1, bt1)) return false;
+    const [ap1, ap2] = span(a.p1, a.p2);
+    const [bp1, bp2] = span(b.p1, b.p2);
+    const common = Math.min(ap2, bp2) - Math.max(ap1, bp1);
+    return common > 0 && common >= 0.5 * Math.min(ap2 - ap1, bp2 - bp1);
+  };
+  for (let i = 0; i < marks.length; i += 1) for (let j = i + 1; j < marks.length; j += 1) if (overlap(marks[i], marks[j])) parent[find(j)] = find(i);
+  const groups = new Map<number, JournalMark[]>();
+  marks.forEach((m, i) => groups.set(find(i), [...(groups.get(find(i)) ?? []), m]));
+  const out = new Map<string, { pct: number; shared: string[] }>();
+  for (const group of groups.values()) {
+    const size = Math.max(...group.map(markPct));
+    for (const m of group)
+      out.set(m.id, { pct: (m.effect === "gain" ? 1 : -1) * (size / group.length), shared: group.filter((x) => x.id !== m.id).map((x) => x.item) });
+  }
+  return out;
+}
+
 /** Signed: gains positive, costs negative. */
 export const markSigned = (m: JournalMark) => (m.effect === "gain" ? 1 : -1) * markPct(m);
 
@@ -74,12 +105,14 @@ export function journalReport(days: JournalDay[]): { rows: CheckRow[]; journaled
       if (v === "yes") row.yes += 1;
       if (v === "no") row.no += 1;
     }
+    const shares = markShares(j.marks);
     for (const m of j.marks) {
-      const pct = markPct(m);
+      // A move marked on two habits counts once, split between them.
+      const signed = shares.get(m.id)?.pct ?? markSigned(m);
+      const pct = Math.abs(signed);
       const usd = (pct / 100) * (day.startBalance ?? 0);
-      // Each mark counts once in the total, whether or not it has a cause yet.
-      netPct += m.effect === "gain" ? pct : -pct;
-      netUsd += m.effect === "gain" ? usd : -usd;
+      netPct += signed;
+      netUsd += signed >= 0 ? usd : -usd;
       const row = rows.find((r) => r.id === m.item);
       if (!row) continue;
       row.marks += 1;

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { journalReport, markSigned, normalizeJournal, type Journal } from "./slide-journal";
+import { journalReport, markShares, markSigned, normalizeJournal, type Journal } from "./slide-journal";
 
 const j1: Journal = {
   notes: "Jumped in early",
@@ -54,5 +54,26 @@ assert.ok(markSigned(j1.marks[0]) < 0);
   const rr = journalReport([{ date: "d", startBalance: 30000, journal: j }]);
   assert.ok(rr.netPct > 0);
   assert.ok(Math.abs(rr.rows.find((x) => x.id === "patience")!.gainUsd - 360) < 1e-6);
+}
+// The same drop marked on two habits counts once (the bigger size), split evenly between them.
+{
+  const j: Journal = {
+    notes: "",
+    checks: { ride: "no", stop: "no" },
+    marks: [
+      { id: "x", item: "ride", sym: "TQQQ", t1: 100, p1: 52.2, t2: 200, p2: 51.41, effect: "cost" }, // 1.51%
+      { id: "y", item: "stop", sym: "TQQQ", t1: 90, p1: 52.25, t2: 210, p2: 51.42, effect: "cost" }, // 1.59%
+      { id: "z", item: "stop", sym: "TQQQ", t1: 900, p1: 52.2, t2: 1000, p2: 51.44, effect: "cost" }, // later, separate
+    ],
+  };
+  const sh = markShares(j.marks);
+  assert.ok(Math.abs(sh.get("x")!.pct - sh.get("y")!.pct) < 1e-9);
+  assert.deepEqual(sh.get("x")!.shared, ["stop"]);
+  assert.equal(sh.get("z")!.shared.length, 0);
+  const rr = journalReport([{ date: "d", startBalance: 30000, journal: j }]);
+  const big = (1 - 51.42 / 52.25) * 100;
+  const z = (1 - 51.44 / 52.2) * 100;
+  assert.ok(Math.abs(rr.netPct - -(big + z)) < 1e-9, "the shared move counts once");
+  assert.ok(Math.abs(rr.rows.find((x) => x.id === "ride")!.cost - big / 2) < 1e-9);
 }
 console.log("slide journal ok");

@@ -402,6 +402,14 @@ export function SlideApp() {
               const item = journal.marks.find((x) => x.id === id)?.item;
               if (item) setFocusHabit(item);
             }}
+            onNoteLink={(id) => {
+              // "Same move as that mark": copy it onto the habit being marked, linked so it counts once.
+              const src = journal.marks.find((x) => x.id === id);
+              if (!markItem || !src || src.item === markItem) return setMarkItem(null);
+              const { t1, p1, t2, p2 } = src;
+              saveJournal({ ...journal, marks: [...journal.marks, { id: `m${Date.now()}`, item: markItem, sym: src.sym, t1, p1, t2, p2, effect: journal.checks[markItem] === "yes" ? "gain" : "cost", same: src.id }] });
+              setMarkItem(null);
+            }}
             onMark={(m) => {
               if (!markItem) return;
               // The sign follows the habit: Yes = saved (+), No = cost (−).
@@ -984,7 +992,14 @@ function JournalPanel({ journal, startBalance, marking, focus, onFocus, onChange
     onChange({ ...journal, checks });
   };
   const usdOf = (pct: number) => `${pct >= 0 ? "+" : "−"}$${Math.round((Math.abs(pct) / 100) * startBalance).toLocaleString("en-US")}`;
-  const remove = (id: string) => onChange({ ...journal, marks: journal.marks.filter((x) => x.id !== id) });
+  const remove = (id: string) => onChange({ ...journal, marks: journal.marks.filter((x) => x.id !== id).map((x) => (x.same === id ? { ...x, same: undefined } : x)) });
+  // Link a mark to another as the same move, or unlink it from everything (then it never merges on overlap either).
+  const link = (id: string, to: string) => {
+    if (!to) return;
+    if (to === "__none")
+      return onChange({ ...journal, marks: journal.marks.map((x) => (x.id === id ? { ...x, same: undefined, solo: true } : x.same === id ? { ...x, same: undefined } : x)) });
+    onChange({ ...journal, marks: journal.marks.map((x) => (x.id === id ? { ...x, same: to, solo: undefined } : x.id === to ? { ...x, solo: undefined } : x)) });
+  };
   // A move marked on two habits counts once, split between them.
   const shares = markShares(journal.marks);
   const share = (m: Journal["marks"][number]) => shares.get(m.id)?.pct ?? markSigned(m);
@@ -1019,6 +1034,23 @@ function JournalPanel({ journal, startBalance, marking, focus, onFocus, onChange
         >
           ±
         </button>
+        <select
+          className="sl-link"
+          aria-label="Same move as another mark"
+          title="Same move as a mark on another habit? Pick it so the move counts once, split between them."
+          value=""
+          onChange={(e) => link(m.id, e.target.value)}
+        >
+          <option value="">🔗</option>
+          {with_.length ? <option value="__none">Not the same move (unlink)</option> : null}
+          {journal.marks
+            .filter((x) => x.id !== m.id && x.item && x.item !== m.item)
+            .map((x) => (
+              <option key={x.id} value={x.id}>
+                Same move as {checkShort(x.item)} {usdOf(markSigned(x))}
+              </option>
+            ))}
+        </select>
         <button type="button" aria-label="Remove mark" onClick={() => remove(m.id)}>
           ✕
         </button>
@@ -1110,7 +1142,7 @@ function JournalPanel({ journal, startBalance, marking, focus, onFocus, onChange
           ) : null}
         </table>
       </div>
-      <p className="sl-small">Tap a box again to clear it. 📏 measures a move on the chart: Yes counts it as saved (+), No as cost (−); tap ± on a mark when the result went the other way (followed it but it still cost, or broke it and got lucky). Mark each move on one habit only. Tap a habit&apos;s name (or a mark&apos;s label on the chart) to show only its marks; then drag a mark&apos;s ends or its label to fix it. Tap the name again to show all. ≈$ is that % of the day&apos;s starting balance (as if all in).</p>
+      <p className="sl-small">Tap a box again to clear it. 📏 measures a move on the chart: Yes counts it as saved (+), No as cost (−); tap ± on a mark when the result went the other way (followed it but it still cost, or broke it and got lucky). Same move on two habits? Tap 🔗 on one mark and pick the other, or tap 📏 and then tap the existing mark's label on the chart: it counts once, split between them. Mark each move on one habit only. Tap a habit&apos;s name (or a mark&apos;s label on the chart) to show only its marks; then drag a mark&apos;s ends or its label to fix it. Tap the name again to show all. ≈$ is that % of the day&apos;s starting balance (as if all in).</p>
     </section>
   );
 }

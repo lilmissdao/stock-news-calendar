@@ -27,7 +27,8 @@ export const checkShort = (id: string) => CHECKS.find((c) => c.id === id)?.short
  * `flip`: the result went against the answer: followed the habit and it still cost (e.g. a stop hit right before a
  * reversal), or broke it and got lucky.
  */
-export type JournalMark = { id: string; item: string; sym: "TQQQ" | "SQQQ"; t1: number; p1: number; t2: number; p2: number; effect: "cost" | "gain"; flip?: boolean };
+/** `same`: linked by hand to another mark as the same move. `solo`: never merged with an overlapping mark. */
+export type JournalMark = { id: string; item: string; sym: "TQQQ" | "SQQQ"; t1: number; p1: number; t2: number; p2: number; effect: "cost" | "gain"; flip?: boolean; same?: string; solo?: boolean };
 export type Journal = { notes: string; checks: Partial<Record<string, "yes" | "no">>; marks: JournalMark[] };
 export const emptyJournal = (): Journal => ({ notes: "", checks: {}, marks: [] });
 
@@ -58,8 +59,8 @@ export function normalizeJournal(j: Journal): Journal {
 /** Size of a mark as a percent of the starting price, always positive; `effect` gives the sign. */
 export const markPct = (m: JournalMark) => Math.abs(m.p2 / m.p1 - 1) * 100;
 /**
- * Marks that cover the same move (same chart, same sign, overlapping in time and over most of the smaller one's
- * price range) are one move: it counts once, at the biggest of their sizes, split evenly between them.
+ * Marks that cover the same move (linked by hand, or on the same chart with the same sign, overlapping in time and
+ * over most of the smaller one's price range) are one move: it counts once, at the biggest of their sizes, split evenly between them.
  * Returns each mark's signed share (%) and the habits it shares with.
  */
 export function markShares(marks: JournalMark[]): Map<string, { pct: number; shared: string[] }> {
@@ -67,7 +68,10 @@ export function markShares(marks: JournalMark[]): Map<string, { pct: number; sha
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
   const span = (a: number, b: number) => [Math.min(a, b), Math.max(a, b)] as const;
   const overlap = (a: JournalMark, b: JournalMark) => {
-    if (a.sym !== b.sym || a.effect !== b.effect) return false;
+    if (a.effect !== b.effect) return false;
+    // Linked by hand: the same move whatever the drawing.
+    if (a.same === b.id || b.same === a.id) return true;
+    if (a.sym !== b.sym || a.solo || b.solo) return false;
     const [at1, at2] = span(a.t1, a.t2);
     const [bt1, bt2] = span(b.t1, b.t2);
     if (Math.min(at2, bt2) < Math.max(at1, bt1)) return false;

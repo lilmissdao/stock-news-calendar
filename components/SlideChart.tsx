@@ -43,6 +43,8 @@ type Props = {
   onNoteChange?: (id: string, span: Span) => void;
   /** A mark's label was tapped. */
   onNoteSelect?: (id: string) => void;
+  /** While marking: an existing mark's label was tapped, meaning "the same move as this one". */
+  onNoteLink?: (id: string) => void;
   /** Changes when the view should refit (new day, new timeframe, new symbol). */
   fitKey: string;
   /** When set (reviewing a finished day), open the view around this time instead of on the latest candles. */
@@ -294,12 +296,38 @@ export function SlideChart(props: Props) {
   const paneW = chart ? chart.timeScale().width() : 0;
   const paneH = chart && host.current ? host.current.clientHeight - chart.timeScale().height() : 0;
 
+  // Where a mark's label sits (also used to tap it while marking).
+  const noteTag = (m: ChartNote) => {
+    const x1 = toX(m.t1);
+    const x2 = toX(m.t2);
+    const y1 = toY(m.p1);
+    const y2 = toY(m.p2);
+    if (x1 === null || x2 === null || y1 === null || y2 === null) return null;
+    const pct = Math.abs(m.p2 / m.p1 - 1) * 100;
+    const text = `${m.label} ${m.effect === "cost" ? "−" : "+"}${pct.toFixed(2)}%${m.edit ? "  ✥" : ""}`;
+    const w = text.length * 6.4 + 14;
+    return { x: Math.min(Math.max(x1, 4), paneW - w - 4), y: Math.max(4, Math.min(y1, y2) - 22), w, text };
+  };
+
   // Pointer handling. Captured on the wrapper so Shift+drag measures instead of panning the chart.
   const onDown = (e: React.PointerEvent) => {
     const { x, y } = local(e);
     if (x > paneW || y > paneH) return;
     const at = fromXY(x, y);
     if (!at) return;
+    if (props.tool === "mark" && props.onNoteLink) {
+      const hit = (props.notes ?? []).find((m) => {
+        const tag = noteTag(m);
+        return tag && x >= tag.x && x <= tag.x + tag.w && y >= tag.y && y <= tag.y + 18;
+      });
+      if (hit) {
+        e.stopPropagation();
+        e.preventDefault();
+        props.onNoteLink(hit.id);
+        props.onToolDone();
+        return;
+      }
+    }
     if (e.shiftKey || props.tool === "ruler" || props.tool === "mark") {
       e.stopPropagation();
       e.preventDefault();
@@ -575,15 +603,15 @@ export function SlideChart(props: Props) {
           const y1 = toY(m.p1);
           const y2 = toY(m.p2);
           if (x1 === null || x2 === null || y1 === null || y2 === null) return null;
-          const pct = Math.abs(m.p2 / m.p1 - 1) * 100;
-          const text = `${m.label} ${m.effect === "cost" ? "−" : "+"}${pct.toFixed(2)}%${m.edit ? "  ✥" : ""}`;
-          const w = text.length * 6.4 + 14;
+          const tag = noteTag(m);
+          if (!tag) return null;
+          const { text, w } = tag;
           return (
             <g key={m.id} className={`sl-note sl-note-${m.effect}${m.dim ? " sl-note-dim" : ""}${m.edit ? " sl-note-edit" : ""}`}>
               <rect x={Math.min(x1, x2)} y={Math.min(y1, y2)} width={Math.max(2, Math.abs(x2 - x1))} height={Math.max(2, Math.abs(y2 - y1))} />
               <line x1={x1} y1={y1} x2={x2} y2={y2} />
               <g
-                transform={`translate(${Math.min(Math.max(x1, 4), paneW - w - 4)}, ${Math.max(4, Math.min(y1, y2) - 22)})`}
+                transform={`translate(${tag.x}, ${tag.y})`}
                 style={{ pointerEvents: props.tool === "none" && !m.dim ? "all" : "none", cursor: m.edit ? "move" : "pointer" }}
                 onPointerDown={(e) => grabNote(e, m, "move")}
               >

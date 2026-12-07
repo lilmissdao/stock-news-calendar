@@ -86,4 +86,13 @@ assert.ok(markSigned(j1.marks[0]) < 0);
   assert.equal(row.followed, 100);
   assert.ok(rr.netPct < 0);
 }
+// Linked by hand: counted once even when drawn apart; "solo" keeps an overlapping mark separate.
+{
+  const a = { id: "a", item: "ride", sym: "TQQQ" as const, t1: 0, p1: 50, t2: 60, p2: 49.5, effect: "cost" as const }; // 1%
+  const b = { id: "b", item: "stop", sym: "TQQQ" as const, t1: 600, p1: 51, t2: 700, p2: 50.745, effect: "cost" as const, same: "a" }; // 0.5%
+  const sh = markShares([a, b]);
+  assert.ok(Math.abs(sh.get("a")!.pct - -0.5) < 1e-9 && Math.abs(sh.get("b")!.pct - -0.5) < 1e-9);
+  const c = { ...a, id: "c", item: "stop", solo: true };
+  assert.equal(markShares([a, c]).get("c")!.shared.length, 0);
+}
 console.log("slide journal ok");

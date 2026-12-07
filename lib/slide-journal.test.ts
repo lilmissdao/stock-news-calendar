@@ -76,4 +76,14 @@ assert.ok(markSigned(j1.marks[0]) < 0);
   assert.ok(Math.abs(rr.netPct - -(big + z)) < 1e-9, "the shared move counts once");
   assert.ok(Math.abs(rr.rows.find((x) => x.id === "ride")!.cost - big / 2) < 1e-9);
 }
+// Followed the habit but it still cost: a flipped mark on a Yes counts as a cost, shown as paid while following.
+{
+  const j: Journal = { notes: "", checks: { stop: "yes" }, marks: [{ id: "f", item: "stop", sym: "TQQQ", t1: 0, p1: 50, t2: 60, p2: 49.5, effect: "gain", flip: true }] };
+  assert.equal(normalizeJournal(j).marks[0].effect, "cost");
+  const rr = journalReport([{ date: "d", startBalance: 30000, journal: j }]);
+  const row = rr.rows.find((x) => x.id === "stop")!;
+  assert.ok(Math.abs(row.costUsd - 300) < 1e-6 && Math.abs(row.paidUsd - 300) < 1e-6);
+  assert.equal(row.followed, 100);
+  assert.ok(rr.netPct < 0);
+}
 console.log("slide journal ok");

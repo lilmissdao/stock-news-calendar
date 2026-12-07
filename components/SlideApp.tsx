@@ -987,11 +987,28 @@ function JournalPanel({ journal, startBalance, marking, focus, onFocus, onChange
       ? `Same move as a mark on ${with_.map(checkLabel).join(", ")}: counted once (${Math.abs(markSigned(m)).toFixed(2)}% here), split between them. Tap to show this habit's marks.`
       : "Tap to show this habit's marks on the chart";
     return (
-      <span key={m.id} className={`sl-markchip sl-markchip-${m.effect}`}>
+      <span key={m.id} className={`sl-markchip sl-markchip-${m.effect}${m.flip ? " sl-markchip-flip" : ""}`}>
         <span title={tip} role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => m.item && onFocus(m.item)}>
           {usdOf(v)} <small>({Math.abs(v).toFixed(2)}%)</small>
           {with_.length ? <small className="sl-shared"> · shared ÷{with_.length + 1}</small> : null}
         </span>
+        <button
+          type="button"
+          aria-pressed={Boolean(m.flip)}
+          aria-label="Result went the other way"
+          title={
+            journal.checks[m.item] === "yes"
+              ? m.flip
+                ? "Followed it, but it still cost me. Tap to count it as saved again."
+                : "Followed it but it still cost me? Tap to count this one as a cost."
+              : m.flip
+                ? "Broke it, but it worked out. Tap to count it as a cost again."
+                : "Broke it but it worked out? Tap to count this one as a gain."
+          }
+          onClick={() => onChange({ ...journal, marks: journal.marks.map((x) => (x.id === m.id ? { ...x, flip: !x.flip } : x)) })}
+        >
+          ±
+        </button>
         <button type="button" aria-label="Remove mark" onClick={() => remove(m.id)}>
           ✕
         </button>
@@ -1083,7 +1100,7 @@ function JournalPanel({ journal, startBalance, marking, focus, onFocus, onChange
           ) : null}
         </table>
       </div>
-      <p className="sl-small">Tap a box again to clear it. 📏 measures a move on the chart: Yes counts it as saved (+), No as cost (−). Mark each move on one habit only. Tap a habit&apos;s name (or a mark&apos;s label on the chart) to show only its marks; then drag a mark&apos;s ends or its label to fix it. Tap the name again to show all. ≈$ is that % of the day&apos;s starting balance (as if all in).</p>
+      <p className="sl-small">Tap a box again to clear it. 📏 measures a move on the chart: Yes counts it as saved (+), No as cost (−); tap ± on a mark when the result went the other way (followed it but it still cost, or broke it and got lucky). Mark each move on one habit only. Tap a habit&apos;s name (or a mark&apos;s label on the chart) to show only its marks; then drag a mark&apos;s ends or its label to fix it. Tap the name again to show all. ≈$ is that % of the day&apos;s starting balance (as if all in).</p>
     </section>
   );
 }
@@ -1115,8 +1132,14 @@ function JournalTable({ days }: { days: JournalDay[] }) {
               <td>{row.yes}</td>
               <td>{row.no}</td>
               <td className={row.followed === null ? "" : row.followed >= 80 ? "sl-up" : row.followed < 50 ? "sl-down" : ""}>{pct1(row.followed)}</td>
-              <td className={row.cost ? "sl-down" : ""}>{row.cost ? `−${row.cost.toFixed(2)}% · ${usd0(row.costUsd)}` : "—"}</td>
-              <td className={row.gain ? "sl-up" : ""}>{row.gain ? `+${row.gain.toFixed(2)}% · ${usd0(row.gainUsd)}` : "—"}</td>
+              <td className={row.cost ? "sl-down" : ""}>
+                {row.cost ? `−${row.cost.toFixed(2)}% · ${usd0(row.costUsd)}` : "—"}
+                {row.paidUsd ? <small className="sl-sub">{usd0(row.paidUsd)} of it while following (the rule&apos;s price)</small> : null}
+              </td>
+              <td className={row.gain ? "sl-up" : ""}>
+                {row.gain ? `+${row.gain.toFixed(2)}% · ${usd0(row.gainUsd)}` : "—"}
+                {row.luckUsd ? <small className="sl-sub">{usd0(row.luckUsd)} of it while breaking it (luck)</small> : null}
+              </td>
             </tr>
           ))}
         </tbody>

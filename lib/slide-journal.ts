@@ -21,7 +21,11 @@ export const checkLabel = (id: string) => CHECKS.find((c) => c.id === id)?.label
 export const checkShort = (id: string) => CHECKS.find((c) => c.id === id)?.short ?? "?";
 
 /** A measured spot on the chart: from where you acted to where you should have, and whether it cost or gained. */
-export type JournalMark = { id: string; item: string; sym: "TQQQ" | "SQQQ"; t1: number; p1: number; t2: number; p2: number; effect: "cost" | "gain" };
+/**
+ * `flip`: the result went against the answer: followed the habit and it still cost (e.g. a stop hit right before a
+ * reversal), or broke it and got lucky.
+ */
+export type JournalMark = { id: string; item: string; sym: "TQQQ" | "SQQQ"; t1: number; p1: number; t2: number; p2: number; effect: "cost" | "gain"; flip?: boolean };
 export type Journal = { notes: string; checks: Partial<Record<string, "yes" | "no">>; marks: JournalMark[] };
 export const emptyJournal = (): Journal => ({ notes: "", checks: {}, marks: [] });
 
@@ -42,7 +46,8 @@ export function normalizeJournal(j: Journal): Journal {
     const item = KNOWN.has(to) ? to : "";
     // The sign follows the habit's answer: followed it (Yes) = what it saved, broke it (No) = what it cost.
     const answer = checks[item];
-    const effect = answer === "yes" ? "gain" : answer === "no" ? "cost" : m.effect;
+    const followed = answer === "yes" ? "gain" : answer === "no" ? "cost" : null;
+    const effect = followed === null ? m.effect : m.flip ? (followed === "gain" ? "cost" : "gain") : followed;
     return item === m.item && effect === m.effect ? m : { ...m, item, effect };
   });
   return { ...j, checks, marks };
@@ -85,14 +90,15 @@ export function markShares(marks: JournalMark[]): Map<string, { pct: number; sha
 export const markSigned = (m: JournalMark) => (m.effect === "gain" ? 1 : -1) * markPct(m);
 
 export type JournalDay = { journal?: Journal; startBalance?: number; date: string; pl?: number };
-export type CheckRow = { id: string; label: string; yes: number; no: number; followed: number | null; cost: number; gain: number; costUsd: number; gainUsd: number; marks: number };
+/** `paidUsd`: part of the cost that came while following the habit; `luckUsd`: part of the gain while breaking it. */
+export type CheckRow = { id: string; label: string; yes: number; no: number; followed: number | null; cost: number; gain: number; costUsd: number; gainUsd: number; paidUsd: number; luckUsd: number; marks: number };
 
 /**
  * Totals for each habit over some days. Every mark has one main cause, so nothing is counted twice. Dollar amounts are rough: the mark's % times the day's starting balance, so
  * what it would be with the whole account in the trade.
  */
 export function journalReport(days: JournalDay[]): { rows: CheckRow[]; journaled: number; netPct: number; netUsd: number } {
-  const rows: CheckRow[] = CHECKS.map((c) => ({ id: c.id, label: c.label, yes: 0, no: 0, followed: null, cost: 0, gain: 0, costUsd: 0, gainUsd: 0, marks: 0 }));
+  const rows: CheckRow[] = CHECKS.map((c) => ({ id: c.id, label: c.label, yes: 0, no: 0, followed: null, cost: 0, gain: 0, costUsd: 0, gainUsd: 0, paidUsd: 0, luckUsd: 0, marks: 0 }));
   let journaled = 0;
   let netPct = 0;
   let netUsd = 0;
@@ -119,9 +125,11 @@ export function journalReport(days: JournalDay[]): { rows: CheckRow[]; journaled
       if (m.effect === "gain") {
         row.gain += pct;
         row.gainUsd += usd;
+        if (m.flip) row.luckUsd += usd;
       } else {
         row.cost += pct;
         row.costUsd += usd;
+        if (m.flip) row.paidUsd += usd;
       }
     }
   }

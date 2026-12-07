@@ -11,7 +11,9 @@ export type SlideMark = { time: number; side: "buy" | "sell"; text: string; pric
 export type DrawnLine = { id: string; t1: number; p1: number; t2: number; p2: number };
 export type Tool = "none" | "line" | "ruler" | "mark";
 /** A journal mark drawn on the chart: a measured box labeled with what it cost or gained. */
-export type ChartNote = { id: string; t1: number; p1: number; t2: number; p2: number; effect: "cost" | "gain"; label: string };
+/** A journal mark. `dim` fades it (another habit is singled out); `edit` shows handles to drag its ends or move it. */
+export type ChartNote = { id: string; t1: number; p1: number; t2: number; p2: number; effect: "cost" | "gain"; label: string; dim?: boolean; edit?: boolean };
+type Span = { t1: number; p1: number; t2: number; p2: number };
 
 type Props = {
   candles: SlideCandle[];
@@ -36,6 +38,10 @@ type Props = {
   /** Journal marks to draw, and the callback when a new one is dragged out with the Mark tool. */
   notes?: ChartNote[];
   onMark?: (m: { t1: number; p1: number; t2: number; p2: number }) => void;
+  /** A mark was dragged to a new place. */
+  onNoteChange?: (id: string, span: Span) => void;
+  /** A mark's label was tapped. */
+  onNoteSelect?: (id: string) => void;
   /** Changes when the view should refit (new day, new timeframe, new symbol). */
   fitKey: string;
   /** When set (reviewing a finished day), open the view around this time instead of on the latest candles. */
@@ -72,6 +78,8 @@ export function SlideChart(props: Props) {
   const [ruler, setRuler] = useState<{ a: Pt; b: Pt; live: boolean } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const drag = useRef<{ id: string; from: Pt; orig: DrawnLine } | null>(null);
+  const noteDrag = useRef<{ id: string; part: "a" | "b" | "move"; from: Pt; orig: Span } | null>(null);
+  const [noteLive, setNoteLive] = useState<({ id: string } & Span) | null>(null);
   /** Where a plain press started, to tell a click (opens the order ticket) from a drag (pans the chart). */
   const press = useRef<{ x: number; y: number } | null>(null);
 
@@ -315,6 +323,15 @@ export function SlideChart(props: Props) {
     if (!at) return;
     if (ruler?.live) setRuler({ ...ruler, b: at });
     if (pending) setHover(at);
+    if (noteDrag.current) {
+      const d = noteDrag.current;
+      const o = d.orig;
+      const dt = at.t - d.from.t;
+      const dp = at.p - d.from.p;
+      const span =
+        d.part === "a" ? { ...o, t1: at.t, p1: at.p } : d.part === "b" ? { ...o, t2: at.t, p2: at.p } : { t1: o.t1 + dt, p1: o.p1 + dp, t2: o.t2 + dt, p2: o.p2 + dp };
+      setNoteLive({ id: d.id, ...span });
+    }
     if (drag.current) {
       const d = drag.current;
       const dt = at.t - d.from.t;
@@ -341,10 +358,32 @@ export function SlideChart(props: Props) {
       setRuler({ ...ruler, live: false });
       if (props.tool === "ruler") props.onToolDone();
     }
+    if (noteDrag.current) {
+      if (noteLive && noteLive.id === noteDrag.current.id && noteLive.p1 !== noteLive.p2) {
+        const { id, ...span } = noteLive;
+        props.onNoteChange?.(id, span);
+      }
+      noteDrag.current = null;
+      setNoteLive(null);
+    }
     drag.current = null;
   };
 
-  const capture = props.tool !== "none" || Boolean(ruler?.live) || Boolean(drag.current);
+  const capture = props.tool !== "none" || Boolean(ruler?.live) || Boolean(drag.current) || Boolean(noteDrag.current);
+  // Starts dragging part of a mark (an end, or the whole mark by its label).
+  const grabNote = (e: React.PointerEvent, m: ChartNote, part: "a" | "b" | "move") => {
+    if (props.tool !== "none" || e.shiftKey) return;
+    press.current = null;
+    e.stopPropagation();
+    e.preventDefault();
+    if (part === "move") props.onNoteSelect?.(m.id);
+    if (!m.edit && part === "move") return;
+    const { x, y } = local(e);
+    const at = fromXY(x, y);
+    if (!at) return;
+    noteDrag.current = { id: m.id, part, from: at, orig: { t1: m.t1, p1: m.p1, t2: m.t2, p2: m.p2 } };
+    wrap.current?.setPointerCapture(e.pointerId);
+  };
   const futureX = props.futureFrom === null ? null : toX(props.futureFrom - props.step / 2);
   const rulerView = (() => {
     if (!ruler) return null;
@@ -475,25 +514,46 @@ export function SlideChart(props: Props) {
               </g>
             );
           })}
-        {(props.notes ?? []).map((m) => {
+        {(props.notes ?? []).map((note) => {
+          const m = noteLive && noteLive.id === note.id ? { ...note, ...noteLive } : note;
           const x1 = toX(m.t1);
           const x2 = toX(m.t2);
           const y1 = toY(m.p1);
           const y2 = toY(m.p2);
           if (x1 === null || x2 === null || y1 === null || y2 === null) return null;
           const pct = Math.abs(m.p2 / m.p1 - 1) * 100;
-          const text = `${m.label} ${m.effect === "cost" ? "−" : "+"}${pct.toFixed(2)}%`;
+          const text = `${m.label} ${m.effect === "cost" ? "−" : "+"}${pct.toFixed(2)}%${m.edit ? "  ✥" : ""}`;
           const w = text.length * 6.4 + 14;
           return (
-            <g key={m.id} className={`sl-note sl-note-${m.effect}`}>
+            <g key={m.id} className={`sl-note sl-note-${m.effect}${m.dim ? " sl-note-dim" : ""}${m.edit ? " sl-note-edit" : ""}`}>
               <rect x={Math.min(x1, x2)} y={Math.min(y1, y2)} width={Math.max(2, Math.abs(x2 - x1))} height={Math.max(2, Math.abs(y2 - y1))} />
               <line x1={x1} y1={y1} x2={x2} y2={y2} />
-              <g transform={`translate(${Math.min(Math.max(x1, 4), paneW - w - 4)}, ${Math.max(4, Math.min(y1, y2) - 22)})`}>
+              <g
+                transform={`translate(${Math.min(Math.max(x1, 4), paneW - w - 4)}, ${Math.max(4, Math.min(y1, y2) - 22)})`}
+                style={{ pointerEvents: props.tool === "none" && !m.dim ? "all" : "none", cursor: m.edit ? "move" : "pointer" }}
+                onPointerDown={(e) => grabNote(e, m, "move")}
+              >
                 <rect className="sl-notetag" width={w} height={18} rx={4} />
                 <text x={7} y={13}>
                   {text}
                 </text>
               </g>
+              {m.edit
+                ? ([
+                    ["a", x1, y1],
+                    ["b", x2, y2],
+                  ] as const).map(([part, x, y]) => (
+                    <circle
+                      key={part}
+                      className="sl-notehandle"
+                      cx={x}
+                      cy={y}
+                      r={7}
+                      style={{ pointerEvents: props.tool === "none" ? "all" : "none" }}
+                      onPointerDown={(e) => grabNote(e, m, part)}
+                    />
+                  ))
+                : null}
             </g>
           );
         })}

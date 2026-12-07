@@ -2267,3 +2267,12 @@ button.sl-markchip { border: 0; color: #fff; padding: 3px 10px; cursor: pointer;
 .sl-checks th:last-child, .sl-checks td:last-child { min-width: 190px; }
 .sl-markchip > span { padding: 3px 2px 3px 10px; white-space: nowrap; color: #fff; }
 .sl-markchip > span small { opacity: 0.85; font-weight: 600; }
+
+/* Singling out one habit's marks */
+.sl-note-dim { opacity: 0.15; }
+.sl-note-edit > rect { stroke-width: 2.5; }
+.sl-notehandle { fill: var(--bg); stroke: var(--ink); stroke-width: 2; cursor: grab; }
+.sl-hname { border: 0; background: transparent; color: inherit; font: inherit; padding: 0; cursor: pointer; text-align: left; display: inline-flex; align-items: center; }
+.sl-hname:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sl-hshow { color: var(--accent); font-size: 12px; font-weight: 700; margin-left: 4px; }
+.sl-checks tr.sl-hfocus td { background: color-mix(in srgb, var(--accent) 10%, transparent); }

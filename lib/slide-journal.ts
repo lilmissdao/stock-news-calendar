@@ -5,6 +5,7 @@
 
 /** In the order a trade happens. Kept to a few words so they can be ticked at a glance. */
 export const CHECKS = [
+  { id: "skip", label: "Skipped when unsure", short: "Skip", hint: "No trade when I wasn't confident in the setup" },
   { id: "wait", label: "Waited for setup", short: "Setup", hint: "Didn't jump in before it confirmed" },
   { id: "ride", label: "Let candle close", short: "Candle", hint: "Didn't react mid-candle or panic in & out" },
   { id: "stop", label: "Cut losers fast", short: "Cut", hint: "Stop set, out quickly when it reversed" },

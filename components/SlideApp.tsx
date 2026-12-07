@@ -53,6 +53,8 @@ export function SlideApp() {
   const [note, setNote] = useState<string | null>(null);
   /** The checklist row being measured with the Mark tool. */
   const [markItem, setMarkItem] = useState<string | null>(null);
+  /** A habit singled out: only its marks stand out on the chart, and they can be dragged. */
+  const [focusHabit, setFocusHabit] = useState<string | null>(null);
   /** The order ticket opened by clicking a price on the chart. */
   const [pick, setPick] = useState<{ price: number; x: number; y: number } | null>(null);
 
@@ -382,7 +384,14 @@ export function SlideApp() {
           <SlideChart
             onPriceClick={(p, x, y) => (game.done ? null : setPick({ price: p, x, y }))}
             onCancel={cancel}
-            notes={prefs.show.marks ? journal.marks.filter((m) => m.sym === sym).map<ChartNote>((m) => ({ ...m, label: checkShort(m.item) })) : []}
+            notes={journal.marks
+              .filter((m) => m.sym === sym && (prefs.show.marks || m.item === focusHabit))
+              .map<ChartNote>((m) => ({ ...m, label: checkShort(m.item), dim: Boolean(focusHabit) && m.item !== focusHabit, edit: m.item === focusHabit }))}
+            onNoteChange={(id, span) => saveJournal({ ...journal, marks: journal.marks.map((x) => (x.id === id ? { ...x, ...span } : x)) })}
+            onNoteSelect={(id) => {
+              const item = journal.marks.find((x) => x.id === id)?.item;
+              if (item) setFocusHabit(item);
+            }}
             onMark={(m) => {
               if (!markItem) return;
               // The sign follows the habit: Yes = saved (+), No = cost (−).
@@ -446,9 +455,15 @@ export function SlideApp() {
             journal={journal}
             startBalance={slotNow?.startBalance ?? game.balance}
             marking={markItem}
+            focus={focusHabit}
+            onFocus={(id) => {
+              setFocusHabit((f) => (f === id ? null : id));
+              if (focusHabit !== id) document.querySelector(".sl-chartbox")?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }}
             onChange={saveJournal}
             onMark={(item) => {
               setMarkItem(item);
+              setFocusHabit(item);
               setTool("mark");
               // The chart sits above the journal: bring it into view to drag the mark on it.
               document.querySelector(".sl-chartbox")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -952,7 +967,7 @@ function ChartTicket({ sym, price, now, held, otherHeld, x, y, onClose, onPlace 
 }
 
 /** Per-day journal: free notes, the yes/no habit checklist, and chart marks that put a % on each habit. */
-function JournalPanel({ journal, startBalance, marking, onChange, onMark }: { journal: Journal; startBalance: number; marking: string | null; onChange: (j: Journal) => void; onMark: (item: string) => void }) {
+function JournalPanel({ journal, startBalance, marking, focus, onFocus, onChange, onMark }: { journal: Journal; startBalance: number; marking: string | null; focus: string | null; onFocus: (id: string) => void; onChange: (j: Journal) => void; onMark: (item: string) => void }) {
   const [notes, setNotes] = useState(journal.notes);
   useEffect(() => setNotes(journal.notes), [journal.notes]);
   const setCheck = (id: string, v: "yes" | "no") => {
@@ -969,7 +984,7 @@ function JournalPanel({ journal, startBalance, marking, onChange, onMark }: { jo
     const v = markSigned(m);
     return (
       <span key={m.id} className={`sl-markchip sl-markchip-${m.effect}`}>
-        <span title="≈ that % of the day's starting balance, as if all in">
+        <span title="Tap to show this habit's marks on the chart" role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => m.item && onFocus(m.item)}>
           {usdOf(v)} <small>({Math.abs(v).toFixed(2)}%)</small>
         </span>
         <button type="button" aria-label="Remove mark" onClick={() => remove(m.id)}>
@@ -1001,9 +1016,12 @@ function JournalPanel({ journal, startBalance, marking, onChange, onMark }: { jo
           </thead>
           <tbody>
             {CHECKS.map((c, i) => (
-              <tr key={c.id}>
+              <tr key={c.id} className={focus === c.id ? "sl-hfocus" : undefined}>
                 <td title={c.hint}>
-                  <span className="sl-hnum">{i + 1}</span> {c.label}
+                  <button type="button" className="sl-hname" aria-pressed={focus === c.id} title={`${c.hint}. Tap to show only this habit's marks on the chart (drag them to edit).`} onClick={() => onFocus(c.id)}>
+                    <span className="sl-hnum">{i + 1}</span> {c.label}
+                    {focus === c.id ? <span className="sl-hshow"> · showing</span> : null}
+                  </button>
                 </td>
                 {(["yes", "no"] as const).map((v) => (
                   <td key={v}>
@@ -1060,7 +1078,7 @@ function JournalPanel({ journal, startBalance, marking, onChange, onMark }: { jo
           ) : null}
         </table>
       </div>
-      <p className="sl-small">Tap a box again to clear it. 📏 measures a move on the chart: Yes counts it as saved (+), No as cost (−). Mark each move on one habit only. ≈$ is that % of the day&apos;s starting balance (as if all in).</p>
+      <p className="sl-small">Tap a box again to clear it. 📏 measures a move on the chart: Yes counts it as saved (+), No as cost (−). Mark each move on one habit only. Tap a habit&apos;s name (or a mark&apos;s label on the chart) to show only its marks; then drag a mark&apos;s ends or its label to fix it. Tap the name again to show all. ≈$ is that % of the day&apos;s starting balance (as if all in).</p>
     </section>
   );
 }

@@ -5,12 +5,14 @@
 
 /** In the order a trade happens. Kept to a few words so they can be ticked at a glance. */
 export const CHECKS = [
+  { id: "tf", label: "Checked 5m & 15m", short: "5m/15m", hint: "Looked at the 5-min and 15-min candles for the trend before getting in, not just the 1-min" },
   { id: "skip", label: "Skipped when unsure", short: "Skip", hint: "No trade when I wasn't confident in the setup" },
   { id: "wait", label: "Waited for setup", short: "Setup", hint: "Didn't jump in before it confirmed" },
   { id: "ride", label: "Let candle close", short: "Candle", hint: "Didn't react mid-candle or panic in & out" },
   { id: "stop", label: "Cut losers fast", short: "Cut", hint: "Stop set, out quickly when it reversed" },
   { id: "target", label: "Took target", short: "Target", hint: "Sold at the plan, not greedy" },
   { id: "patience", label: "No revenge", short: "Revenge", hint: "No forced trade after a loss" },
+  { id: "next", label: "Kept going for next setup", short: "Next", hint: "Didn't quit early and leave money on the table; kept watching for a better pattern or opportunity" },
   { id: "limit", label: "Stopped at max daily loss", short: "Max loss", hint: "Quit trading for the day once my losses hit my max daily loss (Yes if I never hit it)" },
 ] as const;
 export type CheckId = (typeof CHECKS)[number]["id"];

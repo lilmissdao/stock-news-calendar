@@ -81,7 +81,8 @@ export function SlideChart(props: Props) {
   const [hover, setHover] = useState<Pt | null>(null);
   const [ruler, setRuler] = useState<{ a: Pt; b: Pt; live: boolean } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const drag = useRef<{ id: string; from: Pt; orig: DrawnLine } | null>(null);
+  // Dragging a line: the whole line, or one end ("a" = first point, "b" = second).
+  const drag = useRef<{ id: string; from: Pt; orig: DrawnLine; part?: "a" | "b" } | null>(null);
   const noteDrag = useRef<{ id: string; part: "a" | "b" | "move"; from: Pt; orig: Span } | null>(null);
   const [noteLive, setNoteLive] = useState<({ id: string } & Span) | null>(null);
   /** Where a plain press started, to tell a click (opens the order ticket) from a drag (pans the chart). */
@@ -316,6 +317,20 @@ export function SlideChart(props: Props) {
     if (x > paneW || y > paneH) return;
     const at = fromXY(x, y);
     if (!at) return;
+    // An end handle of the selected line: drag that end (handled here, before anything deselects the line).
+    const end = (e.target as Element).closest?.("[data-line-end]");
+    if (end && props.tool === "none") {
+      const id = end.getAttribute("data-line-id");
+      const line = props.lines.find((l) => l.id === id);
+      if (line) {
+        e.stopPropagation();
+        e.preventDefault();
+        press.current = null;
+        drag.current = { id: line.id, from: at, orig: line, part: end.getAttribute("data-line-end") as "a" | "b" };
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        return;
+      }
+    }
     if (props.tool === "mark" && props.onNoteLink) {
       const hit = (props.notes ?? []).find((m) => {
         const tag = noteTag(m);
@@ -373,7 +388,9 @@ export function SlideChart(props: Props) {
       const d = drag.current;
       const dt = at.t - d.from.t;
       const dp = at.p - d.from.p;
-      props.onLines(props.lines.map((l) => (l.id === d.id ? { ...l, t1: d.orig.t1 + dt, t2: d.orig.t2 + dt, p1: d.orig.p1 + dp, p2: d.orig.p2 + dp } : l)));
+      const moved = (l: DrawnLine): DrawnLine =>
+        d.part === "a" ? { ...l, t1: at.t, p1: at.p } : d.part === "b" ? { ...l, t2: at.t, p2: at.p } : { ...l, t1: d.orig.t1 + dt, t2: d.orig.t2 + dt, p1: d.orig.p1 + dp, p2: d.orig.p2 + dp };
+      props.onLines(props.lines.map((l) => (l.id === d.id ? moved(l) : l)));
     }
   };
   const onUp = (e: React.PointerEvent) => {
@@ -488,6 +505,23 @@ export function SlideChart(props: Props) {
                       }
                     }}
                   />
+                  {on
+                    ? ([
+                        ["a", x1, y1],
+                        ["b", x2, y2],
+                      ] as const).map(([part, x, y]) => (
+                        <circle
+                          key={part}
+                          className="sl-notehandle"
+                          cx={x}
+                          cy={y}
+                          r={7}
+                          data-line-id={l.id}
+                          data-line-end={part}
+                          style={{ pointerEvents: props.tool === "none" ? "all" : "none" }}
+                        />
+                      ))
+                    : null}
                   {on ? (
                     <g
                       className="sl-linex"

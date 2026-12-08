@@ -1,6 +1,6 @@
 {
   "note": "Built from data/news.json and data/stocks.json. Each line repeats a title, key number, price, move, or caution already in those files. The enterprise block only counts data/enterprise-ai.json. The binary block only counts data/binary-bets.json.",
-  "asOf": "2026-12-07",
+  "asOf": "2026-12-08",
   "days": {
     "2026-09-28": {
       "ids": [
@@ -1292,7 +1292,7 @@
       ],
       "lead": "21 happened, 3 still open, 2 coming up. Calling out 5 of 26.",
       "bullets": [
-        "Happened. ANT, QQQ: Nasdaq says Anthropic will join the Nasdaq-100 on Dec 21. Nasdaq: ANT joins the Nasdaq-100 before the open Dec 21 under fast-entry rules. Thursday close a record $121.04, +8.3%, above the $83 IPO price.",
+        "Happened. ANT, QQQ: Nasdaq says Anthropic will join the Nasdaq-100 on Dec 21. ANT confirmed to join the Nasdaq-100 effective Dec 21, which means forced index buying. Thursday close was a record $121.04, +8.3%.",
         "Happened. NVDA: Nvidia is $147.29 premarket, down 2.9%. Thursday close $150.57, -0.8%, about 40% below the peak two months ago. Friday premarket down more than 4%.",
         "Happened. DOCU: DocuSign rises 3% after hours.",
         "Ahead. EXEL: FDA decision: Exelixis zanzalintinib in colorectal cancer.",
@@ -1314,11 +1314,12 @@
         "2026-12-04-nvda",
         "2026-12-04-nvda-grants",
         "2026-12-04-openai",
+        "2026-12-04-orcl",
         "2026-12-04-section-232",
         "2026-12-04-sentiment",
         "2026-12-04-tsla"
       ],
-      "lead": "12 happened, 2 still open, 2 coming up. Calling out 5 of 16.",
+      "lead": "13 happened, 2 still open, 2 coming up. Calling out 5 of 17.",
       "bullets": [
         "Happened. QQQ, TQQQ, SQQQ: Nasdaq-100 futures down about 1.6% to 2% before the open. Nasdaq-100 futures about -1.6% to -2% (roughly 27,110-27,230 vs 27,656.50 settle; overnight low 26,931.25). Off as much as 2.6% after the WSJ report. S&P futures about -0.5% to -0.6%. Dow futures flat to +0.2%. QQQ $661.07 at 8:11 AM, -1.65% vs Thursday's $672.16 close. QQQ +0.89% Thursday.",
         "Still open. META: EU preliminarily finds Meta broke the DSA on scam ads. Preliminary EU finding: Meta broke the DSA on scam ads. A fine is possible. Meta rejects it. The fine decision comes later.",
@@ -1334,7 +1335,7 @@
       ],
       "lead": "2 happened.",
       "bullets": [
-        "Happened. TQQQ, SQQQ: 23-hour trading started Sunday at 9 PM ET. Overnight session started Sunday 9 PM ET, running to about 4 AM ET. Regular hours unchanged.",
+        "Happened. TQQQ, SQQQ: 23-hour trading started Sunday at 9 PM ET. 23-hour trading began late Sunday. The first overnight session skewed retail and was led by Nvidia and Micron. Overnight moves in QQQ and TQQQ will now count more.",
         "Happened. Policy: Trump calls for a giant Fed rate cut. Sunday: Trump attacked the Fed and called for a giant rate cut ahead of the expected hike."
       ]
     },
@@ -1344,12 +1345,16 @@
         "2026-12-07-aapl",
         "2026-12-07-ai-laws",
         "2026-12-07-ant",
+        "2026-12-07-ant-outage",
         "2026-12-07-bitcoin",
+        "2026-12-07-close",
         "2026-12-07-crwv-shelf",
+        "2026-12-07-cyber",
         "2026-12-07-drax",
         "2026-12-07-futures",
         "2026-12-07-gev",
         "2026-12-07-iran",
+        "2026-12-07-meta-eu",
         "2026-12-07-modexus",
         "2026-12-07-mu-bernstein",
         "2026-12-07-nvda",
@@ -1358,38 +1363,57 @@
         "2026-12-07-semis",
         "2026-12-07-wing"
       ],
-      "lead": "16 happened, 1 still open. Calling out 5 of 17.",
+      "lead": "20 happened, 1 still open. Calling out 5 of 21.",
       "bullets": [
-        "Happened. NVDA: Nvidia delayed its 10-Q and is down 4.7% premarket. NVDA -4.7% premarket after Friday's -7.8%. 10-Q delayed, first late filing since 2006. Material weaknesses in internal controls. Chief compliance officer role created.",
+        "Happened. ANT: Anthropic fell 8.2% Monday to $115.68 after a Claude outage. ANT -8.2% Monday to $115.68. Outage hit Claude.ai, the API, Claude Code, and Cowork, since resolved. Roughly flat premarket. Joins the Nasdaq-100 Dec 21, which means forced index buying.",
+        "Happened. META: Meta rose 4% Monday to $650.60 after launching Muse in the EU. META +4% Monday to $650.60. Muse personal AI agent launched across the EU, about three months after the US launch.",
+        "Happened. NVDA: Nvidia fell 5.7% Monday to $130.87 after delaying its 10-Q. Lost more than 16% over four sessions, including -5.7% Monday to $130.87. Delayed 10-Q, citing material weaknesses, is due Wednesday. Monday premarket was -4.7%.",
         "Happened. MSTR: Bitcoin hit about $40,900 Saturday, then recovered to about $48,000. Saturday low about $40,900, lowest in nearly 3 years. Recovered to about $48,000. MSTR +2% premarket.",
-        "Happened. QQQ, SQQQ: QQQ is $647.80 premarket, down 1.01%. QQQ $647.80, -1.01% at 8:20 AM. Friday close $654.41, -2.64%. Nasdaq-100 Dec futures 26,638, -1.11% at 8:11 AM.",
-        "Happened. TSLA, SPCX: Tesla-SpaceX merger talks ended. Talks ended. Special committees dissolved after they could not agree, including on valuation. TSLA -9.1% premarket at $373.39 (8:20 AM ET). SPCX up about 1-4%. TSLA is a top-10 QQQ weight.",
-        "Still open. NVDA, ANT: Amodei expects an intense stretch of AI laws and export controls. Amodei expects an intense few months for AI laws and export controls. Rules on chips and distillation could hit NVDA and the model makers."
+        "Happened. MU, SNDK: Bernstein cut Micron; it fell 6.7% Monday to $678. Bernstein downgraded MU Monday and called a NAND/DRAM price peak within about 6-12 months. SNDK -11.35%, worst in the Nasdaq-100. MU -6.7% to $678. Ahead of MU earnings Dec 17."
       ]
     },
     "2026-12-08": {
       "ids": [
+        "2026-12-08-agents",
+        "2026-12-08-asia",
+        "2026-12-08-chips",
+        "2026-12-08-cmcsa",
+        "2026-12-08-data",
+        "2026-12-08-frsh",
+        "2026-12-08-futures",
+        "2026-12-08-nvda",
+        "2026-12-08-nvda-export",
+        "2026-12-08-orcl-nm",
+        "2026-12-08-power",
         "2026-12-08-snps",
-        "2026-12-08-spcx-lockup"
+        "2026-12-08-spcx-lockup",
+        "2026-12-08-yields"
       ],
-      "lead": "2 coming up.",
+      "lead": "10 happened, 2 still open, 2 coming up. Calling out 5 of 14.",
       "bullets": [
+        "Happened. FRSH: BofA starts Freshworks at Buy with a $15 target. Freshworks +1.6% premarket. BofA started it at Buy with a $15 target on AI tools upsell.",
+        "Happened. CMCSA: Comcast plans to split NBCUniversal and Sky by mid-2027. CMCSA +1.5% premarket. Plans to split NBCUniversal and Sky into two public companies by mid-2027, with more than $1B of Q4 charges.",
+        "Happened. QQQ: QQQ about $648.8 premarket, up about 0.7%. QQQ about $648.8, up about 0.7% from Monday's $644.16 close (8:00 AM). Nasdaq-100 E-minis +190 pts (+0.72%) at 7:11 AM. S&P E-minis +0.41%, Dow E-minis +0.11%.",
         "Ahead. SPCX: SpaceX lock-up can unlock up to 797.6 million shares on Dec 8. Tue Dec 8. Up to about 797.6M shares. Fed meeting starts the same day. Merger announcement aimed before Christmas; nothing signed.",
-        "Ahead. SNPS: Synopsys reports as the FOMC meeting begins. SNPS earnings Tuesday, Dec 8. A chip design software read on AI chip demand."
+        "Ahead. SNPS: Synopsys reports Q4 after the close. SNPS Q4 after the close Tuesday, Dec 8. Consensus about $4.12 to $4.13 EPS on $2.56B revenue. The chip-design read before Broadcom."
       ]
     },
     "2026-12-09": {
       "ids": [
         "2026-12-09-adbe",
         "2026-12-09-avgo-earnings",
+        "2026-12-09-china-cpi",
+        "2026-12-09-crwv-close",
         "2026-12-09-fomc",
-        "2026-12-09-msft-buyout"
+        "2026-12-09-msft-buyout",
+        "2026-12-09-nvda-10q"
       ],
-      "lead": "4 coming up.",
+      "lead": "7 coming up. Calling out 5 of 7.",
       "bullets": [
-        "Ahead. ADBE: Adobe reports after the close. ADBE Q4 after the close Dec 9. An AI-disruption test for software. No new estimate stated.",
-        "Ahead. AVGO: Broadcom reports Q4 after the close. AVGO Q4 after the close Dec 9. Consensus EPS $3.83 on revenue of $34.89B. AI revenue and Google TPU commentary could steady or sink semis.",
-        "Ahead. SPY, QQQ, TQQQ: FOMC Dec 9, futures fully price a 25bp hike to 4.00-4.25%. Futures fully price a 25 bp hike Dec 9 to 4.00-4.25%. Decision 2 PM ET, Warsh presser after. Markets lean toward another hike in January. Guidance on more 2027 hikes is the swing factor for QQQ.",
+        "Ahead. ADBE: Adobe reports after the close. ADBE after the close Wednesday, Dec 9. Est. $6.33 EPS on $6.83B revenue, a test of whether AI drives software revenue.",
+        "Ahead. AVGO: Broadcom reports Q4 after the close. AVGO after the close Wednesday, Dec 9. Est. $3.83 EPS on $34.9B revenue, the week's biggest AI chip print.",
+        "Ahead. CRWV: CoreWeave's $3.0 billion equity offering closes. CRWV offering closes Dec 9. Priced at $3.0B at $60/share plus warrants exercisable at $95. 60-day lock-up. Shelf filing sank the stock more than 5% Monday.",
+        "Ahead. SPY, QQQ, TQQQ: FOMC Dec 9, futures fully price a 25bp hike to 4.00-4.25%. Meeting starts Dec 8. 25 bp hike priced for Wednesday, to 4.00-4.25%. With that priced in, the dot plot and Warsh's 2027 guidance are what can move QQQ. More hikes signaled would hurt high-multiple tech.",
         "Ahead. MSFT: Microsoft's US buyout acceptance deadline. Voluntary buyout deadline Dec 9. Offered to about 60,000 US workers."
       ]
     },
@@ -1403,9 +1427,9 @@
       "lead": "4 coming up.",
       "bullets": [
         "Ahead. CIEN: Ciena reports after the close. CIEN after the close Thursday, Dec 10. AI optical networking. Costco reports the same evening.",
-        "Ahead. COST: Costco reports after the close. COST after the close Thursday, Dec 10. Nasdaq-100 name. Ciena reports the same evening. No consensus stated.",
-        "Ahead. NVDA: Huang's classified House Intelligence hearing is Dec 10. Classified House Intelligence Committee hearing Thursday, Dec 10. The 10-Q is still unfiled and the DOJ probes are ongoing.",
-        "Ahead. Macro: November CPI at 8:30 AM. November CPI Thursday, Dec 10, 8:30 AM. The inflation read right after the Fed. A hot print means more hike bets and pressure on tech. No consensus stated."
+        "Ahead. COST: Costco reports after the close. COST after the close Thursday, Dec 10. Nasdaq-100 name. Same day as November CPI and Huang's House Intelligence testimony. No consensus stated.",
+        "Ahead. NVDA: Huang testifies Dec 10 after an \"I don't recall\" session. Huang testifies before the House Intelligence Committee Thursday, Dec 10, after an \"I don't recall\" closed-door session about Megaspeed allegedly diverting chips to China. DOJ export probe ongoing. Watch for new export rules.",
+        "Ahead. Macro: November CPI at 8:30 AM. November CPI Thursday, Dec 10. Inflation is why the Fed is hiking, so a hot print hits tech the hardest. Big for the Fed path and QQQ. No consensus stated."
       ]
     },
     "2026-12-11": {
@@ -1415,8 +1439,8 @@
       ],
       "lead": "2 coming up.",
       "bullets": [
-        "Ahead. QQQ, ANT, CRWV: Nasdaq-100 reconstitution announced after the close Dec 11. Annual changes announced after the close Dec 11. ANT fast-entry before the open Dec 21, Nasdaq said Thursday night. Reconstitution effective Dec 21.",
-        "Ahead. Policy: Dec 11 funding deadline at 11:59 PM, no deal yet. Deadline Friday, Dec 11, 11:59 PM ET. No deal yet. Iran war funding is the sticking point. A shutdown starts Saturday, Dec 12, without a deal."
+        "Ahead. QQQ, ANT, CRWV: Nasdaq-100 reconstitution announced after the close Dec 11. ANT confirmed to join effective Dec 21. Full add/drop list after the close Friday, Dec 11. QQQ rebalancing flows.",
+        "Ahead. Policy: Funding runs out after Dec 11; a skinny stopgap is in play. Funding runs out after Friday, Dec 11. Senate is negotiating a big year-end package. House GOP may move a skinny stopgap through March 19 as soon as Wednesday. Iran-operations funding language is a sticking point."
       ]
     },
     "2026-12-12": {
@@ -1443,36 +1467,44 @@
       ],
       "lead": "1 coming up.",
       "bullets": [
-        "Ahead. ORCL: Oracle Q2 FY27 earnings after the close Dec 14. ORCL fiscal Q2 2027 after the close Dec 14. Consensus EPS $1.89 on revenue of $21.33B. RPO, capex, and financing are under the microscope after the OpenAI scare."
+        "Ahead. ORCL: Oracle Q2 FY27 earnings after the close Dec 14. ORCL fiscal Q2 after the close Monday, Dec 14. Expect questions on OpenAI exposure, debt, and data center financing."
       ]
     },
     "2026-12-15": {
       "ids": [
-        "2026-12-15-ant-lockup"
+        "2026-12-15-ant-lockup",
+        "2026-12-15-ppi"
       ],
-      "lead": "1 coming up.",
+      "lead": "2 coming up.",
       "bullets": [
-        "Ahead. ANT: Anthropic's first big lock-up release. First big ANT lock-up Tuesday, Dec 15. About 303 million shares per reports."
+        "Ahead. ANT: Anthropic's first big lock-up release. First big ANT lock-up Tuesday, Dec 15. About 303 million shares per reports.",
+        "Ahead. Macro: November PPI at 8:30 AM. November PPI Tuesday, Dec 15, 8:30 AM ET."
       ]
     },
     "2026-12-16": {
       "ids": [
-        "2026-12-16-commerce-savings"
+        "2026-12-16-commerce-savings",
+        "2026-12-16-retail"
       ],
-      "lead": "1 coming up.",
+      "lead": "2 coming up.",
       "bullets": [
-        "Ahead. Policy: Commerce chip-rule shipment savings clause ends Dec 16."
+        "Ahead. Policy: Commerce chip-rule shipment savings clause ends Dec 16.",
+        "Ahead. Macro: November retail sales at 8:30 AM."
       ]
     },
     "2026-12-17": {
       "ids": [
+        "2026-12-17-boj",
+        "2026-12-17-ecb",
         "2026-12-17-lutnick",
         "2026-12-17-mu"
       ],
-      "lead": "2 coming up.",
+      "lead": "4 coming up.",
       "bullets": [
         "Ahead. NVDA: Lutnick's private Senate Banking interview on Nvidia exports. Lutnick sworn Senate Banking interview Thursday, Dec 17, on Nvidia exports. Micron reports the same day.",
-        "Ahead. MU, SNDK: Micron earnings, a listed date. MU fiscal Q1 after the close Thursday, Dec 17. A test of Bernstein's call that memory prices may peak and soften next year."
+        "Ahead. MU, SNDK: Micron fiscal Q1 after the close Dec 17. MU fiscal Q1 after the close Thursday, Dec 17. Guided at $61.5B plus or minus $1.5B revenue. Consensus EPS about $38.26. Tests the memory-peak call. ECB decision the same day.",
+        "Ahead. Macro: Bank of Japan meets, with a rate hike expected. Bank of Japan meeting Dec 17-18. A rate hike is expected. A risk for the yen carry trade.",
+        "Ahead. Macro: ECB decision. ECB decision Thursday, Dec 17. Micron reports after the close the same day."
       ]
     },
     "2026-12-18": {
@@ -1490,7 +1522,16 @@
       ],
       "lead": "1 coming up.",
       "bullets": [
-        "Ahead. QQQ, ANT, CRWV: Anthropic joins the Nasdaq-100 before the open Dec 21. Fast-entry before the open Dec 21, Nasdaq said Thursday night. Annual reconstitution the same day. Billions in forced buying and some selling of other members. ANT Thursday close $121.04, +8.3%."
+        "Ahead. QQQ, ANT, CRWV: Anthropic joins the Nasdaq-100 before the open Dec 21. Nasdaq-100 changes take effect before the open Monday, Dec 21, including Anthropic's confirmed entry. Forced index buying."
+      ]
+    },
+    "2026-12-23": {
+      "ids": [
+        "2026-12-23-pce"
+      ],
+      "lead": "1 coming up.",
+      "bullets": [
+        "Ahead. Macro: November personal income and PCE at 8:30 AM."
       ]
     },
     "2026-12-29": {
@@ -1644,7 +1685,11 @@
         "2026-12-04-baseten",
         "2026-12-04-nvda",
         "2026-12-04-nvda-grants",
+        "2026-12-07-ai-laws",
         "2026-12-07-nvda",
+        "2026-12-08-agents",
+        "2026-12-08-nvda",
+        "2026-12-08-nvda-export",
         "bf-nvda-deepseek",
         "bf-nvda-fy26q1",
         "bf-nvda-fy26q2",
@@ -1656,8 +1701,8 @@
       "comingIds": [
         "2026-11-10-affiliates-rule",
         "2026-11-25-nvda-treasury",
-        "2026-12-07-ai-laws",
         "2026-12-09-huang-classified",
+        "2026-12-09-nvda-10q",
         "2026-12-17-lutnick",
         "2027-01-01-kyber-galaxy",
         "2027-04-01-samsung-sk-hbm4"
@@ -1672,12 +1717,12 @@
         "nvda-openai-cash",
         "nvda-tpu"
       ],
-      "lead": "NVDA: 83 dated events on file, 7 dated events ahead, 8 outside cautions.",
+      "lead": "NVDA: 87 dated events on file, 7 dated events ahead, 8 outside cautions.",
       "bullets": [
-        "Past, Dec 7: Nvidia delayed its 10-Q and is down 4.7% premarket. NVDA -4.7% premarket after Friday's -7.8%. 10-Q delayed, first late filing since 2006. Material weaknesses in internal controls. Chief compliance officer role created.",
+        "Past, Dec 8: Nvidia is up 1.6% to 2.4% premarket after a four-session slide. NVDA +1.6% to +2.4% premarket (Reuters / Investing.com). Lost more than 16% over four sessions, including -5.7% Monday to $130.87. 10-Q due Wednesday. Semafor: finance expects to finish Wednesday; some board members would rather take more time.",
         "Ahead, Nov 10: China chip Affiliates Rule returns. NVDA China -44% H1.",
         "Risk, High: China export rules can shut a door again. The H20 license already cost billions in 2025, and the guide in February 2026 assumed no China data-center compute sales.",
-        "Past, Dec 4: Baseten raises $3B at a $30B valuation. $3B raised at a $30B valuation. Nvidia is an investor.",
+        "Past, Dec 8: Nvidia, OpenAI, Microsoft, and Notion form an AI-agent consortium. NVDA, OpenAI, MSFT, and Notion formed a consortium so AI agents can share data and context. Mainly an agent-adoption story for MSFT.",
         "Ahead, Nov 25: Nvidia's Treasury compliance deadline. Treasury is seeking answers on Nvidia's China sales. The deadline is Wed Nov 25."
       ]
     },
@@ -1698,6 +1743,7 @@
         "2026-12-03-amd-cto",
         "2026-12-03-amd-waymo",
         "2026-12-07-semis",
+        "2026-12-08-chips",
         "bf-amd-deepseek",
         "bf-amd-openai"
       ],
@@ -1712,12 +1758,12 @@
         "amd-pc",
         "amd-rates"
       ],
-      "lead": "AMD: 17 dated events on file, 2 dated events ahead, 5 outside cautions.",
+      "lead": "AMD: 18 dated events on file, 2 dated events ahead, 5 outside cautions.",
       "bullets": [
-        "Past, Dec 7: Chips fall premarket while Alphabet and Meta rise. Premarket: AMD, AVGO, and MU down 2% to 4.5%. GOOGL +1.5%, META +1.1%.",
+        "Past, Dec 8: Chips and neoclouds bounce premarket. Premarket: AMD +2.3%, Intel +2%, MU +1.8%, Marvell more than +2%. Neoclouds: CRWV and NBIS about +2%, IREN +2.3%, Applied Digital more than +2%.",
         "Ahead, Nov 3: AMD reports after the close. Guide about $13B; EPS $1.68.",
         "Risk, High: Intel's PC slump lands on AMD too. BofA flagged up to $750 million of PC-related headwind for AMD after Intel's weak guide.",
-        "Past, Dec 3: AMD rises 7.1% on a multiyear Waymo chip deal. AMD +7.1% to $490.43. Multiyear Waymo deal for embedded x86 chips in robotaxis. MU +5.8%. SNDK +12.3% on tight memory supply.",
+        "Past, Dec 7: Chips fall premarket while Alphabet and Meta rise. Premarket: AMD, AVGO, and MU down 2% to 4.5%. GOOGL +1.5%, META +1.1%.",
         "Ahead, Nov 10: China chip Affiliates Rule returns. NVDA China -44% H1."
       ]
     },
@@ -1785,7 +1831,7 @@
         "Ahead, Nov 10: China chip Affiliates Rule returns. NVDA China -44% H1.",
         "Risk, High: Broadcom is lending Anthropic the money to buy Broadcom. A loan of up to $42 billion, plus a $63 billion vehicle to buy the chips and lease them back, is vendor financing.",
         "Past, Nov 11: Wednesday close: S&P 7,619, CoreWeave up 24% leads an AI rebound. S&P +1.3% to 7,619; Nasdaq +1.6% to 25,466; Dow +0.5% to 52,486; MU +11.9%; AVGO +4%; CRWV +24%.",
-        "Ahead, Dec 9: Broadcom reports Q4 after the close. AVGO Q4 after the close Dec 9. Consensus EPS $3.83 on revenue of $34.89B. AI revenue and Google TPU commentary could steady or sink semis."
+        "Ahead, Dec 9: Broadcom reports Q4 after the close. AVGO after the close Wednesday, Dec 9. Est. $3.83 EPS on $34.9B revenue, the week's biggest AI chip print."
       ]
     },
     "MRVL": {
@@ -1847,11 +1893,11 @@
       ],
       "lead": "MU: 15 dated events on file, 3 dated events ahead, 4 outside cautions.",
       "bullets": [
-        "Past, Dec 7: Bernstein cuts Micron to market-perform, target $760. MU about -5% premarket. Bernstein cut to market-perform. Target slashed 42% to $760. Memory prices may peak and soften next year. Earnings Dec 17.",
+        "Past, Dec 7: Bernstein cut Micron; it fell 6.7% Monday to $678. Bernstein downgraded MU Monday and called a NAND/DRAM price peak within about 6-12 months. SNDK -11.35%, worst in the Nasdaq-100. MU -6.7% to $678. Ahead of MU earnings Dec 17.",
         "Ahead, Nov 10: China chip Affiliates Rule returns. NVDA China -44% H1.",
         "Risk, High: Memory is a boom until the orders stop. Micron and Nvidia are about 36% of S&P earnings growth this quarter.",
         "Past, Dec 3: Goldman upgrades Micron to Buy. MU +2%. Goldman upgrade to Buy. More than 50% upside. Tight DRAM supply into 2027. About 35% below the October high.",
-        "Ahead, Dec 17: Micron earnings, a listed date. MU fiscal Q1 after the close Thursday, Dec 17. A test of Bernstein's call that memory prices may peak and soften next year."
+        "Ahead, Dec 17: Micron fiscal Q1 after the close Dec 17. MU fiscal Q1 after the close Thursday, Dec 17. Guided at $61.5B plus or minus $1.5B revenue. Consensus EPS about $38.26. Tests the memory-peak call. ECB decision the same day."
       ]
     },
     "TSM": {
@@ -1987,7 +2033,7 @@
         "Past, Dec 4: Bill Gates urges the next Congress to make AI its top priority. Open letter: make AI the next Congress's top priority. AI will soon beat people at most tasks.",
         "Ahead, Dec 9: Microsoft's US buyout acceptance deadline. Voluntary buyout deadline Dec 9. Offered to about 60,000 US workers.",
         "Risk, High: OpenAI is spreading the spend beyond Azure. The short round, the Oracle contract, the AMD deal and the Google TPU plan all dilute the idea that Microsoft owns OpenAI's demand.",
-        "Past, Dec 4: WSJ: OpenAI November revenue about $50B annualized, short of its target. About $50B annualized revenue at the end of November, flat since September, nearly 20% below the Q4 target after a muted GPT-6.2 launch. Cash burn about $45B this year and about $40B in 2027. A $20B round is struggling.",
+        "Past, Dec 4: WSJ: OpenAI November revenue about $50B annualized, short of its target. WSJ: about $50B annualized at the end of November, flat for two months, about 20% below the internal target. FT: struggling to close a smaller round. Brockman memo: revenue, not user growth, is the key metric before an IPO. IREN -16% Monday.",
         "Risk, High: The build is large enough to scare the multiple. A quarter at $34.9 billion, with more growth promised, only works if Azure keeps filling it."
       ]
     },
@@ -2068,6 +2114,7 @@
         "2026-12-02-meta-muse",
         "2026-12-03-meta-crux",
         "2026-12-04-meta-dsa",
+        "2026-12-07-meta-eu",
         "bf-meta-capex"
       ],
       "comingIds": [
@@ -2081,12 +2128,12 @@
         "meta-penalty",
         "meta-rates"
       ],
-      "lead": "META: 10 dated events on file, 3 dated events ahead, 4 outside cautions.",
+      "lead": "META: 11 dated events on file, 3 dated events ahead, 4 outside cautions.",
       "bullets": [
-        "Past, Dec 4: EU preliminarily finds Meta broke the DSA on scam ads. Preliminary EU finding: Meta broke the DSA on scam ads. A fine is possible. Meta rejects it. The fine decision comes later.",
+        "Past, Dec 7: Meta rose 4% Monday to $650.60 after launching Muse in the EU. META +4% Monday to $650.60. Muse personal AI agent launched across the EU, about three months after the US launch.",
         "Ahead, Dec 3: Meta Muse Charm ships.",
         "Risk, High: Nvidia buying the stock is circular. Nvidia is investing $3 billion in Meta's offering while Meta buys Nvidia systems.",
-        "Past, Dec 3: Meta is close to leasing about 375MW of Google TPUs from Crux. Five-year lease, not signed. About 375MW of Google TPUs from Crux. Worth tens of billions. About 75% of Crux's planned 2027 capacity, plus extra Google Cloud capacity.",
+        "Past, Dec 4: EU preliminarily finds Meta broke the DSA on scam ads. Preliminary EU finding: Meta broke the DSA on scam ads. A fine is possible. Meta rejects it. The fine decision comes later.",
         "Ahead, Jan 1: Meta ATM of up to $60B, no earlier than Q1 2027."
       ]
     },
@@ -2152,11 +2199,13 @@
         "2026-11-24-orcl-capacity",
         "2026-11-25-hyperscaler-credit",
         "2026-11-25-orcl-cds",
+        "2026-12-04-orcl",
         "2026-12-07-orcl",
         "bf-orcl-300"
       ],
       "comingIds": [
         "2026-10-28-orcl-investor-day",
+        "2026-12-08-orcl-nm",
         "2026-12-09-orcl-earnings",
         "2027-orcl-agent-studio",
         "2027-orcl-openai-payments"
@@ -2169,13 +2218,13 @@
         "orcl-safety",
         "orcl-tpu"
       ],
-      "lead": "ORCL: 31 dated events on file, 4 dated events ahead, 6 outside cautions.",
+      "lead": "ORCL: 32 dated events on file, 5 dated events ahead, 6 outside cautions.",
       "bullets": [
         "Past, Dec 7: Cantor cuts its Oracle target to $207. Cantor target cut to $207. BofA reiterated Buy ahead of Q2. Worst year since 2001 on debt fears and OpenAI exposure.",
         "Ahead, Oct 28: Oracle Investor Day. Test of the debt-funded buildout.",
         "Risk, High: Microsoft is phasing out older Nvidia capacity it rented. Bloomberg reports Microsoft is dropping a block of older Nvidia GPU capacity rented from Oracle and reviewing neocloud leases.",
-        "Past, Nov 25: Hyperscaler CDS at records as the market questions AI capex. Oracle 5-year CDS record 356bp. Closed Wednesday at $103.88 after a dip below $100. Data-center loan worries ahead of mid-December earnings.",
-        "Ahead, Dec 14: Oracle Q2 FY27 earnings after the close Dec 14. ORCL fiscal Q2 2027 after the close Dec 14. Consensus EPS $1.89 on revenue of $21.33B. RPO, capex, and financing are under the microscope after the OpenAI scare."
+        "Past, Dec 4: Oracle fell about 9.4% Friday to its first close under $100 since 2023. Friday about -9.4%, first close under $100 since 2023. Kept falling Monday. Down about half this year. Banks shopping slices of an $18B New Mexico data-center loan. $288B of future data-center lease obligations. $300B+, 4.5 GW Stargate contract with OpenAI.",
+        "Ahead, Dec 8: Banks are selling pieces of Oracle's $18 billion New Mexico loan. Banks selling pieces of the $18B loan for Oracle's delayed New Mexico data center after permitting delays pushed back lease payments. A credit-stress signal for ORCL and AI data-center financing."
       ]
     },
     "PLTR": {
@@ -2247,7 +2296,8 @@
         "bf-crwv-openai"
       ],
       "comingIds": [
-        "2026-10-22-crwv-funding-need"
+        "2026-10-22-crwv-funding-need",
+        "2026-12-09-crwv-close"
       ],
       "cautionIds": [
         "crwv-debt",
@@ -2256,13 +2306,13 @@
         "crwv-permits",
         "crwv-rates"
       ],
-      "lead": "CRWV: 40 dated events on file, 1 dated event ahead, 5 outside cautions.",
+      "lead": "CRWV: 40 dated events on file, 2 dated events ahead, 5 outside cautions.",
       "bullets": [
-        "Past, Dec 7: CoreWeave files a mixed shelf and falls about 7% premarket. CRWV about -7% premarket. Mixed shelf of stock, preferred, and debt. Size not disclosed. Watch the shelf and asset-level debt promised by year-end.",
-        "Ahead, Jan 1: CoreWeave needs ~$30B in 2027. ~$30B need.",
+        "Past, Dec 7: CoreWeave prices a $3.0 billion equity raise at $60. Priced a $3.0B equity raise at $60/share plus warrants exercisable at $95. Shelf filing sank the stock more than 5% Monday. Closes Dec 9 with a 60-day lock-up.",
+        "Ahead, Dec 9: CoreWeave's $3.0 billion equity offering closes. CRWV offering closes Dec 9. Priced at $3.0B at $60/share plus warrants exercisable at $95. 60-day lock-up. Shelf filing sank the stock more than 5% Monday.",
         "Risk, High: Incoming governors want data-center delays. After the sweep, 34 of 36 incoming governors back some data-center regulation and 12 want construction delays.",
         "Past, Dec 4: Nasdaq Composite fell 2.37% Friday. Nasdaq Composite -2.37% to 24,186.78. S&P 500 -1.47% to 7,297.07. CRWV -12.2%, NBIS -11.5%, ARM -10.2%, AMD -8.0%, AVGO -7.8%, NVDA -7.8%, ORCL -9.4%, MSFT -3.7%.",
-        "Risk, High: OpenAI's shortfall is CoreWeave's demand. The 2025 contract made OpenAI a pillar customer."
+        "Ahead, Jan 1: CoreWeave needs ~$30B in 2027. ~$30B need."
       ]
     },
     "TSLA": {
@@ -2288,7 +2338,7 @@
       ],
       "lead": "TSLA: 9 dated events on file, 1 dated event ahead, 4 outside cautions.",
       "bullets": [
-        "Past, Dec 7: Tesla-SpaceX merger talks ended. Talks ended. Special committees dissolved after they could not agree, including on valuation. TSLA -9.1% premarket at $373.39 (8:20 AM ET). SPCX up about 1-4%. TSLA is a top-10 QQQ weight.",
+        "Past, Dec 7: Tesla-SpaceX merger talks ended. TSLA -10.4% Monday to $368, and another -1.5% to -1.9% premarket. Talks ended over valuation. BNP Paribas cut to Underperform, target $268. SPCX about -2.9% Monday. Terafab in Texas is still a joint build.",
         "Ahead, Jun 15: Tesla Terafab first chip mid-2027.",
         "Risk, High: The SpaceX merger has no terms. Both boards formed committees.",
         "Past, Dec 4: Tesla down nearly 2% premarket after Denholm says no merger is agreed. TSLA down nearly 2% premarket. Denholm: no merger agreed, and talks could fail. CNBC: both sides pushing to announce before Christmas.",
@@ -2351,6 +2401,7 @@
         "2026-12-02-vst"
       ],
       "comingIds": [
+        "2026-12-08-power",
         "2027-07-01-vst-new-era"
       ],
       "cautionIds": [
@@ -2359,13 +2410,13 @@
         "vst-loan",
         "vst-unsigned"
       ],
-      "lead": "VST: 14 dated events on file, 1 dated event ahead, 4 outside cautions.",
+      "lead": "VST: 14 dated events on file, 2 dated events ahead, 4 outside cautions.",
       "bullets": [
         "Past, Dec 2: Vistra, Diamondback, and Helix plan a $2.3B AI power venture. About $2.3B, 486 MW, 15-year PPA, near Midland, TX. Online Q4 2027. Customer is an unnamed leading frontier AI lab.",
-        "Ahead, Jul 1: Vistra 207 MW data-center deal starts Q3 2027. 207 MW from Q3 2027; ~4.2 GW of deals.",
+        "Ahead, Dec 8: Williams signs a 2.5 GW Texas gas project for a hyperscaler. Williams signed a 2.5 GW Texas gas project, Argo, for an unnamed hyperscaler. Texas approved a 366 MW gas plant for Meta's planned El Paso data center, up to 1 GW. Positive for VST, CEG, and VRT.",
         "Risk, High: Congress may send the grid bill to the data centers. A House bill passed 417-3 to make big data centers pay upgrade costs.",
         "Past, Nov 20: Vistra is down about 16% in a month on a Texas data-center moratorium.",
-        "Risk, High: The data-center talks are not contracts. Nothing is signed on the new co-location talks."
+        "Ahead, Jul 1: Vistra 207 MW data-center deal starts Q3 2027. 207 MW from Q3 2027; ~4.2 GW of deals."
       ]
     },
     "CEG": {
@@ -2494,8 +2545,8 @@
     "2026-10-22-anthropic-nscale": "The Nov 25 digest says Nscale is weighing staying private instead of a $35 billion IPO, per the FT, and the AI IPO window is closing.",
     "2026-10-22-market-close": "On Oct 22 the Nasdaq fell 2.6% (worst since June), the S&P 500 fell 1.2% to 7,663 and the chip index dropped 6.7%, while the Dow ended +0.02%.",
     "2026-10-23-mrna-melanoma-vaccine": "Merck-Moderna's intismeran plus Keytruda cut recurrence or death risk by 42% in 1,137 patients, versus 49% in the Phase 2b study, but Moderna fell 18% to about $203.",
-    "2026-10-23-spacex-tesla-merger": "The Dec 7 digest says Tesla-SpaceX merger talks ended.",
-    "2026-10-23-openai-raise": "The Dec 7 digest says OpenAI's $20 billion funding round is struggling to close, and IPO plans point to 2027 after a confidential June filing.",
+    "2026-10-23-spacex-tesla-merger": "The Dec 8 digest says Tesla fell 10.4% Monday to $368 and is down another 1.5% to 1.9% premarket after SpaceX merger talks ended over valuation.",
+    "2026-10-23-openai-raise": "The Dec 8 digest says OpenAI is reportedly struggling to close a smaller funding round, with revenue stalled near $50 billion annualized.",
     "2026-10-27-ba-earnings": "Boeing's revenue was $24.19B, a beat, with a narrower loss and a record $745B backlog, and the stock was up 0.5%.",
     "2026-10-28-fed-decision": "The Fed held at 3.75%-4% on Wednesday, Oct 28, in a 10-2 vote.",
     "2026-10-28-googl-msft-earnings": "Alphabet is down about 11% premarket after Q3 EPS of $2.12 missed the roughly $3.02 estimate.",
@@ -2506,13 +2557,13 @@
     "2026-10-30-fda-ino": "Inovio's Voceryq received accelerated approval on Oct 30, 2026 for adult recurrent respiratory papillomatosis.",
     "2026-11-02-aapl-pltr-earnings": "Apple fell 1.9% on Tuesday on the weak margin forecast.",
     "2026-11-03-midterms": "Democrats won both the House and Senate in Tuesday's midterms, the AP reported.",
-    "2026-11-03-iran-strikes-plan": "The Dec 7 digest says Iran says it offered a Hormuz reopening plan and the US signaled interest, but Trump publicly rejected it.",
+    "2026-11-03-iran-strikes-plan": "The Dec 8 digest says Iran's army chief threatened heavier strikes if the war resumes, and Trump says the US doesn't need a deal.",
     "2026-11-06-jobs": "October payrolls rose 165,000 and unemployment fell to 4.1%, pushing odds of a December rate hike to roughly 77% to 80%.",
     "2026-11-10-cpi": "The Nov 12 digest restates October CPI at 0.4% month over month and core at 0.3%, each 0.1 point hotter than expected, with no year-over-year figure because of last year's shutdown data gap.",
     "2026-11-anthropic-ipo": "The Nov 19 digest says Anthropic priced above the range at $83, sold 980 million shares and raised $81.3 billion, the biggest IPO ever, ahead of SpaceX's $75 billion.",
     "2026-11-17-nvda-earnings": "The Nov 19 digest says Nvidia closed Wednesday down 2.9% at $150.96, erasing the earnings pop, and is about 1.5% higher premarket on the Anthropic debut.",
     "2026-11-30-roche-giredestrant-fda-early": "The Nov 24 digest says the FDA approved Genentech and Roche's Wilserdly (giredestrant), the first new early-breast-cancer hormone therapy in 20-plus years.",
-    "2026-12-09-orcl-earnings": "The Dec 7 digest says Oracle reports fiscal Q2 2027 after the close Monday, Dec 14.",
+    "2026-12-09-orcl-earnings": "The Dec 8 digest says Oracle reports fiscal Q2 after the close Monday, Dec 14.",
     "2026-12-18-roche-giredestrant-fda-advanced": "The Nov 17 digest says the FDA approved Roche and Genentech's Wilserdly (giredestrant) with everolimus for ESR1-mutated advanced breast cancer.",
     "2027-orcl-openai-payments": "The Nov 24 digest says the OpenAI payment risk remains as its losses mount.",
     "2026-10-26-futures": "After back-to-back losing weeks, futures were modestly higher around 6-8 AM: Dow up 0.4% to 0.5%, S&P up 0.1% to 0.3%, Nasdaq flat to up 0.3%.",
@@ -2565,7 +2616,7 @@
     "2026-10-28-robotics-232": "Trump found that robotics and industrial-machinery imports threaten national security but held off on Section 232 tariffs for now.",
     "2026-10-29-robotics-232-clock": "The 180-day Section 232 talks on robotics and industrial machinery could end in tariffs, quotas or fees.",
     "2026-10-29-funding-stopgap": "The stopgap runs to Dec 11, so the lame-duck session decides whether there is a shutdown fight.",
-    "2026-12-11-funding-deadline": "The Dec 7 digest says the government funding deadline is Friday, Dec 11, at 11:59 PM ET.",
+    "2026-12-11-funding-deadline": "The Dec 8 digest says government funding runs out after Friday, Dec 11.",
     "2026-10-28-msft-earnings": "Microsoft is up 2-3% after fiscal Q1 revenue of $92.28B versus $90.69B expected, EPS of $4.89 versus $4.73, and Azure growth of 48%.",
     "2026-10-29-now-ftnt": "ServiceNow is down about 20% after EPS of $1.00 missed by 2 cents and fourth-quarter subscription guidance only matched estimates.",
     "2026-10-29-cat-earnings": "Caterpillar is down about 9% despite a beat, with EPS of $7.20 versus $7.08 and revenue of $20.68B, because construction sales came in a bit light.",
@@ -2679,7 +2730,7 @@
     "2026-11-04-oil-crash": "Oil plunged Wednesday on bets the midterms raise the odds of de-escalation and Iran deal talks.",
     "2026-11-05-treasuries": "10-year about 4.865% (-3 bp early Thursday, about -6 bp Wednesday)",
     "2026-11-05-boe-hike": "The Bank of England raised Bank Rate 25 bp to 4.0%, its first hike in more than three years.",
-    "2026-11-05-section-301": "The Dec 7 digest says broader chip duties have been previewed but not issued, and USTR has also proposed Section 301 tariffs on 14 economies.",
+    "2026-11-05-section-301": "The Dec 8 digest says USTR proposed new Section 301 excess-capacity tariffs on 14 trading partners, 15% to 20% for most and the highest on China.",
     "2026-11-05-openai-dc-compact": "After the voter backlash, OpenAI published a policy blueprint: pay full data-center power costs, solicit community input, publish construction plans, and avoid NDAs with officials.",
     "2026-11-05-nvda-h200": "Reuters reported that about 600,000 H200 chips are stuck in Hong Kong awaiting mainland import approval.",
     "2026-11-05-dc-selloff": "The AI and data-center trade sold off on midterm permitting risk.",
@@ -2704,7 +2755,7 @@
     "2026-11-13-ppi": "The Nov 13 digest says October PPI is at 8:30 AM ET Friday, with consensus of +0.4% month over month versus 1.3% in September and core +0.3%, and that a hot print adds to Fed hike fears.",
     "2026-11-17-retail-sales": "The Nov 18 digest says October retail sales rose 0.2%, in line.",
     "2026-11-18-fomc-minutes": "The Nov 19 digest says the October FOMC minutes were hawkish.",
-    "2026-12-09-fomc": "The Dec 7 digest says futures fully price a 25 bp hike on Wednesday, Dec 9, to 4.00-4.25%.",
+    "2026-12-09-fomc": "The Dec 8 digest says markets have a 25 bp hike priced for Wednesday, taking the target range to 4.00-4.25%, and the Fed starts its two-day meeting Tuesday.",
     "2026-11-05-nasdaq-correction": "The Nasdaq fell about 5.5% on Thursday, its deepest one-day drop since April 2025, and closed nearly 12% below its Oct 6 high, which puts it in a correction.",
     "2026-11-05-chip-selloff": "On Thursday, AMD dropped about 17%, Micron about 17.5%, Nvidia about 9%, Broadcom about 10%, CoreWeave about 10%, Nebius about 15%, and Tesla about 11%.",
     "2026-11-05-ai-cds-attrition": "The selloff is framed as a war of attrition: scarce power and credit favor hyperscalers with balance sheets over debt-funded neoclouds.",
@@ -2746,7 +2797,7 @@
     "2026-11-09-power-cooling": "VRT +9.7% to about $200.62; VST +7.2%; CEG about +11%; CEG 2026 guidance $12.50 to $12.80",
     "2026-11-10-baba-thead": "The Nov 12 digest says Alibaba plans to list T-Head in Hong Kong and filed confidentially on Sept 11.",
     "2026-11-10-bayry-sunharbo": "The Nov 13 digest says the FDA approved Bayer's Sunharbo (asundexian), the first Factor XIa inhibitor, for secondary stroke prevention, with no increase in major bleeding versus the comparator.",
-    "2026-11-10-nvda-probe": "The Dec 7 digest says CBS reports the DOJ and FBI are investigating ex-Megaspeed exec Alice Huang under foreign-agent laws, separate from the export-control probe.",
+    "2026-11-10-nvda-probe": "The Dec 8 digest says VP Vance said Huang's testimony shows Congress must tighten export controls.",
     "2026-11-10-tariffs-rollback": "Democrats plan to challenge Trump's tariffs in Congress starting in January.",
     "2026-11-10-baba-thead-ipo": "The Nov 12 digest says Alibaba filed confidentially on Sept 11 to list its T-Head chip unit in Hong Kong, a Chinese rival to Nvidia's AI chips and a test of China's chip ambitions.",
     "2026-11-18-ant-pricing": "The Nov 19 digest says Anthropic priced its IPO above the range at $83, versus $70 to $78.",
@@ -2775,7 +2826,7 @@
     "2026-11-18-tgt": "The Nov 18 digest says Target beat, with EPS of $2.65 versus $2.07, including a $0.50 tariff refund.",
     "2026-11-19-baba-earnings": "The Nov 20 digest says Alibaba revenue was RMB 271.5 billion, up 10%, a beat on faster AI cloud growth, but adjusted EPS missed and AI-lab losses offset the cloud profit.",
     "2026-11-26-thanksgiving": "The Nov 25 digest says markets are closed Thursday for Thanksgiving, in a short week where thin, jumpy holiday trading is expected.",
-    "2026-12-04-jobs": "The Dec 7 digest says November payrolls were -6,000 and unemployment was 4.0%.",
+    "2026-12-04-jobs": "The Dec 8 digest says Friday's November jobs report came in weaker than expected.",
     "2026-11-12-nvda-premarket": "The Nov 13 digest says Huang then resigned Thursday, effective immediately.",
     "2026-11-12-futures": "Around 7am, Nasdaq 100 futures were down 0.9%, S&P 500 futures were down 0.4% and Dow futures were flat, with chips dragging.",
     "2026-11-11-close": "Wednesday's close: the S&P 500 rose 1.3% to 7,619, 2.6% below its Oct 6 record, the Nasdaq rose 1.6% to 25,466 and erased its post-election losses, and the Dow rose 0.5% to 52,486.",
@@ -2811,7 +2862,7 @@
     "2026-11-17-fed-hike": "CME FedWatch prices a 100% chance of a rate hike at the December meeting.",
     "2026-11-17-bis-rule": "The Nov 20 digest says the Commerce remote-access chip rule's shipment savings-clause deadline is Dec 16, and the Jan 15 licensing deadline covers data centers serving China-linked customers.",
     "2026-11-17-china-chip-licenses": "The Nov 18 digest says the BIS interim rule on renting US chips, including at Southeast Asian data centers, is being finalized.",
-    "2026-11-17-megaspeed": "The Dec 7 digest says a DOJ and FBI foreign-agent investigation of ex-Megaspeed exec Alice Huang is separate from this export-control probe, and that the investigations continue.",
+    "2026-11-17-megaspeed": "The Dec 8 digest says Huang's Dec 10 House Intelligence testimony follows his \"I don't recall\" closed-door session about Megaspeed allegedly diverting chips to China.",
     "2026-11-17-fcc-transceivers": "Reuters says the administration is pushing ahead with an FCC plan to block imports of Chinese data center gear such as optical transceivers, despite lobbying from Microsoft, Amazon, Alphabet, Meta, CoreWeave and Cisco.",
     "2026-11-17-fcc-ban": "The Nov 18 digest says the FCC ban on Chinese data center gear is advancing despite lobbying from Microsoft, Amazon, Alphabet and Meta.",
     "2026-11-19-trump-xi-putin": "The Nov 20 digest says Trump, Xi and Putin issued a symbolic peace declaration in Shenzhen that does not mention the Iran war.",
@@ -2939,8 +2990,8 @@
     "2026-11-25-hyperscaler-credit": "The Nov 30 digest says Oracle's AI-buildout funding is still the worry ahead of mid-December earnings, with record CDS spreads and data-center loan concerns.",
     "2026-11-25-dc-buildouts": "Hut 8's 1 GW Beacon Point campus is backed by $19.6 billion of leases, and Applied Digital's 150 MW hyperscaler lease is $5.4 billion.",
     "2026-12-03-senate-banking": "The Dec 4 digest says Thursday's public Senate Banking grilling is over.",
-    "2026-12-09-avgo-earnings": "The Dec 7 digest says Broadcom reports Q4 after the close Wednesday, Dec 9.",
-    "2026-12-10-cpi": "The Dec 7 digest says November CPI is Thursday, Dec 10, at 8:30 AM, the inflation read right after the Fed.",
+    "2026-12-09-avgo-earnings": "The Dec 8 digest says Broadcom reports after the close Wednesday, Dec 9, estimated at $3.83 EPS on $34.9 billion of revenue, and calls it the week's biggest AI chip print.",
+    "2026-12-10-cpi": "The Dec 8 digest says November CPI comes out Thursday, Dec 10.",
     "2026-11-30-futures": "Around 8 AM ET, Nasdaq-100 futures were up 1% (CNBC), S&P futures were up 0.5%, and Dow futures were up 0.3%.",
     "2026-11-30-week": "The Dec 1 digest gives Monday's close and the finished November on the linked row: Nasdaq up 1.45% to 24,479, the S&P up 0.65% to 7,344.73, and the Dow up 0.1%.",
     "2026-11-30-asia-chips": "SK Hynix rose 8.8%, Samsung rose 5%, and TSMC rose 5%.",
@@ -2955,11 +3006,11 @@
     "2026-11-30-crwv": "The Dec 1 digest says CoreWeave rose 8.6% Monday to $47.96.",
     "2026-12-01-ism-jolts": "The Dec 1 digest says October JOLTS is estimated at 7.4 million versus 7.5 million, and ISM manufacturing at 55 versus 55.5, both at 10 AM.",
     "2026-12-03-docu": "The Dec 4 digest says DocuSign rose 3% after hours.",
-    "2026-12-08-snps": "The Dec 7 digest says Synopsys reports Tuesday, Dec 8, a chip design software read on AI chip demand.",
-    "2026-12-09-adbe": "The Dec 7 digest says Adobe reports Q4 after the close Wednesday, Dec 9, an AI-disruption test for software.",
-    "2026-12-10-cost": "The Dec 7 digest says Costco, a Nasdaq-100 name, reports after the close Thursday, Dec 10.",
-    "2026-12-11-nasdaq-100": "The Dec 4 digest says Nasdaq-100 annual changes are announced after the close on Friday, Dec 11.",
-    "2026-12-17-mu": "The Dec 7 digest says Micron reports fiscal Q1 after the close Thursday, Dec 17.",
+    "2026-12-08-snps": "The Dec 8 digest says Synopsys reports fourth quarter after the close Tuesday, Dec 8.",
+    "2026-12-09-adbe": "The Dec 8 digest says Adobe reports after the close Wednesday, Dec 9, estimated at $6.33 EPS on $6.83 billion of revenue, a test of whether AI drives software revenue.",
+    "2026-12-10-cost": "The Dec 8 digest restates that Costco, a Nasdaq-100 name, reports after the close Thursday, Dec 10, the same day as November CPI and Huang's House Intelligence testimony.",
+    "2026-12-11-nasdaq-100": "The Dec 8 digest says Anthropic is confirmed to join the Nasdaq-100 effective Dec 21.",
+    "2026-12-17-mu": "The Dec 8 digest says Micron reports fiscal Q1 after the close Thursday, Dec 17, guided at $61.5 billion plus or minus $1.5 billion of revenue, with consensus EPS of about $38.26.",
     "2026-12-01-futures": "At 8:06 AM, Nasdaq-100 futures were 27,296, up 0.7%.",
     "2026-11-30-close": "On Monday the Nasdaq rose 1.45% to 24,479, the S&P rose 0.65% to 7,344.73, and the Dow rose 0.1%.",
     "2026-12-01-yields": "The Dec 2 digest says Treasury yields are still climbing as traders fully price a 25 bp hike and 50 bp odds rise.",
@@ -2977,7 +3028,7 @@
     "2026-12-01-crwv-loan": "The Dec 3 digest says CoreWeave's $4.3 billion six-year loan, backed by Nvidia GPUs and a Meta contract, drew more than $8 billion in orders, and the closing was moved up.",
     "2026-12-01-ant-capacity": "The Dec 7 digest says Anthropic has a reported nonbinding letter of intent for exclusive talks to lease capacity at a 2.4 GW, $20.5 billion campus in Donghae, South Korea, with the first 100 MW targeted for Q2 2028.",
     "2026-12-03-tsla-meeting": "The Dec 4 digest says Tesla's annual meeting was Thursday.",
-    "2026-12-21-nasdaq-100": "The Dec 4 digest says Anthropic joins the Nasdaq-100 before the open on Monday, Dec 21, under fast-entry rules.",
+    "2026-12-21-nasdaq-100": "The Dec 8 digest says Nasdaq-100 changes take effect before the open Monday, Dec 21, including Anthropic's entry.",
     "2026-12-02-futures": "The Dec 3 digest says QQQ closed Wednesday at $666.26, down 0.56%.",
     "2026-12-02-fed-pricing": "The Dec 3 digest says the market still fully expects a quarter-point hike on Dec 9.",
     "2026-12-02-adp": "The Dec 3 digest says ADP private payrolls rose only 76,000 in November, versus 80,000 expected, and October was revised to 67,000.",
@@ -2985,7 +3036,7 @@
     "2026-12-01-hormuz-mines": "Iran's Revolutionary Guards say two tankers hit mines in the Strait of Hormuz Tuesday night and caught fire.",
     "2026-12-02-mrvl": "Marvell fell 7.1% even though it beat and raised its fiscal 2028 outlook, with a Q4 revenue guide of $3.9 billion versus a $3.75 billion estimate.",
     "2026-12-02-alab-crdo": "Astera Labs fell 10.7% and Credo fell 10% to 11% after Marvell's CEO said top customers have shifted to Ethernet for scale-up networking and that there is no longer a market for dedicated UALink switches.",
-    "2026-12-02-china-chips": "The Dec 7 digest, citing Reuters, says Tencent, Alibaba, and ByteDance are shifting part of their 2027 Nvidia budgets to domestic chips after US curbs.",
+    "2026-12-02-china-chips": "The Dec 8 digest, citing Reuters, says Tencent, Alibaba, and ByteDance are moving part of their 2027 Nvidia budgets to domestic chips after US curbs.",
     "2026-12-02-amzn-reinvent": "The Dec 3 digest says AWS and Anthropic will put Claude in customers' own data centers through AWS AI Factories, on Trainium or Nvidia GPUs.",
     "2026-12-02-vst": "Vistra, Diamondback, and Helix announced about a $2.3 billion, 486 MW power venture for an unnamed leading frontier AI lab campus near Midland, Texas, under a 15-year power purchase agreement.",
     "2026-12-02-ai-debt": "The Dec 3 digest says CoreWeave's $4.3 billion Meta-backed loan drew more than $8 billion in orders and the closing was moved up, rated Baa1 at about 7.6%, versus about 15.7% on its junk bonds.",
@@ -3003,7 +3054,7 @@
     "2026-12-03-yields": "The 10-year yield is still above 5%, at about 5.02%, slightly lower ahead of the jobs data.",
     "2026-12-03-oil": "The Dec 4 digest says oil fell about 3% Thursday, with Brent around $93 to $94.",
     "2026-12-03-nvda": "The Dec 4 digest says NVDA closed Thursday down 0.8% at $150.57, about 40% below its peak two months ago.",
-    "2026-12-09-huang-classified": "The Dec 7 digest says Jensen Huang's classified House Intelligence Committee hearing is Thursday, Dec 10.",
+    "2026-12-09-huang-classified": "The Dec 8 digest says Jensen Huang testifies before the House Intelligence Committee on Thursday, Dec 10.",
     "2026-12-17-lutnick": "The Dec 4 digest says Lutnick's sworn Senate Banking interview on Nvidia exports is Thursday, Dec 17, the same day Micron reports.",
     "2026-12-02-snow": "The Dec 4 digest says Snowflake fell 5% Thursday despite raising guidance.",
     "2026-12-03-mu-goldman": "Micron is up 2% after Goldman upgraded it to Buy, seeing more than 50% upside on tight DRAM supply into 2027.",
@@ -3011,28 +3062,40 @@
     "2026-12-03-post-quantum": "The Dec 7 digest says OpenAI and Anthropic say their unreleased models found weaknesses in internet cryptography, and they are moving their post-quantum migration up to the first half of 2027.",
     "2026-12-04-futures": "As of about 8:15 AM ET, Nasdaq-100 futures are down about 1.6% to 2%, roughly 27,110 to 27,230 versus a 27,656.50 prior settle, with an overnight low of 26,931.25.",
     "2026-12-04-sentiment": "University of Michigan sentiment is at 10 AM ET on Friday, Dec 4.",
-    "2026-12-04-openai": "The Dec 7 digest says OpenAI's annualized revenue was about $50 billion at the end of November, flat since September and nearly 20% below its Q4 target after a muted GPT-6.2 launch.",
+    "2026-12-04-openai": "The Dec 8 digest says the WSJ reported OpenAI's annualized revenue was about $50 billion at the end of November, flat for two months and about 20% below its internal target.",
     "2026-12-03-close": "Thursday's close: the Nasdaq rose 0.3%, the S&P was flat, and the Dow fell 0.2%.",
     "2026-12-04-hormuz": "Iran's Revolutionary Guard says three tankers hit mines in the Strait of Hormuz since Thursday night and two others turned back.",
     "2026-12-04-meta-dsa": "The EU preliminarily found Meta broke the Digital Services Act by failing to stop scam ads on Facebook and Instagram.",
-    "2026-12-03-ant-nasdaq": "Nasdaq said Thursday night that Anthropic will join the Nasdaq-100 before the open on Dec 21 under fast-entry rules.",
+    "2026-12-03-ant-nasdaq": "The Dec 8 digest says Anthropic is confirmed to join the Nasdaq-100 effective Dec 21, which means forced index buying.",
     "2026-12-03-late-earnings": "Earnings last night: SentinelOne is up about 10% to 12% premarket on a beat and a raised full-year outlook, with Q3 revenue of $314.7 million versus $310 million.",
     "2026-12-09-msft-buyout": "US employees have until Dec 9 to accept Microsoft's voluntary buyout, offered to about 60,000 workers.",
     "2026-12-04-tsla": "TSLA down nearly 2% premarket. Denholm: no merger agreed, and talks could fail. CNBC: both sides pushing to announce before Christmas",
     "2026-12-07-futures": "At 8:20 AM ET, QQQ was $647.80 premarket, down 1.01%.",
     "2026-12-04-close": "Friday's close: the Nasdaq Composite fell 2.37% to 24,186.78, and the S&P 500 fell 1.47% to 7,297.07.",
-    "2026-12-06-overnight": "23-hour trading started Sunday at 9 PM ET on Nasdaq and other exchanges.",
-    "2026-12-07-iran": "Trump rejected Iran's response to the US peace proposal on Sunday.",
-    "2026-12-07-nvda": "Nvidia is down 4.7% premarket after Friday's 7.8% drop.",
+    "2026-12-06-overnight": "The Dec 8 digest says US exchanges began 23-hour trading late Sunday.",
+    "2026-12-07-iran": "The Dec 8 digest says two tankers were struck in the Strait of Hormuz Monday and an LNG tanker caught fire off Oman.",
+    "2026-12-07-nvda": "The Dec 8 digest says Nvidia lost more than 16% over four sessions, including a 5.7% drop Monday to $130.87.",
     "2026-12-07-ant": "ANT about -3% premarket. Amodei: a global verifiable AI pause including China would be desirable but unlikely. He pushed tighter rules, chip export controls, and anti-distillation measures",
     "2026-12-07-quantum": "OpenAI and Anthropic say their unreleased models found weaknesses in internet cryptography.",
-    "2026-12-07-mu-bernstein": "MU about -5% premarket. Bernstein cut to market-perform. Target slashed 42% to $760. Memory prices may peak and soften next year. Earnings Dec 17",
-    "2026-12-07-crwv-shelf": "CoreWeave is down about 7% premarket after a mixed-shelf filing of stock, preferred, and debt.",
+    "2026-12-07-mu-bernstein": "The Dec 8 digest says Bernstein downgraded Micron Monday and called a NAND and DRAM price peak within about 6 to 12 months.",
+    "2026-12-07-crwv-shelf": "The Dec 8 digest says CoreWeave priced a $3.0 billion equity raise at $60 a share, plus warrants exercisable at $95.",
     "2026-12-07-gev": "GEV -5%. JPMorgan cut to neutral. Target $950 from $1,000. Peaking power orders and free cash flow. Warning for VRT, VST, and CEG",
     "2026-12-07-semis": "AMD, Broadcom, and Micron are down 2% to 4.5% premarket.",
     "2026-12-07-modexus": "Samsung is in advanced talks to buy data center cooler Modexus Solutions, formerly Modine, for about $15 billion, its biggest deal ever, possibly this week.",
     "2026-12-10-cien": "Ciena reports after the close Thursday, Dec 10.",
-    "2026-12-15-ant-lockup": "Anthropic's first big lock-up release is Tuesday, Dec 15."
+    "2026-12-15-ant-lockup": "Anthropic's first big lock-up release is Tuesday, Dec 15.",
+    "2026-12-08-futures": "At 8:00 AM ET, QQQ was about $648.8 premarket, up about 0.7% from Monday's $644.16 close.",
+    "2026-12-07-close": "Monday's close: the Nasdaq-100 was 26,454, down 1.64%, and the Nasdaq Composite was 23,826, down 1.49%, after falling 2.4% Friday.",
+    "2026-12-08-data": "Friday's November jobs report came in weaker than expected.",
+    "2026-12-08-nvda-export": "VP Vance said Huang's testimony shows Congress must tighten export controls.",
+    "2026-12-08-nvda": "Nvidia is up 1.6% to 2.4% premarket, Reuters and Investing.com said, after losing more than 16% over four sessions, including a 5.7% drop Monday to $130.87.",
+    "2026-12-07-ant-outage": "Anthropic fell 8.2% Monday to $115.68 after an outage hit Claude.ai, the API, Claude Code, and Cowork.",
+    "2026-12-08-asia": "The Nikkei rose 0.65%, with SoftBank up 7% and Tokyo Electron up 5%, on the AI relief bounce.",
+    "2026-12-04-orcl": "Oracle fell about 9.4% Friday to its first close under $100 since 2023 and kept falling Monday.",
+    "2026-12-09-nvda-10q": "NVDA 10-Q due Wednesday, Dec 9. Watch lease guarantees, financing for chip buyers, and stakes in customers. Semafor: finance expects to finish Wednesday; some board members would rather take more time",
+    "2026-12-08-power": "Williams signed a 2.5 GW Texas gas power project called Argo for an unnamed hyperscaler.",
+    "2026-12-09-crwv-close": "CoreWeave's equity offering closes Wednesday, Dec 9.",
+    "2026-12-17-boj": "The Bank of Japan meets Dec 17 and Dec 18."
   },
   "enterprise": {
     "companies": 31,

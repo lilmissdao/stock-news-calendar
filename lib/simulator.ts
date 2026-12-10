@@ -20,9 +20,13 @@ export type Scenario = {
   name: string;
   startingCapital: number;
   dailyReturnPct: number;
-  /** Which return the person typed. Monthly is turned into the daily rate that compounds to it over 21 trading days. */
+  /**
+   * "daily": every day trades the whole balance (up to the cap), so gains compound every day.
+   * "monthly": every day of a month trades the same amount, the balance at the start of that month (up to the cap).
+   * Gains pile up as cash during the month and are put to work at the start of the next month, so growth compounds monthly.
+   */
   returnPeriod: ReturnPeriod;
-  /** Average return per month (%), compounding. Used when returnPeriod is "monthly". */
+  /** Average return per month (%) on the month's trade size. Used when returnPeriod is "monthly". */
   monthlyReturnPct: number;
   drawdownPct: number;
   drawdownsPerMonth: number;
@@ -180,12 +184,14 @@ export function dailyFromMonthly(monthlyPct: number): number {
   return Number.isFinite(daily) ? Math.round(daily * 10000) / 10000 : 0;
 }
 
-/** The daily rate (as a fraction) the simulation runs on, whichever period the return was typed in. */
+/**
+ * The daily rate (as a fraction) each day's trade earns. Monthly: the month's return spread evenly over its 21
+ * trading days on the same trade size, so 21 good days add up to the monthly return (no compounding inside the month).
+ */
 export function effectiveDailyRate(input: Pick<Scenario, "returnPeriod" | "dailyReturnPct" | "monthlyReturnPct">): number {
   if (input.returnPeriod === "monthly") {
     const monthly = Number.isFinite(input.monthlyReturnPct) ? input.monthlyReturnPct / 100 : 0;
-    if (monthly <= -1) return -1;
-    return (1 + monthly) ** (1 / TRADING_DAYS_PER_MONTH) - 1;
+    return Math.max(-1, monthly / TRADING_DAYS_PER_MONTH);
   }
   return Number.isFinite(input.dailyReturnPct) ? input.dailyReturnPct / 100 : 0;
 }
@@ -216,12 +222,16 @@ export function simulate(input: Scenario): Simulation {
   let tradeDays = 0;
   let feesPaid = 0;
 
+  const monthly = input.returnPeriod === "monthly";
+  let monthStake = sized(start);
   for (let day = 1; day <= tradingDays; day += 1) {
     const count = hits.get(day) ?? 0;
     const multiplier = count > 0 ? (1 - drawdown) ** count : 1 + daily;
     if (count > 0) drawdownDays += 1;
     else tradeDays += 1;
-    const stake = sized(balance);
+    // Monthly: lock the trade size on the first day of each month and keep it all month.
+    if (monthly && (day - 1) % TRADING_DAYS_PER_MONTH === 0) monthStake = sized(balance);
+    const stake = monthly ? Math.min(monthStake, balance) : sized(balance);
     const traded = roundTrip(stake, multiplier, input);
     balance = balance - stake + traded.balance;
     feesPaid += traded.cost;

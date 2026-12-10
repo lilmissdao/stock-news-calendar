@@ -510,7 +510,7 @@ function ScenarioCard({
           onChange={(startingCapital) => onChange(scenario.id, { startingCapital })}
         />
         <label className="field">
-          <span>Return is per</span>
+          <span>Grow trade size</span>
           <select
             value={scenario.returnPeriod}
             onChange={(event) => {
@@ -524,15 +524,15 @@ function ScenarioCard({
               }
             }}
           >
-            <option value="daily">Day</option>
-            <option value="monthly">Month</option>
+            <option value="daily">Every day</option>
+            <option value="monthly">Once a month</option>
           </select>
         </label>
         {scenario.returnPeriod === "monthly" ? (
           <DecimalField
             key="monthly"
             label="Avg return per month (%)"
-            hint={`Compounds monthly: about ${formatSignedPercent(effectiveDailyRate(scenario))} a trading day, 21 days a month.`}
+            hint={`Every day this month trades the same amount: your balance on the 1st (${formatMoney(Math.min(scenario.startingCapital, scenario.maxTrade > 0 ? scenario.maxTrade : Infinity))} to start). Each day earns about ${formatSignedPercent(effectiveDailyRate(scenario))} of it. Gains wait in cash and get added to the trade size next month.`}
             value={scenario.monthlyReturnPct}
             allowNegative
             onChange={(monthlyReturnPct) => onChange(scenario.id, { monthlyReturnPct })}
@@ -541,7 +541,7 @@ function ScenarioCard({
           <DecimalField
             key="daily"
             label="Avg return per trading day (%)"
-            hint={`Compounds daily: about ${formatSignedPercent(monthlyFromDaily(scenario.dailyReturnPct) / 100)} a month.`}
+            hint={`Every day trades your whole balance, yesterday's gains included: about ${formatSignedPercent(monthlyFromDaily(scenario.dailyReturnPct) / 100)} a month.`}
             value={scenario.dailyReturnPct}
             allowNegative
             onChange={(dailyReturnPct) => onChange(scenario.id, { dailyReturnPct })}
@@ -661,7 +661,10 @@ function ScenarioCard({
       </p>
       {scenario.maxTrade > 0 ? (
         <p className="sim-years">
-          Each day trades your whole balance up to {formatMoney(scenario.maxTrade)}, the most you can put in without moving the
+          {scenario.returnPeriod === "monthly"
+            ? "Each month's trade size is your balance on the 1st"
+            : "Each day trades your whole balance"}{" "}
+          up to {formatMoney(scenario.maxTrade)}, the most you can put in without moving the
           market. Past that, the rest sits in cash, so growth slows from compounding to about{" "}
           {result.cappedDailyGain === null ? "—" : formatMoney(result.cappedDailyGain)} per good day.
         </p>

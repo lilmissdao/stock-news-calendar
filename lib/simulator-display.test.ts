@@ -90,6 +90,11 @@ function monthlyReturnCompounds() {
   // The same growth typed as a daily rate lands in the same place.
   const daily = simulate({ ...base, returnPeriod: "daily", dailyReturnPct: dailyFromMonthly(5) });
   assert.ok(Math.abs(daily.ending - result.ending) / result.ending < 0.001);
+  // Monthly holds the trade size all month: with a 2% hit on day 21, month 1 is 20 good days on $100k
+  // (20 × 5%/21 of $100k) minus 2% of the same $100k, not 2% of a grown balance.
+  const hit = simulate({ ...base, years: 1, drawdownsPerMonth: 1, drawdownPct: 2 });
+  const month1 = 100_000 + 20 * (0.05 / 21) * 100_000 - 0.02 * 100_000;
+  assert.ok(Math.abs(hit.points[1].balance - month1) < month1 * 0.0005, `month 1 ≈ ${month1}, got ${hit.points[1].balance}`);
   // Conversions round-trip.
   assert.equal(monthlyFromDaily(dailyFromMonthly(5)), 5);
   assert.equal(monthlyFromDaily(0), 0);

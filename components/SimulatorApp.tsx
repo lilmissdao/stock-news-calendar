@@ -16,6 +16,9 @@ import {
   formatMonthLabel,
   formatPercent,
   formatSignedPercent,
+  monthlyFromDaily,
+  dailyFromMonthly,
+  effectiveDailyRate,
   formatTimeTo,
   TRADING_DAYS_PER_MONTH,
   formatTimeToMillion,
@@ -132,11 +135,13 @@ function DecimalField({
   value,
   onChange,
   allowNegative = false,
+  hint,
 }: {
   label: string;
   value: number;
   onChange: (value: number) => void;
   allowNegative?: boolean;
+  hint?: string;
 }) {
   const [text, setText] = useState<string | null>(null);
   const pattern = allowNegative ? /^-?\d*\.?\d*$/ : /^\d*\.?\d*$/;
@@ -165,6 +170,7 @@ function DecimalField({
           if (Number.isFinite(parsed)) onChange(parsed);
         }}
       />
+      {hint ? <small className="field-hint">{hint}</small> : null}
     </label>
   );
 }
@@ -503,12 +509,44 @@ function ScenarioCard({
           value={scenario.startingCapital}
           onChange={(startingCapital) => onChange(scenario.id, { startingCapital })}
         />
-        <DecimalField
-          label="Avg return per trading day (%)"
-          value={scenario.dailyReturnPct}
-          allowNegative
-          onChange={(dailyReturnPct) => onChange(scenario.id, { dailyReturnPct })}
-        />
+        <label className="field">
+          <span>Return is per</span>
+          <select
+            value={scenario.returnPeriod}
+            onChange={(event) => {
+              const returnPeriod = event.target.value === "monthly" ? "monthly" : "daily";
+              if (returnPeriod === scenario.returnPeriod) return;
+              // Carry the same growth across: a daily rate becomes the monthly rate it compounds to, and back.
+              if (returnPeriod === "monthly") {
+                onChange(scenario.id, { returnPeriod, monthlyReturnPct: monthlyFromDaily(scenario.dailyReturnPct) });
+              } else {
+                onChange(scenario.id, { returnPeriod, dailyReturnPct: dailyFromMonthly(scenario.monthlyReturnPct) });
+              }
+            }}
+          >
+            <option value="daily">Day</option>
+            <option value="monthly">Month</option>
+          </select>
+        </label>
+        {scenario.returnPeriod === "monthly" ? (
+          <DecimalField
+            key="monthly"
+            label="Avg return per month (%)"
+            hint={`Compounds monthly: about ${formatSignedPercent(effectiveDailyRate(scenario))} a trading day, 21 days a month.`}
+            value={scenario.monthlyReturnPct}
+            allowNegative
+            onChange={(monthlyReturnPct) => onChange(scenario.id, { monthlyReturnPct })}
+          />
+        ) : (
+          <DecimalField
+            key="daily"
+            label="Avg return per trading day (%)"
+            hint={`Compounds daily: about ${formatSignedPercent(monthlyFromDaily(scenario.dailyReturnPct) / 100)} a month.`}
+            value={scenario.dailyReturnPct}
+            allowNegative
+            onChange={(dailyReturnPct) => onChange(scenario.id, { dailyReturnPct })}
+          />
+        )}
         <DecimalField
           label="Drawdown size per hit (%)"
           value={scenario.drawdownPct}

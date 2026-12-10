@@ -1,5 +1,14 @@
 import assert from "node:assert/strict";
-import { DEFAULT_SCENARIOS, formatAxisMoney, formatMoney, simulate, TRADING_DAYS_PER_YEAR } from "./simulator";
+import {
+  DEFAULT_SCENARIOS,
+  dailyFromMonthly,
+  formatAxisMoney,
+  formatMoney,
+  monthlyFromDaily,
+  sanitizeScenarios,
+  simulate,
+  TRADING_DAYS_PER_YEAR,
+} from "./simulator";
 
 function moneyScale() {
   assert.equal(formatMoney(31000), "$31,000.00");
@@ -60,7 +69,38 @@ function tradeSizeIsCapped() {
   assert.equal(small.ending, simulate({ ...base, years: 1, dailyReturnPct: 0.1, maxTrade: 0 }).ending);
 }
 
+function monthlyReturnCompounds() {
+  // No spread, no drawdowns: a 5% month should grow the balance 5% a month, compounding. The SEC sell fee
+  // (~0.002% a day) still applies, so allow about 0.6% over the year.
+  const base = {
+    ...DEFAULT_SCENARIOS[0],
+    startingCapital: 100_000,
+    drawdownsPerMonth: 0,
+    shareSpread: 0,
+    sharePrice: 0.0001,
+    maxTrade: 0,
+    years: 1,
+    returnPeriod: "monthly" as const,
+    monthlyReturnPct: 5,
+  };
+  const result = simulate(base);
+  const expected = 100_000 * 1.05 ** 12;
+  assert.ok(result.ending < expected && (expected - result.ending) / expected < 0.006, `12 months at 5% ≈ ${expected}, got ${result.ending}`);
+  assert.ok(Math.abs(result.points[1].balance - 105_000) < 105_000 * 0.001, "month 1 ends near $105,000");
+  // The same growth typed as a daily rate lands in the same place.
+  const daily = simulate({ ...base, returnPeriod: "daily", dailyReturnPct: dailyFromMonthly(5) });
+  assert.ok(Math.abs(daily.ending - result.ending) / result.ending < 0.001);
+  // Conversions round-trip.
+  assert.equal(monthlyFromDaily(dailyFromMonthly(5)), 5);
+  assert.equal(monthlyFromDaily(0), 0);
+  // Old saved scenarios (no period) stay daily.
+  const old = sanitizeScenarios([{ ...DEFAULT_SCENARIOS[0], returnPeriod: undefined, monthlyReturnPct: undefined }]);
+  assert.equal(old?.[0].returnPeriod, "daily");
+  assert.equal(old?.[0].monthlyReturnPct, monthlyFromDaily(0.25));
+}
+
 moneyScale();
 iraTenYearScenario();
 tradeSizeIsCapped();
+monthlyReturnCompounds();
 console.log("simulator display ok");

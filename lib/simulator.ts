@@ -12,12 +12,18 @@ const SEC_FEE_RATE = 0.0000206;
 const OPTION_FEE_PER_CONTRACT_PER_SIDE = 0.04;
 
 export type TradeWith = "shares" | "options";
+/** Whether the return is entered per trading day or per month. Both compound. */
+export type ReturnPeriod = "daily" | "monthly";
 
 export type Scenario = {
   id: string;
   name: string;
   startingCapital: number;
   dailyReturnPct: number;
+  /** Which return the person typed. Monthly is turned into the daily rate that compounds to it over 21 trading days. */
+  returnPeriod: ReturnPeriod;
+  /** Average return per month (%), compounding. Used when returnPeriod is "monthly". */
+  monthlyReturnPct: number;
   drawdownPct: number;
   drawdownsPerMonth: number;
   years: number;
@@ -76,6 +82,8 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
     name: "IRA only",
     startingCapital: 31_000,
     dailyReturnPct: 0.25,
+    returnPeriod: "daily",
+    monthlyReturnPct: monthlyFromDaily(0.25),
     drawdownPct: 2,
     drawdownsPerMonth: 1,
     years: 3,
@@ -91,6 +99,8 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
     name: "IRA + $25K",
     startingCapital: 56_000,
     dailyReturnPct: 0.25,
+    returnPeriod: "daily",
+    monthlyReturnPct: monthlyFromDaily(0.25),
     drawdownPct: 2,
     drawdownsPerMonth: 1,
     years: 3,
@@ -114,6 +124,8 @@ export function createScenario(source: Scenario | undefined, index: number): Sce
     name: `Scenario ${index}`,
     startingCapital: source?.startingCapital ?? 31_000,
     dailyReturnPct: source?.dailyReturnPct ?? 0.25,
+    returnPeriod: source?.returnPeriod === "monthly" ? "monthly" : "daily",
+    monthlyReturnPct: source?.monthlyReturnPct ?? monthlyFromDaily(source?.dailyReturnPct ?? 0.25),
     drawdownPct: source?.drawdownPct ?? 2,
     drawdownsPerMonth: source?.drawdownsPerMonth ?? 1,
     years: source?.years ?? 3,
@@ -152,6 +164,32 @@ export function drawdownHitsByDay(totalDays: number, drawdownsPerMonth: number):
   return hits;
 }
 
+/** Monthly % that the daily % compounds to over 21 trading days, rounded to 2 decimals. */
+export function monthlyFromDaily(dailyPct: number): number {
+  if (!Number.isFinite(dailyPct)) return 0;
+  if (dailyPct <= -100) return -100;
+  const monthly = ((1 + dailyPct / 100) ** TRADING_DAYS_PER_MONTH - 1) * 100;
+  return Number.isFinite(monthly) ? Math.round(monthly * 100) / 100 : 0;
+}
+
+/** Daily % that compounds to the monthly % over 21 trading days, rounded to 4 decimals. */
+export function dailyFromMonthly(monthlyPct: number): number {
+  if (!Number.isFinite(monthlyPct)) return 0;
+  if (monthlyPct <= -100) return -100;
+  const daily = ((1 + monthlyPct / 100) ** (1 / TRADING_DAYS_PER_MONTH) - 1) * 100;
+  return Number.isFinite(daily) ? Math.round(daily * 10000) / 10000 : 0;
+}
+
+/** The daily rate (as a fraction) the simulation runs on, whichever period the return was typed in. */
+export function effectiveDailyRate(input: Pick<Scenario, "returnPeriod" | "dailyReturnPct" | "monthlyReturnPct">): number {
+  if (input.returnPeriod === "monthly") {
+    const monthly = Number.isFinite(input.monthlyReturnPct) ? input.monthlyReturnPct / 100 : 0;
+    if (monthly <= -1) return -1;
+    return (1 + monthly) ** (1 / TRADING_DAYS_PER_MONTH) - 1;
+  }
+  return Number.isFinite(input.dailyReturnPct) ? input.dailyReturnPct / 100 : 0;
+}
+
 function finite(value: number, fallback: number): number {
   return Number.isFinite(value) ? value : fallback;
 }
@@ -161,7 +199,7 @@ export function simulate(input: Scenario): Simulation {
   const tradingDays = years * TRADING_DAYS_PER_YEAR;
   const months = years * 12;
   const start = Math.max(0, finite(input.startingCapital, 0));
-  const daily = finite(input.dailyReturnPct, 0) / 100;
+  const daily = effectiveDailyRate(input);
   const drawdown = finite(input.drawdownPct, 0) / 100;
   const perMonth = Math.max(0, finite(input.drawdownsPerMonth, 0));
   const hits = drawdownHitsByDay(tradingDays, perMonth);
@@ -474,6 +512,8 @@ function sanitizeScenario(value: unknown, used: Set<string>): Scenario | null {
     name,
     startingCapital: Math.max(0, startingCapital),
     dailyReturnPct,
+    returnPeriod: row.returnPeriod === "monthly" ? "monthly" : "daily",
+    monthlyReturnPct: readNumber(row.monthlyReturnPct) ?? monthlyFromDaily(dailyReturnPct),
     drawdownPct: Math.max(0, drawdownPct),
     drawdownsPerMonth: Math.max(0, drawdownsPerMonth),
     years,

@@ -176,7 +176,17 @@ function DecimalField({
   );
 }
 
-function CentsField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+function CentsField({
+  label,
+  value,
+  onChange,
+  hint,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  hint?: string;
+}) {
   const [text, setText] = useState<string | null>(null);
 
   return (
@@ -204,6 +214,7 @@ function CentsField({ label, value, onChange }: { label: string; value: number; 
           if (Number.isFinite(parsed)) onChange(parsed);
         }}
       />
+      {hint ? <small className="field-hint">{hint}</small> : null}
     </label>
   );
 }
@@ -595,6 +606,7 @@ function ScenarioCard({
         ) : (
           <CentsField
             label="Price per share"
+            hint={`Only used to count shares, which sets your spread cost. Lower price = more shares = more spread. ${scenario.sharePrice > 0 ? `Now ${Math.floor(Math.min(scenario.startingCapital, scenario.maxTrade > 0 ? scenario.maxTrade : Infinity) / scenario.sharePrice).toLocaleString()} shares × ${formatMoney(scenario.shareSpread)} = ${formatMoney(Math.floor(Math.min(scenario.startingCapital, scenario.maxTrade > 0 ? scenario.maxTrade : Infinity) / scenario.sharePrice) * scenario.shareSpread)} a trade to start.` : ""}`}
             value={scenario.sharePrice}
             onChange={(sharePrice) => onChange(scenario.id, { sharePrice })}
           />

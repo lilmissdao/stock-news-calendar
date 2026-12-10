@@ -18,7 +18,6 @@ import {
   formatSignedPercent,
   monthlyFromDaily,
   dailyFromMonthly,
-  effectiveDailyRate,
   formatTimeTo,
   TRADING_DAYS_PER_MONTH,
   formatTimeToMillion,
@@ -129,6 +128,8 @@ function DollarField({ label, value, onChange }: { label: string; value: number;
     </label>
   );
 }
+
+const round4 = (n: number) => Math.round(n * 10000) / 10000;
 
 function DecimalField({
   label,
@@ -516,11 +517,11 @@ function ScenarioCard({
             onChange={(event) => {
               const returnPeriod = event.target.value === "monthly" ? "monthly" : "daily";
               if (returnPeriod === scenario.returnPeriod) return;
-              // Carry the same growth across: a daily rate becomes the monthly rate it compounds to, and back.
+              // Keep the same per-day gain when switching, so only how the trade size grows changes.
               if (returnPeriod === "monthly") {
-                onChange(scenario.id, { returnPeriod, monthlyReturnPct: monthlyFromDaily(scenario.dailyReturnPct) });
+                onChange(scenario.id, { returnPeriod, monthlyReturnPct: round4(scenario.dailyReturnPct * TRADING_DAYS_PER_MONTH) });
               } else {
-                onChange(scenario.id, { returnPeriod, dailyReturnPct: dailyFromMonthly(scenario.monthlyReturnPct) });
+                onChange(scenario.id, { returnPeriod, dailyReturnPct: round4(scenario.monthlyReturnPct / TRADING_DAYS_PER_MONTH) });
               }
             }}
           >
@@ -529,23 +530,41 @@ function ScenarioCard({
           </select>
         </label>
         {scenario.returnPeriod === "monthly" ? (
-          <DecimalField
-            key="monthly"
-            label="Avg return per month (%)"
-            hint={`Every day this month trades the same amount: your balance on the 1st (${formatMoney(Math.min(scenario.startingCapital, scenario.maxTrade > 0 ? scenario.maxTrade : Infinity))} to start). Each day earns about ${formatSignedPercent(effectiveDailyRate(scenario))} of it. Gains wait in cash and get added to the trade size next month.`}
-            value={scenario.monthlyReturnPct}
-            allowNegative
-            onChange={(monthlyReturnPct) => onChange(scenario.id, { monthlyReturnPct })}
-          />
+          <>
+            <DecimalField
+              key="m-daily"
+              label="Avg return per day (%)"
+              value={round4(scenario.monthlyReturnPct / TRADING_DAYS_PER_MONTH)}
+              allowNegative
+              onChange={(d) => onChange(scenario.id, { monthlyReturnPct: round4(d * TRADING_DAYS_PER_MONTH) })}
+            />
+            <DecimalField
+              key="m-monthly"
+              label="Avg return per month (%)"
+              hint={`Same trade size all month: your balance on the 1st (${formatMoney(Math.min(scenario.startingCapital, scenario.maxTrade > 0 ? scenario.maxTrade : Infinity))} now). Gains join next month.`}
+              value={scenario.monthlyReturnPct}
+              allowNegative
+              onChange={(monthlyReturnPct) => onChange(scenario.id, { monthlyReturnPct })}
+            />
+          </>
         ) : (
-          <DecimalField
-            key="daily"
-            label="Avg return per trading day (%)"
-            hint={`Every day trades your whole balance, yesterday's gains included: about ${formatSignedPercent(monthlyFromDaily(scenario.dailyReturnPct) / 100)} a month.`}
-            value={scenario.dailyReturnPct}
-            allowNegative
-            onChange={(dailyReturnPct) => onChange(scenario.id, { dailyReturnPct })}
-          />
+          <>
+            <DecimalField
+              key="d-daily"
+              label="Avg return per day (%)"
+              value={scenario.dailyReturnPct}
+              allowNegative
+              onChange={(dailyReturnPct) => onChange(scenario.id, { dailyReturnPct })}
+            />
+            <DecimalField
+              key="d-monthly"
+              label="Avg return per month (%)"
+              hint="Every day trades your whole balance, yesterday's gains included."
+              value={monthlyFromDaily(scenario.dailyReturnPct)}
+              allowNegative
+              onChange={(m) => onChange(scenario.id, { dailyReturnPct: dailyFromMonthly(m) })}
+            />
+          </>
         )}
         <DecimalField
           label="Drawdown size per hit (%)"

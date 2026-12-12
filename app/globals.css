@@ -1436,7 +1436,9 @@ main { min-width: 0; }
 .pr-price { display: block; margin: 0; font-size: 1.45rem; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .pr-left { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pr-book { margin: 0; color: var(--ink-soft); font-size: 14px; font-variant-numeric: tabular-nums; }
-.pr-skiprow { display: flex; justify-content: flex-end; gap: 8px; }
+.pr-skiprow { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; align-items: center; }
+.pr-start { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--ink-soft); font-weight: 700; font-size: 0.9rem; margin-right: auto; }
+.pr-start select { min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-elev); color: var(--ink); font: inherit; }
 .pr-picker { display: flex; flex-direction: column; gap: 8px; }
 .pr-picker-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
 .pr-picker-day {

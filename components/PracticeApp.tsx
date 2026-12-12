@@ -128,15 +128,55 @@ function holdLabel(minutes: number | null): string {
 /** Buys and sells are not marked on the chart. */
 const NO_MARKS: ChartMark[] = [];
 
+/** The start-time menu steps in half hours. */
+const START_STEP = 30;
+const START_KEY = "snc-practice-start:v1";
+/** Minutes after 9:30 that each day starts at, as picked in the menu (0 = 9:30). */
+let startPref = 0;
+
+function readStartPref(): number {
+  try {
+    const saved = Number(localStorage.getItem(START_KEY));
+    return Number.isFinite(saved) && saved > 0 ? Math.floor(saved / START_STEP) * START_STEP : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** The start times a day offers: every half hour from 9:30 to the last one with 30 minutes left before the close. */
+function startChoices(day: (typeof BOOK.days)[number] | undefined): number[] {
+  const minutes = day ? Math.min(day.tqqq.length, SESSION_MINUTES) : SESSION_MINUTES;
+  const out: number[] = [];
+  for (let minute = 0; minute <= minutes - START_STEP; minute += START_STEP) out.push(minute);
+  return out.length ? out : [0];
+}
+
+/** Where this day starts: the picked time, or the latest half hour before it on a short (half) day. */
+function startOn(day: (typeof BOOK.days)[number] | undefined, want = startPref): number {
+  return startChoices(day).filter((minute) => minute <= want).pop() ?? 0;
+}
+
+function startFor(state: GameState): number {
+  return startOn(bookDay(state));
+}
+
+/** "11:30 AM" for 120 minutes after the open. */
+function startLabel(minute: number): string {
+  const total = 9 * 60 + 30 + minute;
+  const hour = Math.floor(total / 60);
+  return `${hour > 12 ? hour - 12 : hour}:${String(total % 60).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
+}
+
 function dayStarted(state: GameState): boolean {
   const open = state.positions.TQQQ.shares + state.positions.SQQQ.shares > 0;
-  return state.cursor > 0 || state.tick > 0 || state.markers.length > 0 || state.dayFees > 0 || open;
+  return state.cursor > startFor(state) || state.tick > 0 || state.markers.length > 0 || state.dayFees > 0 || open;
 }
 
 function sessionWindow(day: (typeof BOOK.days)[number]): { open: number; close: number; date: string } {
   // The day's close: its last real 1-minute bar (4:00 PM, or 1:00 PM on a half day).
   const closeBar = day.tqqq[Math.min(day.tqqq.length, SESSION_MINUTES) - 1];
-  return { open: day.tqqq[0][0], close: closeBar[3], date: day.date };
+  // Hold TQQQ buys at the time the day starts (9:30, or the later start picked in the menu).
+  return { open: day.tqqq[startOn(day)][0], close: closeBar[3], date: day.date };
 }
 
 function bookDay(state: GameState) {
@@ -538,6 +578,14 @@ export function PracticeApp() {
 
   /** Replaying one of today's trades: the chart shows candles only up to `minute`, and Step moves it forward. */
   const [replay, setReplay] = useState<{ minute: number } | null>(null);
+  /** The picked start time, in minutes after 9:30 (mirrors startPref so the menu re-renders). */
+  const [startMinute, setStartMinute] = useState(0);
+  // A day that hasn't been played yet sits at its start time: 9:30, or the half hour picked in the menu.
+  useEffect(() => {
+    if (!game || game.phase !== "play" || dayStarted(game)) return;
+    const want = startFor(game);
+    if (game.cursor !== want) setGame({ ...game, cursor: want, tick: 0, playing: false });
+  }, [game, startMinute]);
   const [bookReady, setBookReady] = useState(false);
   const [bookError, setBookError] = useState(false);
   useEffect(() => {
@@ -556,6 +604,8 @@ export function PracticeApp() {
     const savedHistory = parseHistory(localStorage.getItem(HISTORY_KEY));
     setDayLog(parseDayLog(localStorage.getItem(DAYLOG_KEY)));
     setTechniqueState(parseTechnique(localStorage.getItem(ABTEST_KEY)));
+    startPref = readStartPref();
+    setStartMinute(startPref);
     const loaded = loadGame(localStorage.getItem(STORAGE_KEY), BOOK.days.length);
     let nextCycle = parseCycle(localStorage.getItem(CYCLE_KEY));
     let game = loaded;
@@ -991,6 +1041,50 @@ export function PracticeApp() {
     setGame(nextDay(active, BOOK.days.length, dealt.index));
   }
 
+  /**
+   * Pick the time each day starts. A day with trades in it is saved to History (like Reset) and replayed from the
+   * new time; an untouched day just moves its clock there.
+   */
+  function chooseStart(minute: number) {
+    if (!game || !session || game.phase !== "play") return;
+    startPref = Math.max(0, Math.floor(minute / START_STEP) * START_STEP);
+    setStartMinute(startPref);
+    try {
+      localStorage.setItem(START_KEY, String(startPref));
+    } catch {
+      /* Private mode can refuse storage. */
+    }
+    clearFill();
+    clockRef.current = null;
+    setReplay(null);
+    const traded = game.fills.length > 0 || game.markers.length > 0 || game.dayFees > 0 || sharesHeld(game) > 0;
+    if (traded) {
+      setDayLog((log) =>
+        log
+          ? addDayEntry(log, {
+              date: session.day.date,
+              outcome: "reset" as const,
+              stoppedAt: liveTime,
+              startCash: game.dayStartEquity,
+              endEquity: value,
+              dollars: value - game.dayStartEquity,
+              pct: today,
+              fees: game.dayFees,
+              slippage: game.daySlippage,
+              fills: game.fills,
+              open: (["TQQQ", "SQQQ"] as const)
+                .filter((ticker) => game.positions[ticker].shares > 0)
+                .map((ticker) => ({ ticker, shares: game.positions[ticker].shares })),
+              ...(technique ? { technique } : {}),
+            })
+          : log,
+      );
+      setGame((current) => (current ? restartDay(current) : current));
+      return;
+    }
+    setGame((current) => (current && current.phase === "play" ? { ...current, cursor: startFor(current), tick: 0, playing: false, order: undefined } : current));
+  }
+
   function commitNew() {
     const ending = equityNow(active, tape.TQQQ, tape.SQQQ);
     const nextHistory = archiveCurrent(active, saved, ending, tape.day.date, holdForDates(active.batchStartEquity, pendingDates(active)));
@@ -1128,11 +1222,11 @@ export function PracticeApp() {
             <div className="pr-bar">
               <div className="pr-now">
                 <strong className="pr-price">{formatCents(price)}</strong>
-                <p className="pr-left">{game.phase === "play" ? minuteLeft(game.tick, game.speed) : `9:30–${sessionEnd(session.day.date)}`}</p>
+                <p className="pr-left">{game.phase === "play" ? minuteLeft(game.tick, game.speed) : `${startLabel(startOn(session.day)).replace(/ [AP]M$/, "")}–${sessionEnd(session.day.date)}`}</p>
                 <p className="pr-day">
                   {game.phase === "play" ? `Day ${game.day + 1} of ${game.batchDaysTotal} · ${prettyDate(session.day.date)}` : prettyDate(session.day.date)}
                   <span>{game.phase === "play" ? asOf : `Day ${game.day + 1} of ${game.batchDaysTotal}${asOf ? ` · ${asOf}` : ""}`}</span>
-                  <span>9:30–{sessionEnd(session.day.date)}{prior !== null ? ` · Prior ${formatCents(prior)}` : ""}</span>
+                  <span>{startOn(session.day) > 0 ? `Starts ${startLabel(startOn(session.day))} · ` : ""}9:30–{sessionEnd(session.day.date)}{prior !== null ? ` · Prior ${formatCents(prior)}` : ""}</span>
                   {onRealTape(session.day.date) ? <span className="pr-realtape">Real tape 9:30–10:00 · recorded second by second</span> : null}
                 </p>
               </div>
@@ -1142,6 +1236,18 @@ export function PracticeApp() {
             </div>
             {game.phase === "play" || game.phase === "day" ? (
               <div className="pr-skiprow">
+                {game.phase === "play" ? (
+                  <label className="pr-start">
+                    Start at
+                    <select value={startOn(session.day)} onChange={(event) => chooseStart(Number(event.target.value))}>
+                      {startChoices(session.day).map((minute) => (
+                        <option key={minute} value={minute}>
+                          {startLabel(minute)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
                 <button type="button" className="pr-skip" aria-expanded={pickOpen} onClick={() => setPickOpen((open) => !open)}>
                   Pick day
                 </button>
@@ -1161,7 +1267,7 @@ export function PracticeApp() {
                 date={session.day.date}
                 entries={dayLog.entries}
                 finished={game.phase === "day"}
-                started={game.cursor > 0 || game.tick > 0 || game.fills.length > 0}
+                started={dayStarted(game) || game.fills.length > 0}
                 onPick={(next) => setTechnique(next)}
                 onSaveAndReplay={() => {
                   clearFill();
@@ -1251,7 +1357,7 @@ export function PracticeApp() {
                     setResetArmed(false);
                     clearFill();
                     // Save this attempt before replaying the day, so it shows up in History with its date.
-                    if (game.cursor > 0 || game.tick > 0 || game.fills.length > 0) {
+                    if (dayStarted(game) || game.fills.length > 0) {
                       const stopped = {
                         date: session.day.date,
                         outcome: "reset" as const,

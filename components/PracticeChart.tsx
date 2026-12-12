@@ -235,20 +235,24 @@ function holdApply(applying: { current: boolean }, run: () => void) {
   }, 120);
 }
 
-function fitNow(chart: IChartApi, candles: ChartCandle[], host: HTMLElement | null, applying: { current: boolean }) {
+/**
+ * The default view: the last 15 candles, or with `fromStart` every candle since 9:30 (for a day started later, so
+ * the morning stays in view; candles shrink to as thin as 2px before any scroll off the left).
+ */
+function fitNow(chart: IChartApi, candles: ChartCandle[], host: HTMLElement | null, applying: { current: boolean }, fromStart = false) {
   const scale = chart.priceScale("right");
-  const recent = candles.slice(-20);
+  const recent = fromStart ? candles : candles.slice(-20);
   const window = recent.length
     ? dollarWindow(Math.min(...recent.map((bar) => bar.l)), Math.max(...recent.map((bar) => bar.h)), recent[recent.length - 1].c, yScaleOf(host))
     : null;
   holdApply(applying, () => {
-    chart.timeScale().applyOptions({ barSpacing: 16, rightOffset: 5, minBarSpacing: 8 });
+    chart.timeScale().applyOptions({ barSpacing: 16, rightOffset: 5, minBarSpacing: fromStart ? 2 : 8 });
     if (window) {
       scale.setVisibleRange({ from: window.from, to: window.to });
       scale.setAutoScale(true);
     }
     const last = Math.max(candles.length - 1, 0);
-    chart.timeScale().setVisibleLogicalRange({ from: last - 14, to: last + 5 });
+    chart.timeScale().setVisibleLogicalRange({ from: fromStart ? -1 : last - 14, to: last + 5 });
   });
   publish(chart, candles, host, false);
 }
@@ -277,7 +281,9 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
   onCancelOrder?: () => void;
   /** Ruler on: dragging on the chart measures the price change in $ and %. (Shift+drag measures any time.) */
   ruler?: boolean;
-}>(function PracticeChart({ candles, markers, theme, priorClose, costLines = NO_COST_LINES, levels = NO_LEVELS, vwap = null, ticks = NO_TICKS, seriesId, onScale, onPriceClick, orderLine = null, onCancelOrder, ruler = false }, ref) {
+  /** Fit the view to every candle since 9:30 instead of the last 15 (a day started later than 9:30). */
+  fromStart?: boolean;
+}>(function PracticeChart({ candles, markers, theme, priorClose, costLines = NO_COST_LINES, levels = NO_LEVELS, vwap = null, ticks = NO_TICKS, seriesId, onScale, onPriceClick, orderLine = null, onCancelOrder, ruler = false, fromStart = false }, ref) {
   const rulerRef = useRef(ruler);
   rulerRef.current = ruler;
   const cancelRef = useRef(onCancelOrder);
@@ -300,8 +306,8 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
   const markerSig = useRef("");
   const manual = useRef(false);
   const applying = useRef(false);
-  const latest = useRef({ candles, markers, priorClose, seriesId });
-  latest.current = { candles, markers, priorClose, seriesId };
+  const latest = useRef({ candles, markers, priorClose, seriesId, fromStart });
+  latest.current = { candles, markers, priorClose, seriesId, fromStart };
 
   useImperativeHandle(ref, () => ({
     zoom(factor: number) {
@@ -326,7 +332,7 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
         setYScale(host.current, 1);
         axes.delete(host.current);
       }
-      fitNow(chart, latest.current.candles, host.current, applying);
+      fitNow(chart, latest.current.candles, host.current, applying, latest.current.fromStart);
       window.setTimeout(() => {
         manual.current = false;
         if (chartRef.current) publish(chartRef.current, latest.current.candles, host.current, false);
@@ -449,6 +455,16 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
           const bar = data[data.length - 1];
           // Hold the axis still while the forming candle stays comfortably inside it, so the chart doesn't shift
           // every time the candle makes a new high or low; move it only when the price nears the top or bottom.
+          // A day started after 9:30 shows every candle since the open: widen the axis to fit them all.
+          if (latest.current.fromStart && seen) {
+            const usual = dollarWindow(seen.minValue, seen.maxValue, last, yScaleOf(host.current));
+            if (seen.maxValue - seen.minValue > (usual.to - usual.from) * 0.9) {
+              const pad = (seen.maxValue - seen.minValue) * 0.06;
+              const wide = { from: seen.minValue - pad, to: seen.maxValue + pad };
+              if (host.current) axes.set(host.current, wide);
+              return { priceRange: { minValue: wide.from, maxValue: wide.to } };
+            }
+          }
           const held = host.current ? axes.get(host.current) : undefined;
           if (held) {
             const room = (held.to - held.from) * 0.06;
@@ -858,7 +874,7 @@ function paint(
   marks: ISeriesMarkersPluginApi<Time> | null,
   chart: IChartApi,
   line: { current: IPriceLine | null },
-  latest: { candles: ChartCandle[]; markers: ChartMark[]; priorClose: number | null; seriesId: string },
+  latest: { candles: ChartCandle[]; markers: ChartMark[]; priorClose: number | null; seriesId: string; fromStart?: boolean },
   host: HTMLElement | null,
   switched: boolean,
   previous: { current: ChartCandle[] | null },
@@ -908,7 +924,7 @@ function paint(
     }
     if (!manual.current || switched) {
       manual.current = false;
-      fitNow(chart, candles, host, applying);
+      fitNow(chart, candles, host, applying, latest.fromStart);
     } else {
       applying.current = true;
       if (savedTime) chart.timeScale().setVisibleLogicalRange(savedTime);

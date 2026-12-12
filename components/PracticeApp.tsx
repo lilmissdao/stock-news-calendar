@@ -1479,6 +1479,7 @@ export function PracticeApp() {
                   levels={levels}
                   vwap={vwap}
                   seriesId={replay ? `TQQQ-${game.timeframe}-replay` : `TQQQ-${game.timeframe}`}
+                  fromStart={!replay && startOn(session.day) > 0}
                   onScale={onScale}
                   onPriceClick={(price, y) => {
                     if (replay || game.phase !== "play") return;

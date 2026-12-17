@@ -42,7 +42,8 @@
       "2026-10-22-avgo-openai-pullback",
       "2026-10-26-paxton-openai",
       "2026-10-27-openai-gpt61",
-      "2026-10-30-openai-shortfall"
+      "2026-10-30-openai-shortfall",
+      "2026-12-17-openai-burn"
     ],
     "connection_notes": "Start of AI-bubble/short thesis; OpenAI dependence links ORCL, CRWV, NVDA."
   },
@@ -2993,7 +2994,9 @@
       "2026-12-15-orcl-capex",
       "2026-12-15-capex-cuts",
       "2026-12-16-futures",
-      "2026-12-15-close"
+      "2026-12-15-close",
+      "2026-12-16-avgo-orcl",
+      "2026-12-17-openai-burn"
     ],
     "connection_notes": "Nov 25 digest. The report date moves to Dec 14. The earlier around-Dec-9 line stays in the older text. Status stays upcoming. Nov 30 digest. Status stays upcoming. The date stays Dec 14, now flagged as estimated rather than confirmed. The EPS and revenue estimates were already on this row. Dec 1 digest. Status stays upcoming. The date is now described as guided on the Q1 call. The earlier estimated-not-confirmed line stays in the older text. Dec 2 digest. Status stays upcoming. Today's note calls Dec 14 estimated, not confirmed. The earlier line that the date was guided on the Q1 call stays in the older text. The stock figure is a range, so price_mentioned stays empty. Dec 3 digest. Status stays upcoming. No new EPS or revenue estimate was stated. No new debt-insurance spread was stated. The earlier estimated-not-confirmed line stays in the older text. Dec 4 digest. Status stays upcoming. The new revenue figure is about $21.3 billion. The earlier $21.33 billion estimate stays in the older text. No new EPS figure was stated. Dec 7 digest. Status stays upcoming. The EPS of $1.89 and revenue of $21.33 billion were already on this row. The new point is that RPO, capex, and financing are the focus after the OpenAI scare. The $20 billion financing plan is the linked funding row. Dec 8 digest. Status stays upcoming. No new EPS or revenue estimate was stated. The earlier $1.89 and $21.33 billion figures stay in the older text. Friday's drop and the New Mexico loan are linked. Dec 9 digest. Status stays upcoming. The $1.89 EPS and $21.33 billion revenue figures were already on this row. The target cuts and Tuesday's close are the linked tape. The New Mexico loan is the linked financing row. Dec 10 digest. Status stays upcoming. The report is Monday. $99.35 and +2.23% are Wednesday's close, and $99.00 and -0.4% are Thursday premarket, so price_mentioned and move_pct stay empty on this Monday row. $150 and $180 are price targets. $169 billion is debt including leases. About $1.89 EPS was already on this row. The earlier $21.33 billion revenue estimate stays in the older text. This note does not restate revenue. Dec 11 digest. Status stays upcoming. The report is Monday, after the close. Revenue growth of 30-34% is the guide in this note. The $20 billion plan is split here as $10 billion debt and $10 billion equity. Morningstar's questions are whether that plan still holds, Nvidia vendor financing, and OpenAI buying its own hardware. Thursday's drop and the Morgan Stanley downgrade are the linked tape. The earlier $1.89 EPS figure stays in the older text. This note does not restate EPS. The $20 billion plan is also the linked financing row. Dec 14 digest. The report is still tonight, so this stays upcoming. About $98.5 and +1.4% are Monday premarket, so price_mentioned and move_pct stay empty. About $21.3 billion and EPS around $1.89 were already in the older text. The guide of at least $20.9 billion and the $664 billion backlog are new. The earlier more-than-40% decline this year stays in the older text. This note says about 50%. Dec 15 digest. The report is in, so this is happened. The date stays Monday, Dec 14, after the close. $104.46 and +6.0% are Tuesday premarket, so price_mentioned and move_pct stay empty. $22.09 billion, +38%, $2.04, +146% to $10.0 billion, 36-40%, $638 billion, $664 billion, $42 billion, $30.8 billion, -$24.4 billion and $90-95 billion are the new figures. The earlier about $21.3 billion and EPS around $1.89 stay in the older text. The Abilene campus and the Google and Meta deals are new. The capex plan and the cash burn stay open on the linked financing rows. Dec 16 digest. The report is already in, so this stays happened. About 10% is Tuesday's jump, the day after this row's Dec 14 report, so move_pct stays empty. $22.1 billion and up 38% are this note's revenue figures. The earlier $22.09 billion stays in the older text. Cloud $14.3 billion, up 80%, is new beside the earlier cloud-infrastructure $10.0 billion. Down about 45% for 2026 is this note. The earlier about 50% and more than 40% stay in the older text. No new share price was stated."
   },
@@ -4023,9 +4026,13 @@
     "date_precision": "day",
     "status": "developing",
     "title": "Nvidia seeks >$500B of outside AI capital",
-    "summary": "Nvidia has preliminary agreements with Apollo, BlackRock, Blackstone, Brookfield, Goldman and KKR targeting more than $500B of outside capital for AI infrastructure.",
+    "summary": "The Dec 17 digest says Anthropic is in early talks to borrow about $17 billion through Goldman, Apollo and Blackstone to buy Nvidia chips, and it would be the first deal under Nvidia's $500 billion AI-financing program. Nvidia has preliminary agreements with Apollo, BlackRock, Blackstone, Brookfield, Goldman and KKR targeting more than $500B of outside capital for AI infrastructure.",
     "tickers": [
-      "NVDA"
+      "NVDA",
+      "ANT",
+      "GS",
+      "APO",
+      "BX"
     ],
     "companies": [
       "Nvidia",
@@ -4034,21 +4041,26 @@
       "Blackstone",
       "Brookfield",
       "Goldman",
-      "KKR"
+      "KKR",
+      "Anthropic"
     ],
     "industry": "Semiconductors",
     "event_type": "deal",
-    "key_number": ">$500B outside capital",
+    "key_number": "Anthropic is in early talks to borrow about $17B through Goldman, Apollo and Blackstone to buy Nvidia chips. It would be the first deal under the >$500B program",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-10-26",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-10-26-neoclouds",
       "2026-10-22-dc-debt-frozen",
       "2026-10-22-meta-q3",
-      "2026-10-26-nvda-backstops"
+      "2026-10-26-nvda-backstops",
+      "2026-12-17-ant-loan",
+      "2026-12-17-ant-loan-watch",
+      "2026-12-17-openai-burn",
+      "2026-12-02-ai-debt"
     ],
-    "connection_notes": "Preliminary LP agreements beside the backstops already extended to neoclouds."
+    "connection_notes": "Preliminary LP agreements beside the backstops already extended to neoclouds. Dec 17 digest. The program is still preliminary, and the Anthropic talks are not signed, so this stays developing. About $17 billion is the reported borrow, not a share price. The talks are the linked row. Goldman, Apollo and Blackstone were already among the named firms."
   },
   {
     "id": "2026-10-26-googl-ceg-nuclear",
@@ -14037,7 +14049,8 @@
       "2026-12-17-boe",
       "2026-12-16-rates",
       "2026-12-16-fed-path",
-      "2027-01-26-fomc"
+      "2027-01-26-fomc",
+      "2026-12-17-rates"
     ],
     "connection_notes": "Nov 20 digest. The 98% figure is a hike, and this note does not split 25 bp from 50 bp. The older 95% line stays in the text. Status stays upcoming. The meeting spans Dec 8-9. The date is the usual decision day. The odds row, the Bank of England hike, jobs, and CPI are linked. Prior key number: Decision typically Dec 9 around 2 PM; FedWatch about 80.7% for at least a 25 bp hike. Nov 6 digest. The earlier FedWatch figure stays in the summary. No new odds percentage was given on this line. Nov 9 digest. The meeting still spans Dec 8-9 and the row stays on the usual decision day. Prior key number: Dec 8-9 meeting; markets lean toward another hike if the data stay hot. Nov 10 digest. The meeting still spans Dec 8-9 and the row stays on the usual decision day. CPI, Goolsbee and PPI are linked. Prior odds stay in the summary. Prior key number: Dec 8-9; quarter-point hike odds better than 80%. Nov 11 digest. The 88% figure is from LSEG. Waller and October CPI are linked. The meeting still spans Dec 8-9 and the row stays on the decision day. Nov 12 digest. No new odds percentage was stated. The earlier about-88% figure stays in the summary. Jobs and the funding deadline are linked. Prior key number: Dec 8-9 decision on a 25 vs 50 bp hike; November jobs Dec 4; funding deadline Dec 11. Nov 13 digest. Prior key number: Dec 9 hike 100% priced; about 87% for 25 bp; 50 bp is the tail risk. Nov 17 digest. The new note states a 100% chance of a hike and does not restate the 25 bp split. That earlier split stays in the summary. Prior key number: Dec 9; futures price a 100% chance of a hike. Nov 18 digest. Nov 18 digest. The meeting is still ahead, so this stays upcoming. Nov 19 digest. Status stays upcoming. The earlier 100% wording stays in the older text. This note's odds are about 95% for 25 bp. Nov 23 digest. Nov 24 digest. Status stays upcoming. Nov 25 digest. Status stays upcoming. The 97% and the January 63% are the new FedWatch figures. Nov 30 digest. Status stays upcoming. The new odds are about 99% for 25bp. The earlier 97% line stays in the older text. Dec 1 digest. Status stays upcoming. The new pricing is fully priced for 25bp, plus the ING path. The earlier about-99% line stays in the older text. Dec 2 digest. Status stays upcoming. The new 50bp odds are about 10%, up from 4% a day earlier. The decision time is 2 PM Dec 9 and Powell's presser is 2:30 PM. Dec 3 digest. Status stays upcoming. No new odds percentage was stated beyond a fully expected quarter-point hike. The 2 PM decision and 2:30 PM press conference were already on this row. Dec 4 digest. Status stays upcoming. No new probability percentage was stated. The press conference is now described as Warsh's, at 2:30 PM, with a new dot plot. The earlier Powell wording stays in the older text. The Bloomberg survey is at least two more hikes over the next four months, not a dated third meeting. Dec 7 digest. Status stays upcoming. No new probability percentage was stated beyond futures fully pricing the 25 bp hike. This note does not restate a 2:30 PM clock time. The January lean and the 2027 guidance are new. The earlier near-certain wording stays in the older text. Dec 8 digest. Status stays upcoming. No new probability percentage was stated beyond a 25 bp hike being priced. The meeting-start day was already on this row. The new point is that, with the hike priced in, the dot plot and Warsh's 2027 guidance are what can move QQQ. Dec 9 digest. Status stays upcoming. The decision is still ahead at 2 PM. About 95% is this note's priced figure for the quarter-point hike. The earlier fully-priced wording stays in the older text. Two more quarter-point hikes next year is this note's investor expectation. Trump's comment is new. Dec 10 digest. The hike is in, so this is happened. 12-0 is the vote. 17 of 18 and the 4.6% median are the new projections. 4.1% is the September median in this note. No stock price was stated. Dec 14 digest. The hike was Wednesday, so this stays happened. Unanimous and at least another 50bp were already on this row as the 12-0 vote and the 17-of-18 projection. Warsh's inflation-too-high wording and the 10-year near 4.96% are new. No stock price was stated. PPI, retail sales and the other central banks are their own rows."
   },
@@ -16531,8 +16544,8 @@
     "date": "2026-11-10",
     "date_precision": "day",
     "status": "developing",
-    "title": "Nvidia probes cover Huang, Megaspeed, and China sales",
-    "summary": "The Dec 16 digest says Jensen Huang reportedly told the House Intelligence Committee, behind closed doors, about more affairs with foreign women, including one in Taiwan. Separately, the New York AG is probing what Nvidia's board knew, the WSJ via Reuters. Trump defended backing Huang, warning that pushing him too far could drive him to China. Polymarket puts his odds of leaving by end-2027 at 34%. The NY AG probe and the House Intelligence scrutiny are ongoing, and the market prices a real chance he leaves. It is a governance overhang on NVDA. The Dec 11 digest says SEC, DOJ, Commerce and state investigations continue, and lawmakers are angry after Thursday's classified session. Headline risk continues. The Dec 8 digest says VP Vance said Huang's testimony shows Congress must tighten export controls. AG Todd Blanche called Nvidia a good corporate citizen but confirmed an export investigation is ongoing. The Dec 7 digest says CBS reports the DOJ and FBI are investigating ex-Megaspeed exec Alice Huang under foreign-agent laws, separate from the export-control probe. AG Blanche said Sunday there is no evidence Huang or Nvidia committed a crime, but the investigations continue. The Dec 3 digest says the DOJ subpoenaed Nvidia as a witness, not a target, in the Megaspeed chip-smuggling probe. The allegations about a cut of China chip sales and a White House donation are on the linked Megaspeed row. They are allegations, not findings. The Nov 30 digest says S&P's 90-day CreditWatch review is open, alongside the congressional probe into Huang's ties to a suspected Chinese spy and Megaspeed chip diversion. A downgrade or damaging testimony would hit the whole AI complex. The Nov 25 digest says congressional, regulatory, and state investigations are open over Huang and Megaspeed chip diversion, plus a board probe into possible foreign intelligence efforts targeting Huang. Treasury is seeking answers on Nvidia's China sales. The note says that could bring fines, export limits, or leadership turmoil. The Nov 18 digest says Heidrick & Struggles is hired for the Nvidia CEO search and will weigh internal and external candidates. Colette Kress holds an all-hands today. Some staff reportedly want Huang back, and the board says no. The Nov 17 digest says the Wachtell Lipton probe into Huang continues, and the board is not considering bringing him back. Colette Kress holds an employee meeting Wednesday. Who becomes permanent CEO is the stock's biggest open question. Kress, the interim CEO, leads Tuesday's earnings call. The Nov 13 digest says Jensen Huang resigned as CEO and left the board Thursday, effective immediately, CFO Colette Kress is interim, and an outside firm is still searching for a successor. Who gets picked, an insider or an outsider, and any more probe findings could move the stock and the whole AI complex. The Nov 12 digest says the board is preparing to oust CEO Jensen Huang after reports of two extramarital affairs, one allegedly involving a suspected Chinese intelligence asset and one with an Nvidia exec. The board met Wednesday night. Bloomberg says an outside firm is searching for a successor, and Reuters names top engineer Ian Buck and the CFO as likely candidates. No decision has been announced, a decision could come any time, and it would reshape the Nov 17 earnings call. Nvidia's board hired ex-acting SDNY US Attorney Joon Kim and Wachtell Lipton for an independent probe of Jensen Huang's affair with Alice Huang, whom US intelligence reportedly believes spied for Beijing. She is tied to Megaspeed, an Nvidia customer accused of helping restricted Chinese firms get chips. Trump said the FBI is also looking into it but that he believes Huang didn't know, and House members want a closed-door briefing. Any finding or CEO change is a major stock risk into the Nov 17 earnings. Nvidia's board probe and a possible FBI look at Huang are still developing. Stephen Neal is now lead independent director. The note says any leadership change would be a major stock event.",
+    "title": "New York AG is probing what Nvidia's board knew; the other probes continue",
+    "summary": "The Dec 17 digest says New York AG Letitia James is investigating what Nvidia's board knew about Jensen Huang's affairs and the Megaspeed relationship, and wants communications with the White House and the Commerce, Justice and State departments back to 2023. It is the second state probe after California's subpoena. NVDA closed $123.28 Wednesday, up 3.4%, after a new 52-week low of $118.25, about 48% below its October record. Lutnick testifies today, and the New York and California probes, House Intelligence scrutiny, and SEC and DOJ questions continue. A management change or penalties remain a real risk. The Dec 16 digest says Jensen Huang reportedly told the House Intelligence Committee, behind closed doors, about more affairs with foreign women, including one in Taiwan. Separately, the New York AG is probing what Nvidia's board knew, the WSJ via Reuters. Trump defended backing Huang, warning that pushing him too far could drive him to China. Polymarket puts his odds of leaving by end-2027 at 34%. The NY AG probe and the House Intelligence scrutiny are ongoing, and the market prices a real chance he leaves. It is a governance overhang on NVDA. The Dec 11 digest says SEC, DOJ, Commerce and state investigations continue, and lawmakers are angry after Thursday's classified session. Headline risk continues. The Dec 8 digest says VP Vance said Huang's testimony shows Congress must tighten export controls. AG Todd Blanche called Nvidia a good corporate citizen but confirmed an export investigation is ongoing. The Dec 7 digest says CBS reports the DOJ and FBI are investigating ex-Megaspeed exec Alice Huang under foreign-agent laws, separate from the export-control probe. AG Blanche said Sunday there is no evidence Huang or Nvidia committed a crime, but the investigations continue. The Dec 3 digest says the DOJ subpoenaed Nvidia as a witness, not a target, in the Megaspeed chip-smuggling probe. The allegations about a cut of China chip sales and a White House donation are on the linked Megaspeed row. They are allegations, not findings. The Nov 30 digest says S&P's 90-day CreditWatch review is open, alongside the congressional probe into Huang's ties to a suspected Chinese spy and Megaspeed chip diversion. A downgrade or damaging testimony would hit the whole AI complex. The Nov 25 digest says congressional, regulatory, and state investigations are open over Huang and Megaspeed chip diversion, plus a board probe into possible foreign intelligence efforts targeting Huang. Treasury is seeking answers on Nvidia's China sales. The note says that could bring fines, export limits, or leadership turmoil. The Nov 18 digest says Heidrick & Struggles is hired for the Nvidia CEO search and will weigh internal and external candidates. Colette Kress holds an all-hands today. Some staff reportedly want Huang back, and the board says no. The Nov 17 digest says the Wachtell Lipton probe into Huang continues, and the board is not considering bringing him back. Colette Kress holds an employee meeting Wednesday. Who becomes permanent CEO is the stock's biggest open question. Kress, the interim CEO, leads Tuesday's earnings call. The Nov 13 digest says Jensen Huang resigned as CEO and left the board Thursday, effective immediately, CFO Colette Kress is interim, and an outside firm is still searching for a successor. Who gets picked, an insider or an outsider, and any more probe findings could move the stock and the whole AI complex. The Nov 12 digest says the board is preparing to oust CEO Jensen Huang after reports of two extramarital affairs, one allegedly involving a suspected Chinese intelligence asset and one with an Nvidia exec. The board met Wednesday night. Bloomberg says an outside firm is searching for a successor, and Reuters names top engineer Ian Buck and the CFO as likely candidates. No decision has been announced, a decision could come any time, and it would reshape the Nov 17 earnings call. Nvidia's board hired ex-acting SDNY US Attorney Joon Kim and Wachtell Lipton for an independent probe of Jensen Huang's affair with Alice Huang, whom US intelligence reportedly believes spied for Beijing. She is tied to Megaspeed, an Nvidia customer accused of helping restricted Chinese firms get chips. Trump said the FBI is also looking into it but that he believes Huang didn't know, and House members want a closed-door briefing. Any finding or CEO change is a major stock risk into the Nov 17 earnings. Nvidia's board probe and a possible FBI look at Huang are still developing. Stephen Neal is now lead independent director. The note says any leadership change would be a major stock event.",
     "tickers": [
       "NVDA"
     ],
@@ -16558,14 +16571,18 @@
       "Trump",
       "WSJ",
       "Reuters",
-      "House Intelligence"
+      "House Intelligence",
+      "Letitia James",
+      "White House",
+      "Justice Department",
+      "State Department"
     ],
     "industry": "Semiconductors",
     "event_type": "other",
-    "key_number": "Huang told House Intelligence, behind closed doors, about more affairs with foreign women, including one in Taiwan. NY AG is probing what the board knew. Trump defended backing him. Polymarket: 34% odds he leaves by end-2027. The probes are ongoing",
+    "key_number": "New York AG Letitia James is investigating what the board knew about Huang's affairs and Megaspeed, and wants communications with the White House and Commerce, Justice and State back to 2023. Second state probe after California's subpoena. Wednesday close $123.28, +3.4%, after a 52-week low of $118.25, about 48% below the October record. A management change or penalties remain a real risk",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-11-09-nvda-close",
       "2026-11-10-nvda-trump-probe",
@@ -16598,9 +16615,13 @@
       "2026-12-10-nvda",
       "2026-12-16-nvda-eu",
       "2026-12-15-nvda-china",
-      "2026-12-15-trump-xi"
+      "2026-12-15-trump-xi",
+      "2026-11-19-nvda-ca-subpoena",
+      "2026-12-16-close",
+      "2026-12-15-nvda-exports",
+      "2026-12-16-china-chips"
     ],
-    "connection_notes": "Still developing. Trump's comments, the San Jose class action, Monday's close and the Nov 17 report are linked. Prior key number: Stephen Neal is lead independent director. Nov 11 digest. Still developing. Tuesday's drop, the premarket bounce and the Nov 17 report are linked. No new share price is on this row. Nov 12 digest. This stays the open succession, which the note lists as still in the works. Thursday's premarket drop is the linked tape. The earlier Joon Kim and Wachtell hire stays in the summary. The resignation happened, and the search is still open, so this stays developing. Thursday's close is the linked happened item. Prior key number: Outside successor search underway; Ian Buck and the CFO named as likely candidates; no decision announced. Nov 13 digest. Prior key number: Kress interim; outside CEO search still open after Huang resigned. Nov 17 digest. Still developing. The row stays on Nov 10, where this search was logged. Wednesday's employee meeting is Nov 18. Prior key number: Wachtell probe continues; board is not bringing Huang back; Kress employee meeting Wednesday; permanent CEO still open. Nov 18 digest. Nov 18 digest. The search is still open, so this stays developing. The row stays on Nov 10, where the search was logged. Nov 25 digest. The probes are still open, so this stays developing. The earlier CEO-search text stays in the older summary. Nov 30 digest. The probe is still open, so this stays developing. The Nov 25 CreditWatch action is the linked happened item. Dec 3 digest. The probe is still open, so this stays developing. The subpoena details live on the Megaspeed row. Dec 7 digest. The investigations are still open, so this stays developing. The foreign-agent probe is described as separate from the export-control probe. The digest says Huang or Nvidia, and does not give Blanche a first name. Sunday is Dec 6. The earlier affair and subpoena text stays in the older summary. Dec 8 digest. The investigation is still open, so this stays developing. The new Blanche line is that Nvidia is a good corporate citizen and that an export investigation is ongoing. The earlier Sunday line, that there is no evidence Huang or Nvidia committed a crime, stays in the older text. Tuesday's comment row and Thursday's testimony are linked. Dec 11 digest. The investigations are still open, so this stays developing. The SEC, DOJ, Commerce and state probes were already disclosed in the 10-Q. The new point is that lawmakers are angry after Thursday's classified session. That session is the linked row. Thursday's drop is the linked tape. Dec 16 digest. The NY AG probe and the House Intelligence scrutiny are still open, so this stays developing. 34% is Polymarket's odds of leaving by end-2027, not a stock move. End-2027 is not a day. The closed-door account is new. The earlier investigations stay in the older text."
+    "connection_notes": "Still developing. Trump's comments, the San Jose class action, Monday's close and the Nov 17 report are linked. Prior key number: Stephen Neal is lead independent director. Nov 11 digest. Still developing. Tuesday's drop, the premarket bounce and the Nov 17 report are linked. No new share price is on this row. Nov 12 digest. This stays the open succession, which the note lists as still in the works. Thursday's premarket drop is the linked tape. The earlier Joon Kim and Wachtell hire stays in the summary. The resignation happened, and the search is still open, so this stays developing. Thursday's close is the linked happened item. Prior key number: Outside successor search underway; Ian Buck and the CFO named as likely candidates; no decision announced. Nov 13 digest. Prior key number: Kress interim; outside CEO search still open after Huang resigned. Nov 17 digest. Still developing. The row stays on Nov 10, where this search was logged. Wednesday's employee meeting is Nov 18. Prior key number: Wachtell probe continues; board is not bringing Huang back; Kress employee meeting Wednesday; permanent CEO still open. Nov 18 digest. Nov 18 digest. The search is still open, so this stays developing. The row stays on Nov 10, where the search was logged. Nov 25 digest. The probes are still open, so this stays developing. The earlier CEO-search text stays in the older summary. Nov 30 digest. The probe is still open, so this stays developing. The Nov 25 CreditWatch action is the linked happened item. Dec 3 digest. The probe is still open, so this stays developing. The subpoena details live on the Megaspeed row. Dec 7 digest. The investigations are still open, so this stays developing. The foreign-agent probe is described as separate from the export-control probe. The digest says Huang or Nvidia, and does not give Blanche a first name. Sunday is Dec 6. The earlier affair and subpoena text stays in the older summary. Dec 8 digest. The investigation is still open, so this stays developing. The new Blanche line is that Nvidia is a good corporate citizen and that an export investigation is ongoing. The earlier Sunday line, that there is no evidence Huang or Nvidia committed a crime, stays in the older text. Tuesday's comment row and Thursday's testimony are linked. Dec 11 digest. The investigations are still open, so this stays developing. The SEC, DOJ, Commerce and state probes were already disclosed in the 10-Q. The new point is that lawmakers are angry after Thursday's classified session. That session is the linked row. Thursday's drop is the linked tape. Dec 16 digest. The NY AG probe and the House Intelligence scrutiny are still open, so this stays developing. 34% is Polymarket's odds of leaving by end-2027, not a stock move. End-2027 is not a day. The closed-door account is new. The earlier investigations stay in the older text. Dec 17 digest. The probes are still open, so this stays developing. $123.28 and +3.4% are Wednesday's close, and $118.25 is the 52-week low, so they are not stored as this row's price or move. The row stays on Nov 10. About 48% is versus the October record. California's subpoena is the linked row. Lutnick's hearing is today and stays on its own row."
   },
   {
     "id": "2026-11-10-tariffs-rollback",
@@ -20511,9 +20532,9 @@
     "id": "2027-01-us-china-truce",
     "date": "2027-01-10",
     "date_precision": "day",
-    "status": "developing",
-    "title": "US-China trade truce expires Jan 10 unless it is extended",
-    "summary": "The Dec 16 digest says USTR Greer says the US-China truce, which expires Jan 10, will likely be extended, though he prefers shorter extensions, which means more headline volatility. China's foreign ministry says \"stay tuned.\" Beijing is threatening retaliation over chip and chipmaking-equipment bills attached to the NDAA, which Congress wants passed before its Dec 18 recess. The Dec 15 digest says an extension of the US-China trade truce past its Jan 10 expiry is expected but not done. Tonight's Trump-Xi dinner could bring details on tariffs, rare earths and chips. The truce expires Sunday, Jan 10, unless it is extended. It moves Nvidia, AMD, Apple, Alibaba and Baidu. The Dec 14 digest says an extension of the US-China trade truce, which expires Jan 10, is expected. Trump already said Dec 10 that the truce will be extended. Details on tariffs, rare earths and chips may come after Tuesday's Trump-Xi dinner. The note says that moves Nvidia, AMD, Apple and the China ADRs, including Alibaba and Baidu. The Dec 2 digest restates that the US-China truce expires Jan 10, in the same note as the Section 301 overcapacity tariffs. The Nov 23 digest says extending the China truce past Jan 10 depends on rare-earth deliveries. The Nov 20 digest says the two sides agreed to draft a Board of Trade action plan, a 30-for-30 tariff framework, and there is no truce extension yet ahead of Jan 10. The Nov 19 digest says the trade truce still expires Jan 10 and no extension was announced. The Shenzhen talks centered on a Board of Trade 30-for-30 tariff framework covering about $30 billion of imports each way. Xi is expected in Florida for the G20 in December. The Nov 18 digest says the US-China truce expires in January, and an extension plus a rare-earths deal are on the table at the Shenzhen meetings Thursday. Trump wants a truce beyond January. The US-China trade truce expires in January. Soybean growers are pushing to drop the remaining 10% China tariff. The note says to watch for an extension at APEC. It names soybeans, Boeing and retail importers.",
+    "status": "upcoming",
+    "title": "US-China trade truce expires Jan 10",
+    "summary": "The Dec 17 digest says the US-China trade truce expires Sunday, Jan 10. Trump told Reuters he is open to AI safeguards if China agrees. China says he is open to more chip exports, and there is no official US change. The Dec 16 digest says USTR Greer says the US-China truce, which expires Jan 10, will likely be extended, though he prefers shorter extensions, which means more headline volatility. China's foreign ministry says \"stay tuned.\" Beijing is threatening retaliation over chip and chipmaking-equipment bills attached to the NDAA, which Congress wants passed before its Dec 18 recess. The Dec 15 digest says an extension of the US-China trade truce past its Jan 10 expiry is expected but not done. Tonight's Trump-Xi dinner could bring details on tariffs, rare earths and chips. The truce expires Sunday, Jan 10, unless it is extended. It moves Nvidia, AMD, Apple, Alibaba and Baidu. The Dec 14 digest says an extension of the US-China trade truce, which expires Jan 10, is expected. Trump already said Dec 10 that the truce will be extended. Details on tariffs, rare earths and chips may come after Tuesday's Trump-Xi dinner. The note says that moves Nvidia, AMD, Apple and the China ADRs, including Alibaba and Baidu. The Dec 2 digest restates that the US-China truce expires Jan 10, in the same note as the Section 301 overcapacity tariffs. The Nov 23 digest says extending the China truce past Jan 10 depends on rare-earth deliveries. The Nov 20 digest says the two sides agreed to draft a Board of Trade action plan, a 30-for-30 tariff framework, and there is no truce extension yet ahead of Jan 10. The Nov 19 digest says the trade truce still expires Jan 10 and no extension was announced. The Shenzhen talks centered on a Board of Trade 30-for-30 tariff framework covering about $30 billion of imports each way. Xi is expected in Florida for the G20 in December. The Nov 18 digest says the US-China truce expires in January, and an extension plus a rare-earths deal are on the table at the Shenzhen meetings Thursday. Trump wants a truce beyond January. The US-China trade truce expires in January. Soybean growers are pushing to drop the remaining 10% China tariff. The note says to watch for an extension at APEC. It names soybeans, Boeing and retail importers.",
     "tickers": [
       "BA",
       "NVDA",
@@ -20533,14 +20554,15 @@
       "Baidu",
       "Greer",
       "USTR",
-      "China's foreign ministry"
+      "China's foreign ministry",
+      "Reuters"
     ],
     "industry": "Geopolitics",
     "event_type": "geopolitics",
-    "key_number": "Expires Jan 10. Greer says an extension is likely but prefers shorter extensions, which means more headline volatility. China's foreign ministry says \"stay tuned.\"",
+    "key_number": "Expires Sunday, Jan 10. Trump told Reuters he is open to AI safeguards if China agrees. China says he is open to more chip exports. There is no official US change",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-11-19-trump-xi-putin",
       "2026-11-17-china-chip-licenses",
@@ -20554,9 +20576,10 @@
       "2026-12-15-nvda-china",
       "2026-12-15-nvda-exports",
       "2026-12-17-lutnick",
-      "2026-12-18-ndaa"
+      "2026-12-18-ndaa",
+      "2026-12-16-china-chips"
     ],
-    "connection_notes": "Nov 20 digest. The Jan 10 date has not moved, so this stays upcoming. The Shenzhen declaration is the linked happened item. January is a month, not a day, so the date is the first of the month and the precision is month. The reported Nov 19 summit is the linked item. Status stays developing. Prior key number: Truce expires in January; growers want the remaining 10% China tariff dropped. Nov 18 digest. Nov 18 digest. January is still a month, so the precision stays month and the status stays developing. Nov 19 digest. The expiry is now a day, Jan 10, so this is upcoming on that day. The earlier January-month wording stays in the older text. Nov 23 digest. Dec 2 digest. Status stays upcoming. The Jan 10 date has not moved. Dec 14 digest. The extension is expected and not done, so this is developing. The Jan 10 expiry has not moved. Trump's Dec 10 comment is new. The dinner is its own row. Dec 15 digest. The extension is still expected and not done, so this stays developing. The Jan 10 date has not moved. Sunday is the weekday in this note. Tonight's dinner, the China chip halt and Lutnick's hearing are the linked rows. Dec 16 digest. The extension is likely and not done, so this stays developing. The Jan 10 date has not moved. Shorter extensions and more headline volatility are new. Beijing's retaliation threat and Friday's NDAA target are the linked rows."
+    "connection_notes": "Nov 20 digest. The Jan 10 date has not moved, so this stays upcoming. The Shenzhen declaration is the linked happened item. January is a month, not a day, so the date is the first of the month and the precision is month. The reported Nov 19 summit is the linked item. Status stays developing. Prior key number: Truce expires in January; growers want the remaining 10% China tariff dropped. Nov 18 digest. Nov 18 digest. January is still a month, so the precision stays month and the status stays developing. Nov 19 digest. The expiry is now a day, Jan 10, so this is upcoming on that day. The earlier January-month wording stays in the older text. Nov 23 digest. Dec 2 digest. Status stays upcoming. The Jan 10 date has not moved. Dec 14 digest. The extension is expected and not done, so this is developing. The Jan 10 expiry has not moved. Trump's Dec 10 comment is new. The dinner is its own row. Dec 15 digest. The extension is still expected and not done, so this stays developing. The Jan 10 date has not moved. Sunday is the weekday in this note. Tonight's dinner, the China chip halt and Lutnick's hearing are the linked rows. Dec 16 digest. The extension is likely and not done, so this stays developing. The Jan 10 date has not moved. Shorter extensions and more headline volatility are new. Beijing's retaliation threat and Friday's NDAA target are the linked rows. Dec 17 digest. The expiry has not arrived, so this is upcoming. The extension is still not done, and that open question stays on the linked export row. Jan 10 has not moved. The China statement that drove Wednesday's rally is the linked row."
   },
   {
     "id": "2026-11-16-pltr-nhs",
@@ -24354,7 +24377,7 @@
     "date_precision": "day",
     "status": "happened",
     "title": "California attorney general subpoenas Nvidia",
-    "summary": "The California attorney general subpoenaed Nvidia last Thursday. The digest does not state the subpoena's demands.",
+    "summary": "The Dec 17 digest calls California's subpoena the first state probe. New York's investigation is the second. The California attorney general subpoenaed Nvidia last Thursday. The digest does not state the subpoena's demands.",
     "tickers": [
       "NVDA"
     ],
@@ -24364,16 +24387,18 @@
     ],
     "industry": "Policy",
     "event_type": "policy",
-    "key_number": "California AG subpoenaed Nvidia on Thursday",
+    "key_number": "California AG subpoenaed Nvidia. The Dec 17 digest calls it the first state probe. New York's is the second",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-11-23",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-11-20-nvda",
       "2026-11-22-bessent-nvda",
-      "2026-10-28-chip-export-rules"
+      "2026-10-28-chip-export-rules",
+      "2026-11-10-nvda-probe",
+      "2026-12-17-lutnick"
     ],
-    "connection_notes": "Thursday was Nov 19. No further subpoena detail was stated."
+    "connection_notes": "Thursday was Nov 19. No further subpoena detail was stated. Dec 17 digest. The subpoena already happened, so this stays happened. New York's probe is the linked row. No new subpoena demand was stated."
   },
   {
     "id": "2026-11-22-bessent-nvda",
@@ -26421,7 +26446,8 @@
       "2026-12-10-avgo",
       "2026-12-11-close",
       "2026-12-14-movers",
-      "2026-12-16-chips"
+      "2026-12-16-chips",
+      "2026-12-16-avgo-orcl"
     ],
     "connection_notes": "Status stays upcoming. No consensus figure was stated. Nov 30 digest. Status stays upcoming. The report is now described as confirmed. No new consensus figure was stated. The 5:00 PM call time stays in the older text. Dec 1 digest. Status stays upcoming. No new consensus figure was stated. Dec 2 digest. Status stays upcoming. The EPS and revenue estimates are new. Adobe's clock time is on its own row. Dec 3 digest. Status stays upcoming. The 5 PM call was already on this row. The TPU framing and the unsigned Meta lease are new. Dec 4 digest. Status stays upcoming. The about $34.9 billion revenue figure was already on this row. No new EPS figure was stated. The 5 PM call was already on this row. Dec 7 digest. Status stays upcoming. The new revenue figure is $34.89 billion. The earlier about $34.9 billion stays in the older text. EPS of $3.83 was already on this row. The 5 PM call time was not restated. Dec 8 digest. Status stays upcoming. EPS of $3.83 was already on this row. This note says $34.9 billion of revenue. The earlier $34.89 billion figure stays in the older text. Adobe is the linked same-day report. Dec 9 digest. Status stays upcoming. The report is still after the close. $309.92 and -0.7% are premarket, not the earnings reaction. The company guide of about $34.8 billion, including about $21.7 billion of AI chip revenue, is new. Street consensus of about $3.83 EPS on $34.89 billion was already on this row. The coming-up line's $34.9 billion is that revenue figure rounded. Dec 10 digest. The report is in, so this is happened. $324.75 and +2.65% are Thursday premarket. $490 and $500 are price targets, not trade prints. The Asia stock moves differ, so they are not this row's move. Wednesday's premarket $309.92, down 0.7%, stays in the older text. Dec 14 digest. The report was last Wednesday, so this stays happened. $35.4 billion is this note's round of the $35.44 billion already on this row. Almost 9% is Friday's move, not Thursday's premarket, so move_pct stays 2.65."
   },
@@ -27318,23 +27344,25 @@
     "date": "2026-12-17",
     "date_precision": "day",
     "status": "upcoming",
-    "title": "Micron fiscal Q1 after the close Thursday; EPS around $38.29 expected",
-    "summary": "The Dec 16 digest says Micron reports FQ1 after the close Thursday, Dec 17, with consensus EPS about $38.3. MU is about 4% of QQQ and the bellwether for AI memory demand. The Dec 15 digest says Micron reports fiscal Q1 after the close Thursday, Dec 17, with EPS around $38.29 expected. It is the read on AI memory demand that moves chips and QQQ. The Dec 14 digest says Micron reports fiscal Q1 after the close Thursday, with about $61.8 billion of revenue expected. It calls the report a direct read on AI memory demand that moves semis and QQQ. The Dec 11 digest says Micron reports fiscal Q1 after the close Thursday, Dec 17, guided to about $61.5 billion of revenue. Micron said it is first to ship qualified automotive LPDDR6 samples, with about 80% more bandwidth than LPDDR5X, ahead of that report. Thursday, Micron fell 4.0% to $709.77. Premarket Friday, MU is $729.22, up 2.7%. The Dec 10 digest says Micron reports fiscal Q1 after the close Thursday, Dec 17, guided at about $61.5 billion of revenue. It tests whether memory prices are peaking after Wednesday's buyback jump. The Dec 9 digest says Micron reports fiscal Q1 after the close Thursday, Dec 17, guided at about $61.5 billion of revenue. The note says it tests whether memory prices are peaking. The Dec 8 digest says Micron reports fiscal Q1 after the close Thursday, Dec 17, guided at $61.5 billion plus or minus $1.5 billion of revenue, with consensus EPS of about $38.26. The note says it tests the memory-peak call. The ECB decision is the same day. The Dec 7 digest says Micron reports fiscal Q1 after the close Thursday, Dec 17. It calls the report a test of Bernstein's view that memory prices may peak and soften next year. The Dec 4 digest says Micron reports Thursday, Dec 17, a read on AI memory prices. Lutnick's sworn Senate Banking interview is the same day. No new earnings estimate was stated. The Dec 3 digest says Micron reports after the close on Thursday, Dec 17, a read on AI memory prices. The same morning Goldman upgraded the stock to Buy, and AMD's CTO said memory prices will rise in 2027. Lutnick's private Senate Banking interview is the same day. The Dec 2 digest says Micron reports fiscal Q1 after the close on Thursday, Dec 17. Estimates are EPS of about $38.25 and revenue of about $61.8 billion. The note calls it a memory and AI demand read. The Dec 1 digest restates Micron earnings on Thursday, Dec 17, as a listed date, and calls it an AI memory pricing read for MU and SNDK. Micron earnings are listed for Thursday, Dec 17. The note calls it an AI memory pricing read for Micron and SanDisk.",
+    "title": "Micron fiscal Q1 after the close; EPS about $38.3 on about $62B",
+    "summary": "The Dec 17 digest says Micron reports after the close, with the call at 4:30 PM. Consensus EPS is about $38.3 on about $62 billion of revenue, and options imply about an 8% move. It is the read on AI memory demand and about 4% of QQQ. Wednesday's rise to $801.79 and Apple's $8.5 billion Virginia memory deal are the linked row. The Dec 16 digest says Micron reports FQ1 after the close Thursday, Dec 17, with consensus EPS about $38.3. MU is about 4% of QQQ and the bellwether for AI memory demand. The Dec 15 digest says Micron reports fiscal Q1 after the close Thursday, Dec 17, with EPS around $38.29 expected. It is the read on AI memory demand that moves chips and QQQ. The Dec 14 digest says Micron reports fiscal Q1 after the close Thursday, with about $61.8 billion of revenue expected. It calls the report a direct read on AI memory demand that moves semis and QQQ. The Dec 11 digest says Micron reports fiscal Q1 after the close Thursday, Dec 17, guided to about $61.5 billion of revenue. Micron said it is first to ship qualified automotive LPDDR6 samples, with about 80% more bandwidth than LPDDR5X, ahead of that report. Thursday, Micron fell 4.0% to $709.77. Premarket Friday, MU is $729.22, up 2.7%. The Dec 10 digest says Micron reports fiscal Q1 after the close Thursday, Dec 17, guided at about $61.5 billion of revenue. It tests whether memory prices are peaking after Wednesday's buyback jump. The Dec 9 digest says Micron reports fiscal Q1 after the close Thursday, Dec 17, guided at about $61.5 billion of revenue. The note says it tests whether memory prices are peaking. The Dec 8 digest says Micron reports fiscal Q1 after the close Thursday, Dec 17, guided at $61.5 billion plus or minus $1.5 billion of revenue, with consensus EPS of about $38.26. The note says it tests the memory-peak call. The ECB decision is the same day. The Dec 7 digest says Micron reports fiscal Q1 after the close Thursday, Dec 17. It calls the report a test of Bernstein's view that memory prices may peak and soften next year. The Dec 4 digest says Micron reports Thursday, Dec 17, a read on AI memory prices. Lutnick's sworn Senate Banking interview is the same day. No new earnings estimate was stated. The Dec 3 digest says Micron reports after the close on Thursday, Dec 17, a read on AI memory prices. The same morning Goldman upgraded the stock to Buy, and AMD's CTO said memory prices will rise in 2027. Lutnick's private Senate Banking interview is the same day. The Dec 2 digest says Micron reports fiscal Q1 after the close on Thursday, Dec 17. Estimates are EPS of about $38.25 and revenue of about $61.8 billion. The note calls it a memory and AI demand read. The Dec 1 digest restates Micron earnings on Thursday, Dec 17, as a listed date, and calls it an AI memory pricing read for MU and SNDK. Micron earnings are listed for Thursday, Dec 17. The note calls it an AI memory pricing read for Micron and SanDisk.",
     "tickers": [
       "MU",
       "SNDK",
-      "QQQ"
+      "QQQ",
+      "AAPL"
     ],
     "companies": [
       "Micron",
-      "SanDisk"
+      "SanDisk",
+      "Apple"
     ],
     "industry": "Semiconductors",
     "event_type": "earnings",
-    "key_number": "MU FQ1 after the close Thursday, Dec 17. Consensus EPS about $38.3. About 4% of QQQ. The bellwether for AI memory demand",
+    "key_number": "After the close Thursday, call at 4:30 PM. Consensus EPS about $38.3 on about $62B revenue. Options imply about an 8% move. About 4% of QQQ. The read on AI memory demand",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-11-30-asia-chips",
       "2026-11-30-ai-premarket",
@@ -27358,9 +27386,13 @@
       "2026-12-17-claims",
       "2026-12-15-movers",
       "2026-12-16-chips",
-      "2026-12-16-futures"
+      "2026-12-16-futures",
+      "2026-12-16-mu-apple",
+      "2026-12-17-futures",
+      "2026-12-16-close",
+      "2026-12-17-samsung-texas"
     ],
-    "connection_notes": "Status stays upcoming. The note calls Dec 17 a listed date. No consensus figure was stated. Dec 1 digest. Status stays upcoming. No consensus figure was stated. Dec 2 digest. Status stays upcoming. The EPS and revenue estimates are new. Dec 3 digest. Status stays upcoming. No new earnings estimate was stated. The Goldman upgrade and the AMD comment are their own rows. Dec 4 digest. Status stays upcoming. No new EPS or revenue estimate was stated. The earlier estimates stay in the older text. Thursday's 5.8% rise is the linked tape, not this report. Dec 7 digest. Status stays upcoming. No new EPS or revenue estimate was stated. The earlier estimates stay in the older text. Bernstein's cut is the linked Monday row. Dec 8 digest. Status stays upcoming. The $61.5 billion plus or minus $1.5 billion is the guide in this note. The earlier consensus revenue of about $61.8 billion and EPS of about $38.25 stay in the older text. The new consensus EPS is about $38.26. Bernstein's Monday cut is the linked peak call. The ECB decision is its own row. Dec 9 digest. Status stays upcoming. This note says about $61.5 billion of revenue and does not restate the plus or minus $1.5 billion or the consensus EPS. Those stay in the older text. MiniMax's SSD-memory software and Bernstein's peak call are linked. Dec 10 digest. Status stays upcoming. About $61.5 billion was already on this row. Wednesday's jump is the linked buyback row, not this report. Dec 11 digest. Status stays upcoming. About $61.5 billion was already on this row. The LPDDR6 samples and the about 80% bandwidth comparison versus LPDDR5X are new. $709.77 and -4.0% are Thursday's close. $729.22 and +2.7% are Friday premarket, so they are not stored as this report's move. The chips tape is the linked row. The Texas PUC meeting is the same day and stays on the audit row. Dec 14 digest. Status stays upcoming. About $61.8 billion was an earlier consensus figure and is this note's expected revenue. The later guide of about $61.5 billion stays in the older text. No new EPS figure was stated. Dec 15 digest. Status stays upcoming. EPS around $38.29 is the consensus in this note. The earlier about $38.26 and about $38.25 stay in the older text. About $61.8 billion of revenue stays in the older text. This note does not restate revenue. Tuesday's premarket price is the linked movers row, not this report. Dec 16 digest. Status stays upcoming. About $38.3 is the consensus in this note. The earlier around $38.29 stays in the older text. About 4% of QQQ is the weight, not a stock move. This note does not restate revenue. Wednesday's premarket is the linked chips row, not this report."
+    "connection_notes": "Status stays upcoming. The note calls Dec 17 a listed date. No consensus figure was stated. Dec 1 digest. Status stays upcoming. No consensus figure was stated. Dec 2 digest. Status stays upcoming. The EPS and revenue estimates are new. Dec 3 digest. Status stays upcoming. No new earnings estimate was stated. The Goldman upgrade and the AMD comment are their own rows. Dec 4 digest. Status stays upcoming. No new EPS or revenue estimate was stated. The earlier estimates stay in the older text. Thursday's 5.8% rise is the linked tape, not this report. Dec 7 digest. Status stays upcoming. No new EPS or revenue estimate was stated. The earlier estimates stay in the older text. Bernstein's cut is the linked Monday row. Dec 8 digest. Status stays upcoming. The $61.5 billion plus or minus $1.5 billion is the guide in this note. The earlier consensus revenue of about $61.8 billion and EPS of about $38.25 stay in the older text. The new consensus EPS is about $38.26. Bernstein's Monday cut is the linked peak call. The ECB decision is its own row. Dec 9 digest. Status stays upcoming. This note says about $61.5 billion of revenue and does not restate the plus or minus $1.5 billion or the consensus EPS. Those stay in the older text. MiniMax's SSD-memory software and Bernstein's peak call are linked. Dec 10 digest. Status stays upcoming. About $61.5 billion was already on this row. Wednesday's jump is the linked buyback row, not this report. Dec 11 digest. Status stays upcoming. About $61.5 billion was already on this row. The LPDDR6 samples and the about 80% bandwidth comparison versus LPDDR5X are new. $709.77 and -4.0% are Thursday's close. $729.22 and +2.7% are Friday premarket, so they are not stored as this report's move. The chips tape is the linked row. The Texas PUC meeting is the same day and stays on the audit row. Dec 14 digest. Status stays upcoming. About $61.8 billion was an earlier consensus figure and is this note's expected revenue. The later guide of about $61.5 billion stays in the older text. No new EPS figure was stated. Dec 15 digest. Status stays upcoming. EPS around $38.29 is the consensus in this note. The earlier about $38.26 and about $38.25 stay in the older text. About $61.8 billion of revenue stays in the older text. This note does not restate revenue. Tuesday's premarket price is the linked movers row, not this report. Dec 16 digest. Status stays upcoming. About $38.3 is the consensus in this note. The earlier around $38.29 stays in the older text. About 4% of QQQ is the weight, not a stock move. This note does not restate revenue. Wednesday's premarket is the linked chips row, not this report. Dec 17 digest. Status stays upcoming. The report has not come out. About $38.3 was already the consensus EPS. About $62 billion is this note's revenue figure. The earlier revenue figures stay in the older text. About 8% is the options-implied move, not a stock move. 4:30 PM is the call. About 4% of QQQ was already the weight. $801.79 and +7.9% are Wednesday's close, on the linked Apple-deal row, so they are not stored here."
   },
   {
     "id": "2026-12-01-futures",
@@ -28094,7 +28126,7 @@
     "date_precision": "day",
     "status": "upcoming",
     "title": "Nasdaq-100 changes take effect Monday, Dec 21",
-    "summary": "The Dec 16 digest says the Nasdaq-100 changes take effect before the open Monday, Dec 21. Anthropic, GM, Hilton, Kimberly-Clark and Medline are in. Alnylam, CoreWeave, DexCom, Microchip and Old Dominion are out. Expect index-flow volume into Friday's close. The Dec 15 digest says the Nasdaq-100 changes take effect Monday, Dec 21, with Anthropic in and CoreWeave out. Index funds rebalance at Friday's close. That means forced buying for ANT and forced selling for CRWV and MCHP. The Dec 14 digest says the Nasdaq-100 changes take effect before the open Monday, Dec 21. Anthropic, GM, Hilton, Kimberly-Clark and Medline join. CoreWeave, Microchip, Alnylam, DexCom and Old Dominion leave. Index funds rebalance at the Dec 18 close. The Dec 11 digest says Anthropic joins the Nasdaq-100 before the open Monday, Dec 21, with the annual reconstitution effective the same day. The Dec 10 digest says Anthropic joins the Nasdaq-100 before the open Monday, Dec 21. The Dec 9 digest says Nasdaq-100 changes take effect before the open Monday, Dec 21, including Anthropic joining, which forces index buying. The Dec 8 digest says Nasdaq-100 changes take effect before the open Monday, Dec 21, including Anthropic's entry. That join means forced index buying. The Dec 4 digest says Anthropic joins the Nasdaq-100 before the open on Monday, Dec 21, under fast-entry rules. Nasdaq said so Thursday night. The annual reconstitution takes effect the same day and QQQ rebalances. That means billions in forced buying and some selling of other members to make room. ANT closed Thursday at a record $121.04, up 8.3%, well above its $83 IPO price. The Dec 3 digest says Nasdaq-100 changes take effect Monday, Dec 21, with QQQ rebalancing. Nasdaq-100 changes take effect Monday, Dec 21. The note flags QQQ rebalance flows. The announcement is after the close on Dec 11. Anthropic is seen as a lock to be added, CoreWeave is at risk of removal, Nebius is expected to stay, and SK hynix ADR eligibility is unclear.",
+    "summary": "The Dec 17 digest says the Nasdaq-100 changes take effect Monday, Dec 21: Anthropic in, CoreWeave out. The Dec 16 digest says the Nasdaq-100 changes take effect before the open Monday, Dec 21. Anthropic, GM, Hilton, Kimberly-Clark and Medline are in. Alnylam, CoreWeave, DexCom, Microchip and Old Dominion are out. Expect index-flow volume into Friday's close. The Dec 15 digest says the Nasdaq-100 changes take effect Monday, Dec 21, with Anthropic in and CoreWeave out. Index funds rebalance at Friday's close. That means forced buying for ANT and forced selling for CRWV and MCHP. The Dec 14 digest says the Nasdaq-100 changes take effect before the open Monday, Dec 21. Anthropic, GM, Hilton, Kimberly-Clark and Medline join. CoreWeave, Microchip, Alnylam, DexCom and Old Dominion leave. Index funds rebalance at the Dec 18 close. The Dec 11 digest says Anthropic joins the Nasdaq-100 before the open Monday, Dec 21, with the annual reconstitution effective the same day. The Dec 10 digest says Anthropic joins the Nasdaq-100 before the open Monday, Dec 21. The Dec 9 digest says Nasdaq-100 changes take effect before the open Monday, Dec 21, including Anthropic joining, which forces index buying. The Dec 8 digest says Nasdaq-100 changes take effect before the open Monday, Dec 21, including Anthropic's entry. That join means forced index buying. The Dec 4 digest says Anthropic joins the Nasdaq-100 before the open on Monday, Dec 21, under fast-entry rules. Nasdaq said so Thursday night. The annual reconstitution takes effect the same day and QQQ rebalances. That means billions in forced buying and some selling of other members to make room. ANT closed Thursday at a record $121.04, up 8.3%, well above its $83 IPO price. The Dec 3 digest says Nasdaq-100 changes take effect Monday, Dec 21, with QQQ rebalancing. Nasdaq-100 changes take effect Monday, Dec 21. The note flags QQQ rebalance flows. The announcement is after the close on Dec 11. Anthropic is seen as a lock to be added, CoreWeave is at risk of removal, Nebius is expected to stay, and SK hynix ADR eligibility is unclear.",
     "tickers": [
       "QQQ",
       "ANT",
@@ -28126,10 +28158,10 @@
     ],
     "industry": "Macro",
     "event_type": "other",
-    "key_number": "Effective before the open Monday, Dec 21. In: Anthropic, GM, Hilton, Kimberly-Clark, Medline. Out: Alnylam, CoreWeave, DexCom, Microchip, Old Dominion. Index-flow volume into Friday's close",
+    "key_number": "Monday, Dec 21: Anthropic in, CoreWeave out",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-12-11-nasdaq-100",
       "2026-12-01-ant",
@@ -28150,9 +28182,10 @@
       "2027-01-19-ant-lockup",
       "2027-01-05-ant-lockup",
       "2026-12-16-crwv-loan",
-      "2027-02-02-ant-lockup"
+      "2027-02-02-ant-lockup",
+      "2026-12-16-neoclouds"
     ],
-    "connection_notes": "Status stays upcoming. The add and removal expectations are also on the Dec 11 announcement. Dec 3 digest. Status stays upcoming. The effective date and the QQQ rebalance were already on this row. Dec 4 digest. Status stays upcoming. The Thursday close is not stored as this row's price, because the price is Thursday's and the join is Dec 21. The close is the linked announcement row. No dollar figure was stated beyond billions. Dec 8 digest. Status stays upcoming. The before-the-open timing and Anthropic's entry were already on this row. This note calls the entry confirmed and says it means forced index buying. Monday's Anthropic close is the linked tape, not this row's price. Dec 9 digest. Status stays upcoming. The before-the-open timing and Anthropic's entry were already on this row. Dec 10 digest. Status stays upcoming. The before-the-open timing was already on this row. JPMorgan's about $12.7 billion buying estimate is on the Dec 11 announcement row. Dec 11 digest. Status stays upcoming. The before-the-open timing and the same-day reconstitution were already on this row. Dec 14 digest. The effective date has not arrived, so this stays upcoming. The Friday announcement is the linked happened row. The Dec 18 rebalance trade is the linked expiration row. Dec 15 digest. The effective date has not arrived, so this stays upcoming. This note names Anthropic in and CoreWeave out. The fuller join and leave list stays in the older text. Forced selling for MCHP is in this note. Friday's rebalance is the linked row. Dec 16 digest. The effective date has not arrived, so this stays upcoming. The join and leave list was already in the older text. Index-flow volume into Friday's close is the new wording. Friday's rebalance is the linked row."
+    "connection_notes": "Status stays upcoming. The add and removal expectations are also on the Dec 11 announcement. Dec 3 digest. Status stays upcoming. The effective date and the QQQ rebalance were already on this row. Dec 4 digest. Status stays upcoming. The Thursday close is not stored as this row's price, because the price is Thursday's and the join is Dec 21. The close is the linked announcement row. No dollar figure was stated beyond billions. Dec 8 digest. Status stays upcoming. The before-the-open timing and Anthropic's entry were already on this row. This note calls the entry confirmed and says it means forced index buying. Monday's Anthropic close is the linked tape, not this row's price. Dec 9 digest. Status stays upcoming. The before-the-open timing and Anthropic's entry were already on this row. Dec 10 digest. Status stays upcoming. The before-the-open timing was already on this row. JPMorgan's about $12.7 billion buying estimate is on the Dec 11 announcement row. Dec 11 digest. Status stays upcoming. The before-the-open timing and the same-day reconstitution were already on this row. Dec 14 digest. The effective date has not arrived, so this stays upcoming. The Friday announcement is the linked happened row. The Dec 18 rebalance trade is the linked expiration row. Dec 15 digest. The effective date has not arrived, so this stays upcoming. This note names Anthropic in and CoreWeave out. The fuller join and leave list stays in the older text. Forced selling for MCHP is in this note. Friday's rebalance is the linked row. Dec 16 digest. The effective date has not arrived, so this stays upcoming. The join and leave list was already in the older text. Index-flow volume into Friday's close is the new wording. Friday's rebalance is the linked row. Dec 17 digest. The effective date has not arrived, so this stays upcoming. This note names Anthropic in and CoreWeave out. The fuller join and leave list stays in the older text. Friday's rebalance is the linked row."
   },
   {
     "id": "2026-12-02-futures",
@@ -28735,7 +28768,8 @@
       "2026-11-04-texas-moratorium",
       "2026-12-14-vst-queue",
       "2026-12-15-capex-cuts",
-      "2026-12-15-power"
+      "2026-12-15-power",
+      "2026-12-16-power"
     ],
     "connection_notes": "Only Vistra was given a ticker. The customer was not named. No stock move was stated. The SB Energy talks are the linked power-and-chips item. Dec 14 digest. The plan was already announced, so this stays happened. $2.3 billion was already on this row. Permian gas and the queue pause are new. The earlier 486 MW, 15-year PPA, Midland and Q4 2027 details stay in the older text. This note does not restate them. Constellation was not named on this row before."
   },
@@ -28778,7 +28812,10 @@
       "2026-12-15-bofa",
       "2026-12-15-nvda-terms",
       "2026-12-15-nvda-financing",
-      "2026-12-15-orcl-capex"
+      "2026-12-15-orcl-capex",
+      "2026-12-17-ant-loan",
+      "2026-12-17-ant-loan-watch",
+      "2026-12-17-openai-burn"
     ],
     "connection_notes": "No stock price was stated. The loan stays open, so the developing row and Thursday's commitment deadline are the linked items. Record CDS spreads are the linked Oracle gauge. Dec 3 digest. This row stays the Dec 2 credit-stress note. The loan itself stays developing on the linked rows. No new CDS spread in basis points was stated."
   },
@@ -29462,8 +29499,8 @@
     "date": "2026-12-17",
     "date_precision": "day",
     "status": "upcoming",
-    "title": "Lutnick testifies Thursday before Senate Banking on Nvidia exports",
-    "summary": "The Dec 16 digest says Commerce Secretary Lutnick goes before the Senate Banking Committee on Thursday, Dec 17, on Nvidia and chip exports. Expect NVDA headlines. The Dec 15 digest says Commerce Secretary Lutnick testifies Thursday, Dec 17, before Senate Banking on export controls and Nvidia. Reuters reports senators have authorized a subpoena. That is headline risk for Nvidia and AMD. The Dec 11 digest says Commerce Secretary Lutnick's private Senate Banking interview on Nvidia exports is Thursday, Dec 17. The Dec 4 digest says Lutnick's sworn Senate Banking interview on Nvidia exports is Thursday, Dec 17, the same day Micron reports. Commerce Secretary Lutnick will give the Senate Banking Committee a private, sworn interview on Dec 17 about Nvidia exports. Micron reports after the close the same day.",
+    "title": "Lutnick testifies at 9:00 AM on the Nvidia chip-diversion scandal",
+    "summary": "The Dec 17 digest says Commerce Secretary Howard Lutnick testifies at 9:00 AM before Senate Banking on export controls and the Nvidia chip-diversion scandal: how Nvidia chips reached China, why Megaspeed was not blacklisted until November, and his ties to Cantor Fitzgerald. It is NVDA headline risk all morning. The Dec 16 digest says Commerce Secretary Lutnick goes before the Senate Banking Committee on Thursday, Dec 17, on Nvidia and chip exports. Expect NVDA headlines. The Dec 15 digest says Commerce Secretary Lutnick testifies Thursday, Dec 17, before Senate Banking on export controls and Nvidia. Reuters reports senators have authorized a subpoena. That is headline risk for Nvidia and AMD. The Dec 11 digest says Commerce Secretary Lutnick's private Senate Banking interview on Nvidia exports is Thursday, Dec 17. The Dec 4 digest says Lutnick's sworn Senate Banking interview on Nvidia exports is Thursday, Dec 17, the same day Micron reports. Commerce Secretary Lutnick will give the Senate Banking Committee a private, sworn interview on Dec 17 about Nvidia exports. Micron reports after the close the same day.",
     "tickers": [
       "NVDA",
       "AMD"
@@ -29474,14 +29511,17 @@
       "Senate Banking Committee",
       "Nvidia",
       "AMD",
-      "Reuters"
+      "Reuters",
+      "Howard Lutnick",
+      "Cantor Fitzgerald",
+      "Megaspeed"
     ],
     "industry": "Policy",
     "event_type": "policy",
-    "key_number": "Thursday, Dec 17: Lutnick before Senate Banking on Nvidia and chip exports. Expect NVDA headlines",
+    "key_number": "9:00 AM before Senate Banking. Export controls, how Nvidia chips reached China, why Megaspeed was not blacklisted until November, and his ties to Cantor Fitzgerald. NVDA headline risk all morning",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-12-03-nvda",
       "2026-12-03-senate-banking",
@@ -29498,9 +29538,12 @@
       "2026-12-15-nvda-exports",
       "2026-12-15-trump-xi",
       "2027-01-us-china-truce",
-      "2026-12-18-ndaa"
+      "2026-12-18-ndaa",
+      "2026-11-19-nvda-ca-subpoena",
+      "2026-12-16-china-chips",
+      "2026-12-17-futures"
     ],
-    "connection_notes": "Status stays upcoming. No clock time was stated. Micron's earnings are the same day and stay on their own row. No first name was in the note. Dec 4 digest. Status stays upcoming. The sworn interview was already on this row. No clock time was stated. Micron's report stays on its own row. Dec 11 digest. Status stays upcoming. The interview was already on this row. No clock time was stated. Micron's report, the ECB decision, and the Texas PUC meeting are the same day. Dec 15 digest. Status stays upcoming. This note says he testifies, and that senators have authorized a subpoena. The earlier private sworn interview stays in the older text. No clock time was stated. The China shipment halt, Huang's skipped dinner and tonight's Trump-Xi meeting are the linked rows. Dec 16 digest. Status stays upcoming. The hearing was already on this row. This note does not restate the authorized subpoena. That stays in the older text. No clock time was stated."
+    "connection_notes": "Status stays upcoming. No clock time was stated. Micron's earnings are the same day and stay on their own row. No first name was in the note. Dec 4 digest. Status stays upcoming. The sworn interview was already on this row. No clock time was stated. Micron's report stays on its own row. Dec 11 digest. Status stays upcoming. The interview was already on this row. No clock time was stated. Micron's report, the ECB decision, and the Texas PUC meeting are the same day. Dec 15 digest. Status stays upcoming. This note says he testifies, and that senators have authorized a subpoena. The earlier private sworn interview stays in the older text. No clock time was stated. The China shipment halt, Huang's skipped dinner and tonight's Trump-Xi meeting are the linked rows. Dec 16 digest. Status stays upcoming. The hearing was already on this row. This note does not restate the authorized subpoena. That stays in the older text. No clock time was stated. Dec 17 digest. Status stays upcoming. The note was written at about 8:20 AM, before the 9:00 hearing. Howard is the first name in this note. The authorized-subpoena line stays in the older text. Micron's report is after the close and stays on its own row. No stock price was stated."
   },
   {
     "id": "2026-12-03-nvda-a800",
@@ -29952,7 +29995,8 @@
       "2026-12-09-crwv-close",
       "2026-12-02-neoclouds",
       "2026-12-08-chips",
-      "2026-12-08-nvda"
+      "2026-12-08-nvda",
+      "2026-12-17-openai-burn"
     ],
     "connection_notes": "The revenue figure is the WSJ report. No stock price was stated. The fundraise and the possible 2027 IPO stay on the linked developing row. The morning Nasdaq drop and the chip selloff are the linked tape. Dec 7 digest. The new figures are the cash burn, about $45 billion this year and about $40 billion in 2027. The revenue level was already on this row. Friday's stock moves are the linked close. The round and the IPO stay on the linked developing row. Dec 8 digest. The about $50 billion and the shortfall were already on this row. The new points are flat for two months, a smaller funding round, the Brockman memo, and IREN down 16% Monday. The earlier cash-burn figures stay in the older text. IREN's percent is not this row's move_pct. Dec 9 digest. Near $50 billion restates the earlier about $50 billion annualized figure. The funding round and the first-half 2027 IPO stay on the linked raise."
   },
@@ -30161,7 +30205,8 @@
       "2026-12-11-funding-deadline",
       "2026-12-03-close",
       "2026-12-07-iran",
-      "2026-12-14-hormuz-ban"
+      "2026-12-14-hormuz-ban",
+      "2026-12-17-iran"
     ],
     "connection_notes": "The mines are since Thursday night, reported Friday morning. The seven conditions were not listed. The ongoing closure stays on the linked developing row. No oil price is stored here."
   },
@@ -30635,7 +30680,8 @@
       "2026-12-10-cpi",
       "2026-12-09-oil",
       "2026-12-10-iran-israel",
-      "2026-12-14-hormuz-ban"
+      "2026-12-14-hormuz-ban",
+      "2026-12-17-iran"
     ],
     "connection_notes": "Sunday's rejection is Dec 6. The oil prices are the Monday note, so the row is dated Monday. Brent and WTI are not a stock print, so price_mentioned stays empty. The open peace talks stay on the linked developing row. The Fed and the funding fight are linked. Dec 8 digest. The strikes are Monday. About 1% is WTI on Tuesday, and about $93.7 is Brent on Monday, so move_pct and price_mentioned stay empty. The earlier Brent about $92 line stays in the older text."
   },
@@ -31150,8 +31196,8 @@
     "date": "2026-12-18",
     "date_precision": "day",
     "status": "upcoming",
-    "title": "Options expiration and the Nasdaq-100 rebalance at Friday's close",
-    "summary": "The Dec 16 digest says Friday, Dec 18, is quarterly options and futures expiration, and Nasdaq-100 rebalance trades are likely to hit at the close. Expect index-flow volume into Friday's close. The Dec 15 digest says Friday, Dec 18, is quarterly options expiration plus the Nasdaq-100 rebalance at the close. Index funds rebalance then, before the changes take effect Dec 21, with Anthropic in and CoreWeave out. That means forced buying for ANT and forced selling for CRWV and MCHP, and volatility in those three. The Dec 14 digest says Friday, Dec 18, is quarterly options expiration plus the Nasdaq-100 rebalance trade at the close. The note flags volatility in Anthropic, CoreWeave and Microchip. The Dec 11 digest says December Nasdaq-100 futures expire Friday, Dec 18, the quarterly expiration, called triple witching. The Bank of Japan decision is the same day, with a hike expected. The Dec 10 digest says December Nasdaq-100 futures expire Friday, Dec 18, the quarterly expiration. The Dec 9 digest says December Nasdaq-100 futures expire Friday, Dec 18, the quarterly expiration. December Nasdaq-100 futures expire Friday, Dec 18. That is the quarterly expiration, which can bring volatility.",
+    "title": "Quarterly expiration Friday, with Nasdaq-100 rebalance trades likely at the close",
+    "summary": "The Dec 17 digest says Friday, Dec 18, is quarterly options and futures expiration, with Nasdaq-100 rebalance trades likely at the close. It is also the target date for Congress's recess. The Dec 16 digest says Friday, Dec 18, is quarterly options and futures expiration, and Nasdaq-100 rebalance trades are likely to hit at the close. Expect index-flow volume into Friday's close. The Dec 15 digest says Friday, Dec 18, is quarterly options expiration plus the Nasdaq-100 rebalance at the close. Index funds rebalance then, before the changes take effect Dec 21, with Anthropic in and CoreWeave out. That means forced buying for ANT and forced selling for CRWV and MCHP, and volatility in those three. The Dec 14 digest says Friday, Dec 18, is quarterly options expiration plus the Nasdaq-100 rebalance trade at the close. The note flags volatility in Anthropic, CoreWeave and Microchip. The Dec 11 digest says December Nasdaq-100 futures expire Friday, Dec 18, the quarterly expiration, called triple witching. The Bank of Japan decision is the same day, with a hike expected. The Dec 10 digest says December Nasdaq-100 futures expire Friday, Dec 18, the quarterly expiration. The Dec 9 digest says December Nasdaq-100 futures expire Friday, Dec 18, the quarterly expiration. December Nasdaq-100 futures expire Friday, Dec 18. That is the quarterly expiration, which can bring volatility.",
     "tickers": [
       "QQQ",
       "ANT",
@@ -31167,10 +31213,10 @@
     ],
     "industry": "Macro",
     "event_type": "other",
-    "key_number": "Friday, Dec 18: quarterly options and futures expiration. Nasdaq-100 rebalance trades are likely to hit at the close. Index-flow volume into Friday's close",
+    "key_number": "Friday, Dec 18: quarterly options and futures expiration. Nasdaq-100 rebalance trades are likely at the close. Also the target date for Congress's recess",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-12-07-futures",
       "2026-12-11-nasdaq-100",
@@ -31183,7 +31229,7 @@
       "2027-01-05-ant-lockup",
       "2026-12-18-ndaa"
     ],
-    "connection_notes": "Status stays upcoming. This is futures expiration, not the Nasdaq-100 reconstitution on Dec 11 and Dec 21. No price level was stated. Dec 9 digest. Status stays upcoming. The expiration was already on this row. Dec 10 digest. Status stays upcoming. The expiration was already on this row. The Bank of Japan decision is the same day. Dec 11 digest. Status stays upcoming. The expiration was already on this row. This note calls it triple witching. The Bank of Japan decision is the same day. Dec 14 digest. Status stays upcoming. Futures expiration was already on this row. Options expiration and the close rebalance are new. The Dec 21 effective date stays on its own row. Dec 15 digest. Status stays upcoming. Options expiration and the close rebalance were already on this row. Forced buying for ANT and forced selling for CRWV and MCHP are the new wording. The Dec 21 effective date stays on its own row. Anthropic's lock-up is the linked supply row. Dec 16 digest. Status stays upcoming. Options expiration and the close rebalance were already on this row. Futures expiration and index-flow volume into the close are the new wording. The Dec 21 effective date stays on its own row."
+    "connection_notes": "Status stays upcoming. This is futures expiration, not the Nasdaq-100 reconstitution on Dec 11 and Dec 21. No price level was stated. Dec 9 digest. Status stays upcoming. The expiration was already on this row. Dec 10 digest. Status stays upcoming. The expiration was already on this row. The Bank of Japan decision is the same day. Dec 11 digest. Status stays upcoming. The expiration was already on this row. This note calls it triple witching. The Bank of Japan decision is the same day. Dec 14 digest. Status stays upcoming. Futures expiration was already on this row. Options expiration and the close rebalance are new. The Dec 21 effective date stays on its own row. Dec 15 digest. Status stays upcoming. Options expiration and the close rebalance were already on this row. Forced buying for ANT and forced selling for CRWV and MCHP are the new wording. The Dec 21 effective date stays on its own row. Anthropic's lock-up is the linked supply row. Dec 16 digest. Status stays upcoming. Options expiration and the close rebalance were already on this row. Futures expiration and index-flow volume into the close are the new wording. The Dec 21 effective date stays on its own row. Dec 17 digest. Status stays upcoming. Options and futures expiration and the close rebalance were already on this row. The recess target is the new wording. The Dec 21 effective date and the NDAA path stay on their own rows. No price was stated."
   },
   {
     "id": "2026-12-08-futures",
@@ -31907,9 +31953,9 @@
     "id": "2026-12-16-retail",
     "date": "2026-12-16",
     "date_precision": "day",
-    "status": "upcoming",
-    "title": "Wednesday data: retail sales 8:30, Bowman, industrial production, flash PMIs",
-    "summary": "The Dec 16 digest, written before the 8:30 retail sales report, says November retail sales are at 8:30 with a flat reading expected, Fed's Bowman is at 9:00, industrial production is at 9:15, and S&P flash PMIs are at 9:45. A hot print could fade this bounce. Hot numbers mean more hike odds, which is bad for QQQ. The Dec 15 digest restates November retail sales on Wednesday, Dec 16, at 8:30 AM. A weak reading adds to growth fears while rates rise. The Dec 14 digest says November retail sales are Wednesday at 8:30 AM, and the forecast is flat. A weak read adds to growth fears while rates rise. The Dec 11 digest says November retail sales are Wednesday, Dec 16, at 8:30 AM. The Commerce chip-rule shipment savings-clause deadline is the same day. The Dec 10 digest says November retail sales are Wednesday, Dec 16, at 8:30 AM. No consensus figure was stated. The Dec 9 digest says November retail sales are Wednesday, Dec 16, at 8:30 AM. November retail sales are Wednesday, Dec 16, at 8:30 AM ET.",
+    "status": "happened",
+    "title": "November retail sales were flat; homebuilder sentiment hit a 15-year low",
+    "summary": "The Dec 17 digest says November retail sales were flat, unchanged, as lower gas prices offset gains elsewhere, Reuters reported. Homebuilder sentiment hit a 15-year low. A soft consumer does not stop a hike if inflation stays hot. The Dec 16 digest, written before the 8:30 retail sales report, says November retail sales are at 8:30 with a flat reading expected, Fed's Bowman is at 9:00, industrial production is at 9:15, and S&P flash PMIs are at 9:45. A hot print could fade this bounce. Hot numbers mean more hike odds, which is bad for QQQ. The Dec 15 digest restates November retail sales on Wednesday, Dec 16, at 8:30 AM. A weak reading adds to growth fears while rates rise. The Dec 14 digest says November retail sales are Wednesday at 8:30 AM, and the forecast is flat. A weak read adds to growth fears while rates rise. The Dec 11 digest says November retail sales are Wednesday, Dec 16, at 8:30 AM. The Commerce chip-rule shipment savings-clause deadline is the same day. The Dec 10 digest says November retail sales are Wednesday, Dec 16, at 8:30 AM. No consensus figure was stated. The Dec 9 digest says November retail sales are Wednesday, Dec 16, at 8:30 AM. November retail sales are Wednesday, Dec 16, at 8:30 AM ET.",
     "tickers": [
       "QQQ"
     ],
@@ -31919,10 +31965,10 @@
     ],
     "industry": "Macro",
     "event_type": "macro_data",
-    "key_number": "Wednesday, Dec 16, still ahead of this note. Retail sales 8:30, flat expected. Bowman 9:00. Industrial production 9:15. S&P flash PMIs 9:45. A hot print could fade the bounce and means more hike odds, bad for QQQ",
+    "key_number": "November retail sales were flat, unchanged. Lower gas prices offset gains elsewhere. Homebuilder sentiment hit a 15-year low. A soft consumer does not stop a hike if inflation stays hot",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-12-10-cpi",
       "2026-11-17-retail-sales",
@@ -31931,17 +31977,21 @@
       "2026-12-23-pce",
       "2026-12-16-futures",
       "2026-12-16-rates",
-      "2026-12-16-fed-path"
+      "2026-12-16-fed-path",
+      "2026-12-17-rates",
+      "2027-01-26-fomc",
+      "2027-01-08-jobs",
+      "2027-01-13-cpi"
     ],
-    "connection_notes": "Status stays upcoming. No consensus figure was stated. Dec 9 digest. Status stays upcoming. The 8:30 AM time was already on this row. No consensus figure was stated. Dec 10 digest. Status stays upcoming. The 8:30 AM time was already on this row. No consensus figure was stated. Dec 11 digest. Status stays upcoming. The 8:30 AM time was already on this row. No consensus figure was stated. The Commerce savings-clause deadline is the same day and stays on its own row. Dec 14 digest. Status stays upcoming. The 8:30 AM time was already on this row. Flat is the new forecast. No other consensus figure was stated. Dec 15 digest. Status stays upcoming. The 8:30 AM time was already on this row. This note does not restate the flat forecast. That stays in the older text. Dec 16 digest. Status stays upcoming. The note is before the 8:30 release. Flat was already in the older text. Bowman at 9:00, industrial production at 9:15 and S&P flash PMIs at 9:45 are new on this row. No print is in."
+    "connection_notes": "Status stays upcoming. No consensus figure was stated. Dec 9 digest. Status stays upcoming. The 8:30 AM time was already on this row. No consensus figure was stated. Dec 10 digest. Status stays upcoming. The 8:30 AM time was already on this row. No consensus figure was stated. Dec 11 digest. Status stays upcoming. The 8:30 AM time was already on this row. No consensus figure was stated. The Commerce savings-clause deadline is the same day and stays on its own row. Dec 14 digest. Status stays upcoming. The 8:30 AM time was already on this row. Flat is the new forecast. No other consensus figure was stated. Dec 15 digest. Status stays upcoming. The 8:30 AM time was already on this row. This note does not restate the flat forecast. That stays in the older text. Dec 16 digest. Status stays upcoming. The note is before the 8:30 release. Flat was already in the older text. Bowman at 9:00, industrial production at 9:15 and S&P flash PMIs at 9:45 are new on this row. No print is in. Dec 17 digest. The print is in, so this is happened. Flat means unchanged. No stock price was stated. The 15-year low is homebuilder sentiment, not a stock move. The January hike path is the linked row."
   },
   {
     "id": "2026-12-17-ecb",
     "date": "2026-12-17",
     "date_precision": "day",
     "status": "upcoming",
-    "title": "ECB decision Thursday at 8:15 AM; hike to 2.75% expected",
-    "summary": "The Dec 15 digest says the European Central Bank decision is Thursday, Dec 17, at 8:15 AM, and a hike to 2.75% is expected. It drives yields worldwide. The Dec 14 digest says the ECB decision is Thursday at 8:15 AM, and a hike to 2.75% is expected. The note calls that a move for global yields. The Dec 11 digest says the European Central Bank decision is Thursday, Dec 17. The Dec 10 digest says the European Central Bank decision is Thursday, Dec 17. The Dec 9 digest says the European Central Bank decision is Thursday, Dec 17, the same day Micron reports after the close. The ECB decision is Thursday, Dec 17, the same day Micron reports after the close.",
+    "title": "ECB decision later Thursday; a third hike this year is expected",
+    "summary": "The Dec 17 digest says the ECB is expected to hike for the third time this year later this morning. Global tightening is a drag on valuations. The Dec 15 digest says the European Central Bank decision is Thursday, Dec 17, at 8:15 AM, and a hike to 2.75% is expected. It drives yields worldwide. The Dec 14 digest says the ECB decision is Thursday at 8:15 AM, and a hike to 2.75% is expected. The note calls that a move for global yields. The Dec 11 digest says the European Central Bank decision is Thursday, Dec 17. The Dec 10 digest says the European Central Bank decision is Thursday, Dec 17. The Dec 9 digest says the European Central Bank decision is Thursday, Dec 17, the same day Micron reports after the close. The ECB decision is Thursday, Dec 17, the same day Micron reports after the close.",
     "tickers": [],
     "companies": [
       "ECB",
@@ -31949,10 +31999,10 @@
     ],
     "industry": "Macro",
     "event_type": "fed",
-    "key_number": "ECB decision Thursday, Dec 17, 8:15 AM. Hike to 2.75% expected. It drives yields worldwide",
+    "key_number": "Later this morning. A hike is expected, the third this year. Global tightening is a drag on valuations",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-15",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-12-17-mu",
       "2026-12-17-boj",
@@ -31960,9 +32010,11 @@
       "2026-12-09-fomc",
       "2026-12-15-ppi",
       "2026-12-17-boe",
-      "2026-12-17-claims"
+      "2026-12-17-claims",
+      "2026-12-17-rates",
+      "2026-12-16-fed-path"
     ],
-    "connection_notes": "Status stays upcoming. No rate-decision forecast was stated. Micron's report is the linked row. Dec 9 digest. Status stays upcoming. No rate-decision forecast was stated. Dec 10 digest. Status stays upcoming. No rate-decision forecast was stated. Micron's report is the same day and stays on its own row. Dec 11 digest. Status stays upcoming. No rate-decision forecast was stated. Micron, the Texas PUC, and Lutnick's interview are the same day and stay on their own rows. Dec 14 digest. Status stays upcoming. No decision is in yet. 8:15 AM and 2.75% are new. The earlier note had no rate forecast. Dec 15 digest. Status stays upcoming. 8:15 AM and 2.75% were already on this row. This note says the decision drives yields worldwide. The earlier global-yields line stays in the older text. No decision is in."
+    "connection_notes": "Status stays upcoming. No rate-decision forecast was stated. Micron's report is the linked row. Dec 9 digest. Status stays upcoming. No rate-decision forecast was stated. Dec 10 digest. Status stays upcoming. No rate-decision forecast was stated. Micron's report is the same day and stays on its own row. Dec 11 digest. Status stays upcoming. No rate-decision forecast was stated. Micron, the Texas PUC, and Lutnick's interview are the same day and stay on their own rows. Dec 14 digest. Status stays upcoming. No decision is in yet. 8:15 AM and 2.75% are new. The earlier note had no rate forecast. Dec 15 digest. Status stays upcoming. 8:15 AM and 2.75% were already on this row. This note says the decision drives yields worldwide. The earlier global-yields line stays in the older text. No decision is in. Dec 17 digest. Status stays upcoming. The note was written at about 8:20 AM, and the decision is later this morning. This note says a third hike this year and does not restate 2.75%. That forecast stays in the older text. The Bank of England hold is the linked row. No stock price was stated."
   },
   {
     "id": "2026-12-17-boj",
@@ -32712,7 +32764,8 @@
       "2026-12-09-crwv-close",
       "2026-12-02-neoclouds",
       "2026-12-10-close",
-      "2026-12-10-neocloud-close"
+      "2026-12-10-neocloud-close",
+      "2026-12-16-neoclouds"
     ],
     "connection_notes": "Thursday premarket. The three stocks moved by different amounts, so price_mentioned and move_pct stay empty. About 40% and $754.8 billion are the capex-forecast cut, not a stock move. The $3.5 billion guarantee line and the $32 billion capacity commitments are the linked developing row. Wednesday's CoreWeave close is the linked sale row."
   },
@@ -33156,7 +33209,8 @@
       "2026-12-10-cpi",
       "2026-12-11-close",
       "2026-12-14-hormuz-ban",
-      "2026-12-14-yields-bitcoin"
+      "2026-12-14-yields-bitcoin",
+      "2026-12-17-oil-bitcoin"
     ],
     "connection_notes": "Friday's yield and oil. 4.87% is the low, and about 4.91% is the later reading, down from 4.93% at Thursday's close. More than 5% is not a single percent, and Brent is not a stock, so price_mentioned and move_pct stay empty. The House vote and the Israel change are the linked row. Thursday morning's yield and oil prints are the prior row."
   },
@@ -33857,7 +33911,9 @@
       "2026-12-09-fomc",
       "2026-12-11-yields-oil",
       "2026-12-09-oil",
-      "2026-12-15-putin-g20"
+      "2026-12-15-putin-g20",
+      "2026-12-17-iran",
+      "2026-12-17-iran-watch"
     ],
     "connection_notes": "The announcement day was not stated, so this row is the Dec 14 digest day. The ban starts Jan 1, 2027, and that start is still ahead, but the announcement is the news, so this is happened. The tanker hit was Friday. No oil price and no enforcement method were stated. Dec 15 digest. The ban start is still Jan 1, 2027, and that start is still ahead. This row stays the announcement, so the status stays happened. Higher oil, higher yields and pressure on tech valuations are the new market read. No oil price was stated."
   },
@@ -34101,7 +34157,8 @@
       "2026-12-15-nvda-terms",
       "2026-12-15-capex-cuts",
       "2026-12-16-crwv-loan",
-      "2026-12-16-crwv-campus"
+      "2026-12-16-crwv-campus",
+      "2026-12-16-neoclouds"
     ],
     "connection_notes": "The market-cap, interest, liability and financing figures are already reported, so this is happened. The 2027 refinancing has not happened. About $22.6 billion is market cap, not a share price. The premarket share price is the linked movers row. Last week is not a day, so the Indiantown campus stays on this row. The $9.5 billion-plus financing was already on the linked close row. The Nasdaq-100 exit is the linked reshuffle."
   },
@@ -34109,19 +34166,19 @@
     "id": "2026-12-17-boe",
     "date": "2026-12-17",
     "date_precision": "day",
-    "status": "upcoming",
-    "title": "Bank of England decision Thursday at 7:00 AM",
-    "summary": "The Dec 15 digest restates the Bank of England decision on Thursday, Dec 17, at 7:00 AM. The Bank of England decision is Thursday, Dec 17, at 7:00 AM. The note says the call is split between a hold at 4% and a hike.",
+    "status": "happened",
+    "title": "Bank of England held at 4% and called a February hike possible",
+    "summary": "The Dec 17 digest says the Bank of England held at 4% today and called a February hike \"possible.\" Global tightening is a drag on valuations. The Dec 15 digest restates the Bank of England decision on Thursday, Dec 17, at 7:00 AM. The Bank of England decision is Thursday, Dec 17, at 7:00 AM. The note says the call is split between a hold at 4% and a hike.",
     "tickers": [],
     "companies": [
       "Bank of England"
     ],
     "industry": "Macro",
     "event_type": "fed",
-    "key_number": "Bank of England decision Thursday, Dec 17, 7:00 AM",
+    "key_number": "Held at 4%. A February hike is \"possible.\" Global tightening is a drag on valuations",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-15",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-11-05-boe-hike",
       "2026-12-17-ecb",
@@ -34129,34 +34186,40 @@
       "2026-12-09-fomc",
       "2026-12-15-ppi",
       "2026-12-17-mu",
-      "2026-12-17-claims"
+      "2026-12-17-claims",
+      "2026-12-17-rates",
+      "2026-12-16-fed-path",
+      "2027-01-26-fomc"
     ],
-    "connection_notes": "Status is upcoming. 7:00 AM is the time in this note. No decision is in. The earlier hike to 4.0% is the linked row. Dec 15 digest. Status stays upcoming. The 7:00 AM time was already on this row. This note does not restate the split between a hold at 4% and a hike. That stays in the older text."
+    "connection_notes": "Status is upcoming. 7:00 AM is the time in this note. No decision is in. The earlier hike to 4.0% is the linked row. Dec 15 digest. Status stays upcoming. The 7:00 AM time was already on this row. This note does not restate the split between a hold at 4% and a hike. That stays in the older text. Dec 17 digest. The decision is in, so this is happened. 4% is the policy rate. No stock price was stated. The ECB decision is still ahead and stays on its own row."
   },
   {
     "id": "2026-12-17-claims",
     "date": "2026-12-17",
     "date_precision": "day",
     "status": "upcoming",
-    "title": "Weekly jobless claims Thursday at 8:30 AM",
-    "summary": "The Dec 15 digest restates weekly jobless claims on Thursday, Dec 17, at 8:30 AM. Weekly jobless claims are Thursday, Dec 17, at 8:30 AM. The note calls it a layoff watch after November's surprise payroll drop.",
+    "title": "Jobless claims at 8:30 AM; pending home sales at 10:00",
+    "summary": "The Dec 17 digest says weekly jobless claims, for the week ended Dec 12, the December jobs survey week, are at 8:30 AM. Pending home sales are at 10:00. The note was written before the 8:30 release. The Dec 15 digest restates weekly jobless claims on Thursday, Dec 17, at 8:30 AM. Weekly jobless claims are Thursday, Dec 17, at 8:30 AM. The note calls it a layoff watch after November's surprise payroll drop.",
     "tickers": [],
     "companies": [],
     "industry": "Macro",
     "event_type": "macro_data",
-    "key_number": "Weekly jobless claims Thursday, Dec 17, 8:30 AM",
+    "key_number": "8:30 AM: weekly jobless claims for the week ended Dec 12, the December jobs survey week. Pending home sales at 10:00. Still ahead of this note",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-15",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-12-04-jobs",
       "2026-12-03-jobless",
       "2026-12-17-mu",
       "2026-12-17-ecb",
       "2026-12-17-boe",
-      "2026-12-17-boj"
+      "2026-12-17-boj",
+      "2027-01-08-jobs",
+      "2026-12-16-fed-path",
+      "2026-12-17-futures"
     ],
-    "connection_notes": "Status is upcoming. No claims consensus was stated. November's payroll figure is not restated here. The jobs report is the linked row. Dec 15 digest. Status stays upcoming. The 8:30 AM time was already on this row. This note does not restate the layoff watch. That stays in the older text. No claims figure was stated."
+    "connection_notes": "Status is upcoming. No claims consensus was stated. November's payroll figure is not restated here. The jobs report is the linked row. Dec 15 digest. Status stays upcoming. The 8:30 AM time was already on this row. This note does not restate the layoff watch. That stays in the older text. No claims figure was stated. Dec 17 digest. Status stays upcoming. The note was written at about 8:20 AM, before the 8:30 release. No claims consensus was stated. The week ended Dec 12 is the December jobs survey week. Pending home sales at 10:00 are new on this row. The December jobs report is the linked row."
   },
   {
     "id": "2026-12-18-sentiment",
@@ -34188,7 +34251,7 @@
     "date_precision": "day",
     "status": "upcoming",
     "title": "US markets closed for Christmas",
-    "summary": "The Dec 16 digest says markets close early Thursday, Dec 24, at 1 PM, and markets are closed Friday, Dec 25. The Dec 15 digest restates that US markets are closed Friday, Dec 25, for Christmas. US markets are closed Friday, Dec 25, for Christmas.",
+    "summary": "The Dec 17 digest restates that markets are closed Friday, Dec 25, and that Thursday, Dec 24, they close early at 1 PM. The Dec 16 digest says markets close early Thursday, Dec 24, at 1 PM, and markets are closed Friday, Dec 25. The Dec 15 digest restates that US markets are closed Friday, Dec 25, for Christmas. US markets are closed Friday, Dec 25, for Christmas.",
     "tickers": [],
     "companies": [],
     "industry": "Macro",
@@ -34196,11 +34259,11 @@
     "key_number": "Markets closed Friday, Dec 25. Thursday, Dec 24, they close early at 1 PM",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-12-24-early-close"
     ],
-    "connection_notes": "Status is upcoming. No session and no price were stated. Dec 15 digest. Status stays upcoming. No session and no price were stated. Dec 16 digest. Status stays upcoming. Friday's close was already on this row. Thursday's 1 PM early close is the linked row."
+    "connection_notes": "Status is upcoming. No session and no price were stated. Dec 15 digest. Status stays upcoming. No session and no price were stated. Dec 16 digest. Status stays upcoming. Friday's close was already on this row. Thursday's 1 PM early close is the linked row. Dec 17 digest. Status stays upcoming. Friday's close was already on this row. Thursday's 1 PM early close is the linked row. No new time was stated."
   },
   {
     "id": "2026-12-15-futures",
@@ -34357,7 +34420,10 @@
       "2026-12-02-ai-debt",
       "2026-12-15-orcl-capex",
       "2026-12-15-wilson",
-      "2026-12-15-nvda-financing"
+      "2026-12-15-nvda-financing",
+      "2026-12-17-ant-loan",
+      "2026-12-17-ant-loan-watch",
+      "2026-12-17-openai-burn"
     ],
     "connection_notes": "The survey day was not stated, so this row is the Dec 15 digest day. The results are out, so this is happened. 56%, 42%, 14% and under 3.5% are survey shares, not stock moves. April 2020 is the comparison for the spending share. Oracle's cash burn, Nvidia's payment terms and the open capex watch are the linked rows."
   },
@@ -34409,7 +34475,8 @@
       "2026-12-14-close",
       "2026-12-07-bitcoin",
       "2026-12-11-yields-oil",
-      "2026-12-16-crypto"
+      "2026-12-16-crypto",
+      "2026-12-17-oil-bitcoin"
     ],
     "connection_notes": "Monday's yield and Bitcoin. 4.86% is the yield, and below $45,000 is Bitcoin, so price_mentioned stays empty. 2 basis points is not a stock percent, so move_pct stays empty. Over two years is not a day. Monday's stock close is the linked row."
   },
@@ -34509,7 +34576,7 @@
     "date_precision": "day",
     "status": "happened",
     "title": "Nvidia halted China shipments of four compliant AI chips",
-    "summary": "The Dec 16 digest says Reuters reports Nvidia halted China shipments of four AI chips that still meet US export rules, including the L20, RTX Pro 5000 and RTX Pro 6000D. It also canceled small December deliveries of the RTX Pro 5500, a chip ByteDance, Alibaba and Tencent had ordered more than 3 million of, over $35 billion at list prices. NVDA fell 3.63% Tuesday to $119.13 and is about 50% off its October peak. It is up about 1.3% premarket to around $120.74. Huawei held 28% of China's data-center AI chip market in the first half versus Nvidia's 34%. Nvidia has halted China shipments of four AI chips that comply with US export rules, including the L20, RTX Pro 5000 and RTX Pro 6000D, and canceled planned December shipments of the newer RTX Pro 5500, a Reuters exclusive. That cuts more China revenue as Washington's scrutiny intensifies.",
+    "summary": "The Dec 17 digest restates that Nvidia has halted China shipments of several still-legal chips. It does not name a new model. The Dec 16 digest says Reuters reports Nvidia halted China shipments of four AI chips that still meet US export rules, including the L20, RTX Pro 5000 and RTX Pro 6000D. It also canceled small December deliveries of the RTX Pro 5500, a chip ByteDance, Alibaba and Tencent had ordered more than 3 million of, over $35 billion at list prices. NVDA fell 3.63% Tuesday to $119.13 and is about 50% off its October peak. It is up about 1.3% premarket to around $120.74. Huawei held 28% of China's data-center AI chip market in the first half versus Nvidia's 34%. Nvidia has halted China shipments of four AI chips that comply with US export rules, including the L20, RTX Pro 5000 and RTX Pro 6000D, and canceled planned December shipments of the newer RTX Pro 5500, a Reuters exclusive. That cuts more China revenue as Washington's scrutiny intensifies.",
     "tickers": [
       "NVDA"
     ],
@@ -34529,7 +34596,7 @@
       "price": 119.13
     },
     "move_pct": -3.63,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-12-15-huang-dinner",
       "2026-12-17-lutnick",
@@ -34546,9 +34613,10 @@
       "2026-12-16-crwv-loan",
       "2026-12-18-ndaa",
       "2026-11-05-nvda-h200",
-      "2026-11-10-nvda-probe"
+      "2026-11-10-nvda-probe",
+      "2026-12-16-china-chips"
     ],
-    "connection_notes": "The halt is a Reuters exclusive in this digest, and no earlier day was stated, so this row is Dec 15. The halt has happened. Four chips are named as a group, and three models are listed. No dollar figure and no stock move were stated. Tuesday's premarket is the movers row. Lutnick's hearing, tonight's Trump-Xi meeting and the Jan 10 truce are the linked rows. Dec 16 digest. The halt was already on this row, so this stays happened. More than 3 million and over $35 billion at list prices are the RTX Pro 5500 orders. $119.13 and -3.63% are Tuesday's close, the same day as this row, so they are the stored price and move. Around $120.74 and about 1.3% are Wednesday premarket. About 50% off the October peak is not Tuesday's move. 28% and 34% are first-half market shares. No reason or duration was given, and that open question is the linked developing row."
+    "connection_notes": "The halt is a Reuters exclusive in this digest, and no earlier day was stated, so this row is Dec 15. The halt has happened. Four chips are named as a group, and three models are listed. No dollar figure and no stock move were stated. Tuesday's premarket is the movers row. Lutnick's hearing, tonight's Trump-Xi meeting and the Jan 10 truce are the linked rows. Dec 16 digest. The halt was already on this row, so this stays happened. More than 3 million and over $35 billion at list prices are the RTX Pro 5500 orders. $119.13 and -3.63% are Tuesday's close, the same day as this row, so they are the stored price and move. Around $120.74 and about 1.3% are Wednesday premarket. About 50% off the October peak is not Tuesday's move. 28% and 34% are first-half market shares. No reason or duration was given, and that open question is the linked developing row. Dec 17 digest. The halt was already on this row, so this stays happened. Several still-legal chips is this note's wording. The four named models stay in the older text. China's unconfirmed export comment is the linked row. No new share price was stated."
   },
   {
     "id": "2026-12-15-nvda-terms",
@@ -34581,7 +34649,8 @@
       "2026-12-02-ai-debt",
       "2026-12-15-orcl-capex",
       "2026-12-15-capex-cuts",
-      "2026-12-14-crwv"
+      "2026-12-14-crwv",
+      "2026-12-17-ant-loan"
     ],
     "connection_notes": "The FT report is in this digest, and no earlier day was stated, so this row is Dec 15. The terms are already granted, so this is happened. $63.1 billion is receivables, not a share price. Tens of billions is the order size, with no tighter dollar figure. 364 days, 90 days, 45 days and 60 days are payment and collection times. No stock move was stated. Oracle's cash burn and the BofA survey are the linked financing rows."
   },
@@ -34643,7 +34712,9 @@
       "2026-12-15-net",
       "2026-12-15-ant-lockup",
       "2026-12-11-gpt-astra",
-      "2026-12-16-ai-bill"
+      "2026-12-16-ai-bill",
+      "2026-12-17-ai-accord",
+      "2026-12-17-openai-agents"
     ],
     "connection_notes": "Launched Monday, so this is happened on Dec 14. No price and no stock move were stated. One usage allowance is the Codex change. Anthropic's lock-up and Friday's GPT-6.3 Astra ship are the linked rows. Dec 16 digest. Skydive already launched, so this stays happened. Pro and Business Premium, and voice or text, are the new Skydive details. The free Gemini agent, Gemini 4 Live and the Siri AI expansion are in this note, and no separate day was stated for them. No stock move was stated."
   },
@@ -34733,8 +34804,8 @@
     "date": "2026-12-15",
     "date_precision": "day",
     "status": "developing",
-    "title": "Nvidia export controls stay open into Thursday's hearing",
-    "summary": "The Dec 16 digest says no reason or duration was given for Nvidia's China halt. China and Hong Kong revenue was $11.05 billion last quarter, so that revenue stream is at risk, and Nvidia already stopped H200 shipments in November. Lutnick's Senate Banking hearing is Thursday, and senators have a subpoena authorized. The China halt on compliant chips may widen. Huang's end-to-end compliance model for overseas cloud customers is still undefined. Any new rule or probe finding hits Nvidia and AMD.",
+    "title": "US-China chip exports are still open; no official US change",
+    "summary": "The Dec 17 digest says China says Trump is open to more chip exports, and there is no official US change. Nvidia has halted China shipments of several still-legal chips. The trade truce expires Jan 10, and Trump told Reuters he is open to AI safeguards if China agrees. The Dec 16 digest says no reason or duration was given for Nvidia's China halt. China and Hong Kong revenue was $11.05 billion last quarter, so that revenue stream is at risk, and Nvidia already stopped H200 shipments in November. Lutnick's Senate Banking hearing is Thursday, and senators have a subpoena authorized. The China halt on compliant chips may widen. Huang's end-to-end compliance model for overseas cloud customers is still undefined. Any new rule or probe finding hits Nvidia and AMD.",
     "tickers": [
       "NVDA",
       "AMD"
@@ -34743,22 +34814,27 @@
       "Nvidia",
       "AMD",
       "Lutnick",
-      "Huang"
+      "Huang",
+      "Trump",
+      "Reuters"
     ],
     "industry": "Policy",
     "event_type": "policy",
-    "key_number": "No reason or duration for the China halt. China and Hong Kong revenue was $11.05B last quarter, so that revenue stream is at risk. Nvidia already stopped H200 shipments in November",
+    "key_number": "China says Trump is open to more chip exports. There is no official US change. Nvidia has halted shipments of several still-legal chips. The truce expires Jan 10. Trump told Reuters he is open to AI safeguards if China agrees",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-12-15-huang-dinner",
       "2026-12-15-nvda-china",
       "2026-12-17-lutnick",
       "2027-01-us-china-truce",
-      "2026-11-05-nvda-h200"
+      "2026-11-05-nvda-h200",
+      "2026-12-16-china-chips",
+      "2026-12-18-ndaa",
+      "2026-11-10-nvda-probe"
     ],
-    "connection_notes": "The hearing has not happened, the halt may still widen, and the compliance model is still undefined, so this stays developing. Thursday's testimony is the linked Lutnick row. The halt that already happened is the linked China row. No new rule text was stated. Dec 16 digest. No reason or duration was given, so this stays developing. $11.05 billion is last quarter's China and Hong Kong revenue, not a share price. The November H200 stop is the linked row. The halt that already happened is the linked China row."
+    "connection_notes": "The hearing has not happened, the halt may still widen, and the compliance model is still undefined, so this stays developing. Thursday's testimony is the linked Lutnick row. The halt that already happened is the linked China row. No new rule text was stated. Dec 16 digest. No reason or duration was given, so this stays developing. $11.05 billion is last quarter's China and Hong Kong revenue, not a share price. The November H200 stop is the linked row. The halt that already happened is the linked China row. Dec 17 digest. There is no official US change, and the halt is still in place, so this stays developing. The China statement that drove Wednesday's rally is the linked happened row. The four named chips stay on that halt row. Jan 10 is the linked truce. Lutnick's hearing is today."
   },
   {
     "id": "2026-12-15-nvda-financing",
@@ -34818,7 +34894,9 @@
       "2026-12-02-ai-debt",
       "2027-orcl-openai-payments",
       "2026-12-15-capex-cuts",
-      "2026-12-16-crwv-campus"
+      "2026-12-16-crwv-campus",
+      "2026-12-16-avgo-orcl",
+      "2026-12-17-openai-burn"
     ],
     "connection_notes": "The quarter is in, on the linked earnings row. The financing test has not happened, so this stays developing. $90-95 billion, -$24.4 billion and $638 billion are the figures from that quarter, not a share price. Nvidia's payment terms and the BofA survey are the linked rows. Dec 16 digest. The financing question is still open, so this stays developing. $30.8 billion was already on the linked earnings row. Fully funded through 2030 was already in that older text as fiscal 2030. Cash burn is the bear case is the new wording. No new share price was stated."
   },
@@ -34971,7 +35049,8 @@
     "related_ids": [
       "2026-12-09-meta-cma",
       "2026-12-14-meta-whatsapp",
-      "2026-12-16-ai-bill"
+      "2026-12-16-ai-bill",
+      "2026-12-17-openai-agents"
     ],
     "connection_notes": "The investigation is still open, and no final decision or EU action was stated, so this stays developing. The order itself is the linked happened row. No stock move was stated. Dec 16 digest. The probe is still open, so this stays developing. The order was already on the linked row. Small regulatory overhang is the new wording. No stock move was stated."
   },
@@ -35005,8 +35084,8 @@
     "date": "2027-01-05",
     "date_precision": "day",
     "status": "upcoming",
-    "title": "Next Anthropic unlock Tuesday, Jan 5: up to 303 million shares",
-    "summary": "The Dec 16 digest says the next Anthropic unlock is 303 million shares on Jan 5. There are 23 staggered release dates through Nov 2027. No date is set for its first earnings, and the 10-K is due by Mar 31. The next Anthropic unlock is Tuesday, Jan 5, up to 303 million shares. That is supply pressure on ANT after today's release.",
+    "title": "Anthropic lock-up release Tuesday, Jan 5: 303 million shares",
+    "summary": "The Dec 17 digest says Anthropic's lock-up release of 303 million shares is Tuesday, Jan 5. The Dec 16 digest says the next Anthropic unlock is 303 million shares on Jan 5. There are 23 staggered release dates through Nov 2027. No date is set for its first earnings, and the 10-K is due by Mar 31. The next Anthropic unlock is Tuesday, Jan 5, up to 303 million shares. That is supply pressure on ANT after today's release.",
     "tickers": [
       "ANT"
     ],
@@ -35015,19 +35094,20 @@
     ],
     "industry": "AI/Cloud",
     "event_type": "lockup",
-    "key_number": "Jan 5: 303 million shares. One of 23 staggered release dates through Nov 2027. No first-earnings date is set. The 10-K is due by Mar 31",
+    "key_number": "Tuesday, Jan 5: lock-up release of 303 million shares",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2027-01-19-ant-lockup",
       "2026-12-15-ant-lockup",
       "2026-12-18-ndx-futures",
       "2026-12-21-nasdaq-100",
       "2026-12-11-nasdaq-100",
-      "2027-02-02-ant-lockup"
+      "2027-02-02-ant-lockup",
+      "2026-12-17-ant-loan"
     ],
-    "connection_notes": "Status is upcoming. Up to 303 million shares is the same count as today's release, and it is a later date. Jan 19's up to 353 million shares, and the co-founder lock until late 2027, are the linked ladder row. Today's release and the Nasdaq-100 rebalance are the other linked rows. No price was stated. Dec 16 digest. Status stays upcoming. 303 million shares was already on this row. 23 dates through Nov 2027, the missing earnings date and the Mar 31 10-K are new. Nov 2027 and Mar 31 are not this row's date. Jan 19 and Feb 2 are the linked rows."
+    "connection_notes": "Status is upcoming. Up to 303 million shares is the same count as today's release, and it is a later date. Jan 19's up to 353 million shares, and the co-founder lock until late 2027, are the linked ladder row. Today's release and the Nasdaq-100 rebalance are the other linked rows. No price was stated. Dec 16 digest. Status stays upcoming. 303 million shares was already on this row. 23 dates through Nov 2027, the missing earnings date and the Mar 31 10-K are new. Nov 2027 and Mar 31 are not this row's date. Jan 19 and Feb 2 are the linked rows. Dec 17 digest. Status stays upcoming. 303 million shares was already on this row. This note does not say up to. The earlier up to 303 million stays in the older text. Jan 19 and Feb 2 stay on their own rows. No price was stated."
   },
   {
     "id": "2026-12-15-swing",
@@ -35109,7 +35189,9 @@
       "2026-12-09-orcl-earnings",
       "2026-12-16-jbl",
       "2026-12-15-power",
-      "2026-12-17-mu"
+      "2026-12-17-mu",
+      "2026-12-17-futures",
+      "2026-12-16-close"
     ],
     "connection_notes": "Wednesday premarket. +1.43% is QQQ versus Tuesday's about $626.53 close. Futures are a 1.0% to 1.3% range, so move_pct stays empty. $635.46 is the 8:11 AM QQQ price. Around 26,285 is the 6:41 AM futures level. The chips are green with no percents on this row. Retail sales and the PMIs are still ahead."
   },
@@ -35144,7 +35226,8 @@
       "2026-12-16-crypto",
       "2026-12-15-power",
       "2026-12-14-close",
-      "2026-12-15-swing"
+      "2026-12-15-swing",
+      "2026-12-16-close"
     ],
     "connection_notes": "Tuesday's close. The index moves differ, so move_pct stays empty. 6,893.46 and 23,106.43 are index levels, not a share price. None of 16 sectors is the breadth count. Oracle's jump is the linked earnings row. Wednesday's premarket is the linked futures row."
   },
@@ -35175,7 +35258,8 @@
       "2026-12-16-fed-path",
       "2026-12-16-retail",
       "2026-12-10-hike-odds",
-      "2027-01-26-fomc"
+      "2027-01-26-fomc",
+      "2026-12-17-rates"
     ],
     "connection_notes": "Wednesday morning rates. 4.84% is the 10-year yield, and about 83% is January hike odds, so price_mentioned and move_pct stay empty. The Dec 9 hike was already on the FOMC row. The PPI print is the linked row. The open January path is the linked developing row."
   },
@@ -35206,7 +35290,8 @@
     "related_ids": [
       "2026-12-15-close",
       "2026-12-14-yields-bitcoin",
-      "2026-12-07-bitcoin"
+      "2026-12-07-bitcoin",
+      "2026-12-17-oil-bitcoin"
     ],
     "connection_notes": "Bitcoin is the Wednesday morning level. About $43,780 is not a stock price, so price_mentioned stays empty. The three stocks each fell about 4% Tuesday, and Bitcoin is down more than 25% in two weeks, so move_pct stays empty. Two weeks is not a day. Tuesday's stock close is the linked row."
   },
@@ -35373,7 +35458,9 @@
       "2026-12-15-close",
       "2026-12-02-vst",
       "2026-12-14-vst-queue",
-      "2026-12-10-power"
+      "2026-12-10-power",
+      "2026-12-16-power",
+      "2026-12-17-meta-louisiana"
     ],
     "connection_notes": "Tuesday's closes, with Vertiv's early Wednesday premarket indication in the same note. $129.82 is Vistra's Tuesday close, so it is the stored price. Constellation is a $242 to $243 range, so it is not a single price. About 2.5% is Vertiv's Wednesday indication, a different name and a different session, so move_pct stays empty. NRG was higher with no figure. Tuesday's Dow drop is the linked close."
   },
@@ -35409,7 +35496,9 @@
       "2026-12-17-mu",
       "2026-12-15-ant-lockup",
       "2026-12-09-avgo-earnings",
-      "2026-12-15-net"
+      "2026-12-15-net",
+      "2026-12-16-mu-apple",
+      "2026-12-16-avgo-orcl"
     ],
     "connection_notes": "Wednesday premarket. About 1.9%, about 2.7% and about 3.4% are three different names, so price_mentioned and move_pct stay empty. No share price was stated. Thursday's Micron report is the linked row. The analyst is unnamed."
   },
@@ -35436,7 +35525,8 @@
     "source_digest_date": "2026-12-16",
     "related_ids": [
       "2026-12-15-nvda-china",
-      "2026-12-01-hang-seng"
+      "2026-12-01-hang-seng",
+      "2026-12-17-asia"
     ],
     "connection_notes": "Wednesday's Asia session. The index moves and MiniMax's 5.7% differ, and no US share price was stated, so price_mentioned and move_pct stay empty. The Nvidia halt is the linked row."
   },
@@ -35469,7 +35559,9 @@
       "2026-12-21-nasdaq-100",
       "2026-12-11-nasdaq-100",
       "2026-12-01-crwv-loan",
-      "2026-12-15-nvda-china"
+      "2026-12-15-nvda-china",
+      "2026-12-16-neoclouds",
+      "2026-12-17-georgia-power"
     ],
     "connection_notes": "The signing day was not stated, so this row is the Dec 16 digest day. The loan is in, so this is happened. $4.3 billion, 7.4% and more than $14 billion are financing figures, not a share price. 59,688 is the GPU count. About 42% is the 2026 decline, not a session move, so move_pct stays empty. The Nasdaq-100 exit and the Indiantown campus are the linked rows."
   },
@@ -35499,7 +35591,8 @@
     "related_ids": [
       "2026-12-16-crwv-loan",
       "2026-12-14-crwv",
-      "2026-12-15-orcl-capex"
+      "2026-12-15-orcl-capex",
+      "2026-12-16-neoclouds"
     ],
     "connection_notes": "The campus is still a plan, so this stays developing. 192.5MW is the size. No dollar figure and no stock move were stated. The Dalton loan and the earlier Indiantown mention are the linked rows."
   },
@@ -35532,7 +35625,10 @@
     "related_ids": [
       "2026-12-15-ant-lockup",
       "2026-12-14-skydive",
-      "2026-12-15-meta-watch"
+      "2026-12-15-meta-watch",
+      "2026-12-17-state-ai-suit",
+      "2026-12-17-openai-agents",
+      "2026-12-17-state-ai-watch"
     ],
     "connection_notes": "The proposal is early stage and not law, so this stays developing. No bill number and no stock move were stated. The agent launches and the Anthropic tape are the linked rows."
   },
@@ -35541,8 +35637,8 @@
     "date": "2026-12-16",
     "date_precision": "day",
     "status": "developing",
-    "title": "About 83% odds of a January Fed hike",
-    "summary": "FedWatch prices about 83% odds of a January hike. Retail sales, PMIs and next month's jobs and CPI will decide it. The names are QQQ and TQQQ.",
+    "title": "About 83% odds of a January Fed hike; jobs and CPI decide it",
+    "summary": "The Dec 17 digest says FedWatch puts the odds of a January hike at about 83%. The December jobs report and CPI decide it. Thursday morning the 10-year is about 4.94% and the 2-year is about 4.74%. FedWatch prices about 83% odds of a January hike. Retail sales, PMIs and next month's jobs and CPI will decide it. The names are QQQ and TQQQ.",
     "tickers": [
       "QQQ",
       "TQQQ"
@@ -35555,10 +35651,10 @@
     ],
     "industry": "Macro",
     "event_type": "fed",
-    "key_number": "About 83% odds of a January hike. Retail sales, PMIs and next month's jobs and CPI will decide it",
+    "key_number": "About 83% odds of a January hike. The December jobs report and CPI decide it. Thursday morning the 10-year is about 4.94% and the 2-year is about 4.74%",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-12-16-futures",
       "2026-12-16-rates",
@@ -35568,9 +35664,16 @@
       "2027-01-08-jobs",
       "2027-01-13-cpi",
       "2027-01-26-fomc",
-      "2026-12-10-hike-odds"
+      "2026-12-10-hike-odds",
+      "2026-12-17-rates",
+      "2026-12-17-boe",
+      "2026-12-17-ecb",
+      "2026-12-17-oil-bitcoin",
+      "2026-12-17-iran",
+      "2026-12-17-iran-watch",
+      "2026-12-17-claims"
     ],
-    "connection_notes": "The January decision has not happened, so this stays developing. About 83% is hike odds, not a stock move. Retail sales and the PMIs are still ahead today. Next month's jobs and CPI, and the Jan 26-27 meeting, are the linked rows. The Wednesday rates snapshot is the linked happened row."
+    "connection_notes": "The January decision has not happened, so this stays developing. About 83% is hike odds, not a stock move. Retail sales and the PMIs are still ahead today. Next month's jobs and CPI, and the Jan 26-27 meeting, are the linked rows. The Wednesday rates snapshot is the linked happened row. Dec 17 digest. The January decision has not happened, so this stays developing. About 83% was already the odds. The new point is that the December jobs report and CPI decide it. Retail sales are now in, on the linked row. About 4.94% and about 4.74% are Thursday morning yields, not stock prices. They are also on the linked rates row."
   },
   {
     "id": "2026-12-16-ukraine-talks",
@@ -35627,9 +35730,9 @@
     "id": "2026-12-18-ndaa",
     "date": "2026-12-18",
     "date_precision": "day",
-    "status": "upcoming",
-    "title": "Congress aims to pass the NDAA and its China chip bills Friday",
-    "summary": "Friday, Dec 18, Congress aims to pass the NDAA, with its China chip bills, before the recess. Semis and semicap are at risk. The names are NVDA, AMD, AMAT, LRCX, KLAC and ASML.",
+    "status": "developing",
+    "title": "House defeated the NDAA 205-216; the path is unclear before the recess",
+    "summary": "The Dec 17 digest says the defense bill failed in the House for the third time this month, 205-216, on Dec 16, so its China chip-export provisions are now in doubt before the recess. That is a relief for NVDA, AMD and chip-equipment names, AMAT, LRCX and KLAC. The Senate separately passed the Chip Equip Act by unanimous consent, barring CHIPS Act recipients from buying chipmaking equipment from China-controlled companies. After three House failures, the path is unclear. No Congress in 65 years has failed to clear an NDAA. Friday, Dec 18, is still the target date for the recess. Friday, Dec 18, Congress aims to pass the NDAA, with its China chip bills, before the recess. Semis and semicap are at risk. The names are NVDA, AMD, AMAT, LRCX, KLAC and ASML.",
     "tickers": [
       "NVDA",
       "AMD",
@@ -35645,23 +35748,27 @@
       "Applied Materials",
       "Lam Research",
       "KLA",
-      "ASML"
+      "ASML",
+      "House",
+      "Senate"
     ],
     "industry": "Policy",
     "event_type": "policy",
-    "key_number": "Friday, Dec 18: Congress aims to pass the NDAA, with its China chip bills, before the recess. Semis and semicap at risk",
+    "key_number": "House defeated the NDAA 205-216 on Dec 16, the third failure this month. China chip-export provisions are in doubt before the recess. The Senate passed the Chip Equip Act by unanimous consent. No Congress in 65 years has failed to clear an NDAA",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-12-02-export-curbs",
       "2027-01-us-china-truce",
       "2026-12-18-ndx-futures",
       "2026-12-17-lutnick",
       "2026-12-15-nvda-china",
-      "2026-12-15-trump-xi"
+      "2026-12-15-trump-xi",
+      "2026-12-16-china-chips",
+      "2026-12-15-nvda-exports"
     ],
-    "connection_notes": "Status is upcoming. The bills are not passed. The developing bill text, Beijing's retaliation threat and the Jan 10 truce are the linked rows. Options expiration is the same day. No stock move was stated."
+    "connection_notes": "Status is upcoming. The bills are not passed. The developing bill text, Beijing's retaliation threat and the Jan 10 truce are the linked rows. Options expiration is the same day. No stock move was stated. Dec 17 digest. The House vote has happened and the bill did not pass, so this is no longer an upcoming passage. The path before Friday's recess is still open, so this is developing. The row stays on Dec 18, the recess target. 205-216 is the vote. The Chip Equip Act passage is in this note. No stock move was stated. Options expiration is the same day."
   },
   {
     "id": "2026-12-24-early-close",
@@ -35669,7 +35776,7 @@
     "date_precision": "day",
     "status": "upcoming",
     "title": "US markets close early Thursday at 1 PM",
-    "summary": "US markets close early Thursday, Dec 24, at 1 PM. Friday, Dec 25, markets are closed.",
+    "summary": "The Dec 17 digest restates that markets close early Thursday, Dec 24, at 1 PM, and that markets are closed Friday, Dec 25. US markets close early Thursday, Dec 24, at 1 PM. Friday, Dec 25, markets are closed.",
     "tickers": [],
     "companies": [],
     "industry": "Macro",
@@ -35677,69 +35784,74 @@
     "key_number": "US markets close early Thursday, Dec 24, at 1 PM. Friday, Dec 25, markets are closed",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-12-25-christmas"
     ],
-    "connection_notes": "Status is upcoming. 1 PM is the Thursday close. Friday's full close is the linked row. No session price was stated."
+    "connection_notes": "Status is upcoming. 1 PM is the Thursday close. Friday's full close is the linked row. No session price was stated. Dec 17 digest. Status stays upcoming. 1 PM was already the Thursday close. Friday's full close is the linked row. No new time was stated."
   },
   {
     "id": "2027-01-08-jobs",
     "date": "2027-01-08",
     "date_precision": "day",
     "status": "upcoming",
-    "title": "December jobs report on Jan 8",
-    "summary": "The December jobs report is Jan 8. With retail sales and PMIs, it is one of the prints that will decide the January hike odds.",
+    "title": "December jobs report Friday, Jan 8",
+    "summary": "The Dec 17 digest says the December jobs report is Friday, Jan 8. With CPI, it decides the January hike, which is about 83% priced. The December jobs report is Jan 8. With retail sales and PMIs, it is one of the prints that will decide the January hike odds.",
     "tickers": [
       "QQQ"
     ],
     "companies": [],
     "industry": "Macro",
     "event_type": "macro_data",
-    "key_number": "December jobs report on Jan 8. One of the prints that will decide the January hike odds",
+    "key_number": "Friday, Jan 8: December jobs report. With CPI, it decides the January hike. A hike is about 83% priced",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-12-16-fed-path",
       "2026-12-04-jobs",
       "2027-01-13-cpi",
-      "2027-01-26-fomc"
+      "2027-01-26-fomc",
+      "2026-12-17-claims",
+      "2026-12-17-rates",
+      "2026-12-16-retail"
     ],
-    "connection_notes": "Status is upcoming. No consensus figure was stated. The January hike path, December CPI and the Jan 26-27 meeting are the linked rows."
+    "connection_notes": "Status is upcoming. No consensus figure was stated. The January hike path, December CPI and the Jan 26-27 meeting are the linked rows. Dec 17 digest. Status stays upcoming. No consensus figure was stated. About 83% is hike odds, not a stock move. CPI and the Jan 26-27 meeting are the linked rows. Thursday's claims are the survey week, on the linked row."
   },
   {
     "id": "2027-01-13-cpi",
     "date": "2027-01-13",
     "date_precision": "day",
     "status": "upcoming",
-    "title": "December CPI on Jan 13",
-    "summary": "December CPI is Jan 13. With the jobs report, it is one of the prints that will decide the January hike odds.",
+    "title": "December CPI Wednesday, Jan 13",
+    "summary": "The Dec 17 digest says December CPI is Wednesday, Jan 13. With the jobs report, it decides the January hike, which is about 83% priced. December CPI is Jan 13. With the jobs report, it is one of the prints that will decide the January hike odds.",
     "tickers": [
       "QQQ"
     ],
     "companies": [],
     "industry": "Macro",
     "event_type": "macro_data",
-    "key_number": "December CPI on Jan 13. One of the prints that will decide the January hike odds",
+    "key_number": "Wednesday, Jan 13: December CPI. With the jobs report, it decides the January hike. A hike is about 83% priced",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-12-16-fed-path",
       "2027-01-08-jobs",
       "2026-12-10-cpi",
-      "2027-01-26-fomc"
+      "2027-01-26-fomc",
+      "2026-12-17-rates",
+      "2026-12-16-retail"
     ],
-    "connection_notes": "Status is upcoming. No consensus figure was stated. The January hike path, the jobs report and the Jan 26-27 meeting are the linked rows. The prior CPI print is linked."
+    "connection_notes": "Status is upcoming. No consensus figure was stated. The January hike path, the jobs report and the Jan 26-27 meeting are the linked rows. The prior CPI print is linked. Dec 17 digest. Status stays upcoming. No consensus figure was stated. About 83% is hike odds, not a stock move. The jobs report and the Jan 26-27 meeting are the linked rows."
   },
   {
     "id": "2027-01-26-fomc",
     "date": "2027-01-26",
     "date_precision": "day",
     "status": "upcoming",
-    "title": "FOMC meets Jan 26-27",
-    "summary": "The FOMC meets Jan 26-27. FedWatch prices about 83% odds of a hike at the January meeting. Retail sales, PMIs and next month's jobs and CPI will decide it.",
+    "title": "FOMC meets Jan 26-27, with a hike about 83% priced",
+    "summary": "The Dec 17 digest says the Fed meets Jan 26-27, with a hike about 83% priced. The December jobs report and CPI decide it. The FOMC meets Jan 26-27. FedWatch prices about 83% odds of a hike at the January meeting. Retail sales, PMIs and next month's jobs and CPI will decide it.",
     "tickers": [
       "QQQ",
       "TQQQ"
@@ -35750,17 +35862,854 @@
     ],
     "industry": "Macro",
     "event_type": "fed",
-    "key_number": "FOMC meets Jan 26-27. FedWatch prices about 83% odds of a January hike. Retail sales, PMIs, jobs and CPI will decide it",
+    "key_number": "Jan 26-27. A hike is about 83% priced. The December jobs report and CPI decide it",
     "price_mentioned": null,
     "move_pct": null,
-    "source_digest_date": "2026-12-16",
+    "source_digest_date": "2026-12-17",
     "related_ids": [
       "2026-12-16-rates",
       "2026-12-16-fed-path",
       "2027-01-08-jobs",
       "2027-01-13-cpi",
-      "2026-12-09-fomc"
+      "2026-12-09-fomc",
+      "2026-12-17-rates",
+      "2026-12-16-retail",
+      "2026-12-17-boe"
     ],
-    "connection_notes": "Status is upcoming. The meeting spans Jan 26-27, and the row sits on the first day. About 83% is hike odds, not a stock move. No decision time was stated. The open path, the Dec 9 hike, jobs and CPI are the linked rows."
+    "connection_notes": "Status is upcoming. The meeting spans Jan 26-27, and the row sits on the first day. About 83% is hike odds, not a stock move. No decision time was stated. The open path, the Dec 9 hike, jobs and CPI are the linked rows. Dec 17 digest. Status stays upcoming. The meeting spans Jan 26-27, and the row sits on the first day. About 83% was already the odds. Thursday morning's 10-year and 2-year are the linked rates row, not this meeting's yields. Jobs and CPI are the linked rows."
+  },
+  {
+    "id": "2026-12-17-futures",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "QQQ $650.88 premarket, up 1.87%, a second day of the chip rally",
+    "summary": "QQQ is $650.88 premarket at 8:20 AM, up 1.87% from Wednesday's close of $638.94. Nasdaq-100 futures are about 27,038, up about 1.95%. It is a second day of a chip-led rally: NVDA +4.7%, AMD +3.6%, MU +2.5%, AVGO +2.0%, SNDK +5.4%, CRWV +5.1% and VRT +5.1% premarket versus Wednesday's closes. The open leans TQQQ, but Lutnick's Senate testimony at 9:00 and Micron after the close could flip it.",
+    "tickers": [
+      "QQQ",
+      "TQQQ",
+      "NVDA",
+      "AMD",
+      "MU",
+      "AVGO",
+      "SNDK",
+      "CRWV",
+      "VRT"
+    ],
+    "companies": [
+      "QQQ",
+      "Nasdaq-100",
+      "Nvidia",
+      "AMD",
+      "Micron",
+      "Broadcom",
+      "SanDisk",
+      "CoreWeave",
+      "Vertiv",
+      "TQQQ"
+    ],
+    "industry": "Macro",
+    "event_type": "market_move",
+    "key_number": "QQQ $650.88 at 8:20 AM, +1.87% from Wednesday's $638.94 close. Nasdaq-100 futures about 27,038, up about 1.95%. Premarket vs Wednesday: NVDA +4.7%, AMD +3.6%, MU +2.5%, AVGO +2.0%, SNDK +5.4%, CRWV +5.1%, VRT +5.1%. The open leans TQQQ. Lutnick at 9:00 and Micron after the close could flip it",
+    "price_mentioned": {
+      "ticker": "QQQ",
+      "price": 650.88
+    },
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-16-close",
+      "2026-12-16-futures",
+      "2026-12-17-lutnick",
+      "2026-12-17-mu",
+      "2026-12-17-rates",
+      "2026-12-17-claims",
+      "2026-12-16-mu-apple",
+      "2026-12-16-neoclouds",
+      "2026-12-16-power",
+      "2026-12-16-avgo-orcl",
+      "2026-12-17-ant-loan",
+      "2026-12-17-asia"
+    ],
+    "connection_notes": "Thursday premarket at 8:20 AM. $650.88 is the QQQ price, so it is stored. +1.87% is QQQ versus Wednesday's $638.94 close. Futures are up about 1.95%, and the chip moves differ, so move_pct stays empty. $638.94 is Wednesday's QQQ close, not this row's price. Lutnick's hearing and Micron's report are still ahead."
+  },
+  {
+    "id": "2026-12-16-close",
+    "date": "2026-12-16",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "Wednesday bounce: Nasdaq up 1.48%, ending the Dow's five-day slide",
+    "summary": "Wednesday's bounce: the Nasdaq Composite rose 1.48% to 23,448, the S&P 500 rose 1.17% to 6,974 and the Dow rose 0.43% to 47,916, breaking the Dow's five-day losing streak. AMD jumped 9.3% and Micron 7.9%. Tech, communication services and financials led.",
+    "tickers": [
+      "AMD",
+      "MU"
+    ],
+    "companies": [
+      "Nasdaq",
+      "S&P 500",
+      "Dow",
+      "AMD",
+      "Micron"
+    ],
+    "industry": "Macro",
+    "event_type": "market_move",
+    "key_number": "Wednesday: Nasdaq Composite +1.48% to 23,448. S&P 500 +1.17% to 6,974. Dow +0.43% to 47,916, breaking a five-day losing streak. AMD +9.3%. Micron +7.9%. Tech, communication services and financials led",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-futures",
+      "2026-12-16-futures",
+      "2026-12-15-close",
+      "2026-12-16-mu-apple",
+      "2026-12-16-china-chips",
+      "2026-12-16-neoclouds",
+      "2026-12-16-power",
+      "2026-12-16-avgo-orcl",
+      "2026-12-17-samsung-texas",
+      "2026-12-17-mu",
+      "2026-11-10-nvda-probe"
+    ],
+    "connection_notes": "Wednesday's close. The index moves differ, so price_mentioned and move_pct stay empty. 23,448, 6,974 and 47,916 are index levels. AMD's 9.3% and Micron's 7.9% are two stocks. Micron's $801.79 close is the linked Apple-deal row. Thursday's premarket is the linked futures row."
+  },
+  {
+    "id": "2026-12-17-rates",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "10-year about 4.94%; January hike odds still about 83%",
+    "summary": "Rates are still the headwind. CME FedWatch puts the odds of a Fed hike at the January meeting around 83%. The 10-year yield is about 4.94% and the 2-year about 4.74% this morning, Benzinga reported. Higher yields hurt expensive tech.",
+    "tickers": [],
+    "companies": [
+      "Federal Reserve",
+      "FedWatch",
+      "Benzinga"
+    ],
+    "industry": "Macro",
+    "event_type": "fed",
+    "key_number": "January hike odds around 83%. 10-year about 4.94%. 2-year about 4.74%. Higher yields hurt expensive tech",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-16-rates",
+      "2026-12-16-fed-path",
+      "2027-01-26-fomc",
+      "2027-01-08-jobs",
+      "2027-01-13-cpi",
+      "2026-12-16-retail",
+      "2026-12-17-boe",
+      "2026-12-17-ecb",
+      "2026-12-17-futures",
+      "2026-12-17-oil-bitcoin",
+      "2026-12-09-fomc",
+      "2026-12-17-iran",
+      "2026-12-17-iran-watch"
+    ],
+    "connection_notes": "Thursday morning yields. About 4.94% and about 4.74% are yields, and around 83% is January hike odds, so price_mentioned and move_pct stay empty. Wednesday's 4.84% 10-year stays on the linked row. The open path is the linked developing row."
+  },
+  {
+    "id": "2026-12-17-oil-bitcoin",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "WTI about $79.46; Bitcoin about $45,009 after a brutal stretch",
+    "summary": "Oil is up again. WTI is about $79.46, up 1.95%, and Brent is about $87.64, after a 3%+ gain Wednesday. Bitcoin is about $45,009, up 2.8% in 24 hours after a brutal stretch.",
+    "tickers": [],
+    "companies": [
+      "WTI",
+      "Brent",
+      "Bitcoin"
+    ],
+    "industry": "Macro",
+    "event_type": "market_move",
+    "key_number": "WTI about $79.46, +1.95%. Brent about $87.64. Oil gained 3%+ Wednesday. Bitcoin about $45,009, up 2.8% in 24 hours after a brutal stretch",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-rates",
+      "2026-12-17-iran",
+      "2026-12-16-crypto",
+      "2026-12-14-yields-bitcoin",
+      "2026-12-16-fed-path",
+      "2026-12-11-yields-oil",
+      "2026-12-17-iran-watch"
+    ],
+    "connection_notes": "Thursday morning oil and Bitcoin. About $79.46, about $87.64 and about $45,009 are not stock prices, so price_mentioned stays empty. +1.95%, Wednesday's 3%+ oil gain and Bitcoin's 2.8% differ, so move_pct stays empty. Wednesday's Bitcoin level is the linked row. Iran's overnight tanker hits are the linked row."
+  },
+  {
+    "id": "2026-12-16-china-chips",
+    "date": "2026-12-16",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "China says Trump is willing to export more chips; the White House has not confirmed",
+    "summary": "China's foreign ministry says Trump told Xi he is \"willing to export more chips to China.\" The White House has not confirmed it. This drove Wednesday's semi rally in NVDA, AMD, MU and SOX.",
+    "tickers": [
+      "NVDA",
+      "AMD",
+      "MU",
+      "SOX"
+    ],
+    "companies": [
+      "China's foreign ministry",
+      "Trump",
+      "Xi",
+      "White House",
+      "Nvidia",
+      "AMD",
+      "Micron",
+      "SOX"
+    ],
+    "industry": "Policy",
+    "event_type": "policy",
+    "key_number": "China's foreign ministry: Trump told Xi he is \"willing to export more chips to China.\" The White House has not confirmed it. It drove Wednesday's semi rally in NVDA, AMD, MU and SOX",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-15-nvda-exports",
+      "2026-12-15-nvda-china",
+      "2027-01-us-china-truce",
+      "2026-12-18-ndaa",
+      "2026-12-17-lutnick",
+      "2026-12-16-close",
+      "2026-11-10-nvda-probe",
+      "2026-12-17-asia"
+    ],
+    "connection_notes": "The comment drove Wednesday's rally, so this row is Dec 16. The statement is out, so this is happened. The White House has not confirmed it, and that open question is the linked developing row. No share price was stated. Wednesday's index close is the linked row."
+  },
+  {
+    "id": "2026-12-17-state-ai-suit",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "Four states sued to halt high-risk AI models until they are proven safe",
+    "summary": "Kentucky, New Hampshire, New Mexico and Rhode Island sued Anthropic, OpenAI, Google/Alphabet, Meta and SpaceX, plus Alibaba, DeepSeek, Moonshot and Z.ai, in federal court to halt \"high-risk\" AI models until proven safe. It is a new legal overhang for ANT, GOOGL, META, BABA and the AI trade, though early.",
+    "tickers": [
+      "ANT",
+      "GOOGL",
+      "META",
+      "SPCX",
+      "BABA"
+    ],
+    "companies": [
+      "Kentucky",
+      "New Hampshire",
+      "New Mexico",
+      "Rhode Island",
+      "Anthropic",
+      "OpenAI",
+      "Google",
+      "Alphabet",
+      "Meta",
+      "SpaceX",
+      "Alibaba",
+      "DeepSeek",
+      "Moonshot",
+      "Z.ai"
+    ],
+    "industry": "Policy",
+    "event_type": "policy",
+    "key_number": "Four states sued in federal court to halt \"high-risk\" AI models until proven safe. Defendants include Anthropic, OpenAI, Google/Alphabet, Meta, SpaceX, Alibaba, DeepSeek, Moonshot and Z.ai. A new legal overhang, though early",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-state-ai-watch",
+      "2026-12-16-ai-bill",
+      "2026-12-17-ai-accord",
+      "2026-12-17-openai-agents",
+      "2026-12-17-asia"
+    ],
+    "connection_notes": "The filing day was not stated, so this row is the Dec 17 digest day. The suit is filed, so this is happened. No stock move was stated. A preliminary injunction has not been filed, and that watch is the linked row."
+  },
+  {
+    "id": "2026-12-17-ai-accord",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "Microsoft signed the White House Accord on Super Intelligence",
+    "summary": "Trump says Amazon and Microsoft can join the White House Accord on Super Intelligence, and Microsoft confirmed it signed. That is political cover for AMZN and MSFT.",
+    "tickers": [
+      "AMZN",
+      "MSFT"
+    ],
+    "companies": [
+      "Trump",
+      "Amazon",
+      "Microsoft",
+      "White House"
+    ],
+    "industry": "Policy",
+    "event_type": "policy",
+    "key_number": "Trump says Amazon and Microsoft can join the White House Accord on Super Intelligence. Microsoft confirmed it signed. Political cover for AMZN and MSFT",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-state-ai-suit",
+      "2026-12-17-openai-agents",
+      "2026-12-14-skydive"
+    ],
+    "connection_notes": "The day was not stated, so this row is the Dec 17 digest day. Microsoft has signed, so this is happened. The note does not say Amazon has signed. No stock move was stated."
+  },
+  {
+    "id": "2026-12-17-iran",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "Iran hit more tankers overnight and announced a new phase for Hormuz",
+    "summary": "Iran hit more tankers overnight around the Strait of Hormuz and announced a new \"phase of management\" of the strait, though Bloomberg says Gulf oil flows are holding. Higher oil feeds yields and the hike case.",
+    "tickers": [],
+    "companies": [
+      "Iran",
+      "Bloomberg"
+    ],
+    "industry": "Geopolitics",
+    "event_type": "geopolitics",
+    "key_number": "More tankers hit overnight around the Strait of Hormuz. Iran announced a new \"phase of management\" of the strait. Bloomberg says Gulf oil flows are holding. Higher oil feeds yields and the hike case",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-iran-watch",
+      "2026-12-17-oil-bitcoin",
+      "2026-12-14-hormuz-ban",
+      "2026-12-07-iran",
+      "2026-12-04-hormuz",
+      "2026-12-17-rates",
+      "2026-12-16-fed-path"
+    ],
+    "connection_notes": "The hits were overnight before this Thursday morning note, so this row is Dec 17. The attacks and the announcement are reported, so this is happened. No oil price is on this line. Thursday's oil prices are the linked row. A wider disruption has not been reported, and that watch is the linked row."
+  },
+  {
+    "id": "2026-12-16-mu-apple",
+    "date": "2026-12-16",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "Apple signed an $8.5B Micron deal; MU rose 7.9% to $801.79",
+    "summary": "Micron rose 7.9% Wednesday to $801.79 after Apple signed an $8.5 billion deal for specialized modem memory made at Micron's Virginia plant. Thursday's report is still ahead.",
+    "tickers": [
+      "MU",
+      "AAPL"
+    ],
+    "companies": [
+      "Micron",
+      "Apple"
+    ],
+    "industry": "Semiconductors",
+    "event_type": "deal",
+    "key_number": "MU +7.9% Wednesday to $801.79. Apple signed an $8.5B deal for specialized modem memory made at Micron's Virginia plant",
+    "price_mentioned": {
+      "ticker": "MU",
+      "price": 801.79
+    },
+    "move_pct": 7.9,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-mu",
+      "2026-12-16-close",
+      "2026-12-17-futures",
+      "2026-12-16-chips",
+      "2026-12-17-samsung-texas"
+    ],
+    "connection_notes": "The deal is signed and Wednesday's close is in, so this is happened. $801.79 and +7.9% are Wednesday's Micron close, so they are the stored price and move. Apple's move was not stated. $8.5 billion is the contract, not a share price. Thursday's report is the linked earnings row."
+  },
+  {
+    "id": "2026-12-17-ant-loan",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "Anthropic is in early talks to borrow about $17B for Nvidia chips",
+    "summary": "Anthropic is in early talks to borrow about $17 billion through Goldman, Apollo and Blackstone to buy Nvidia chips, Bloomberg reported. It would be the first deal under Nvidia's $500 billion AI-financing program. That is bullish for NVDA demand, but more debt-funded AI capex is a bubble-watch item. ANT is about +3% premarket.",
+    "tickers": [
+      "ANT",
+      "NVDA",
+      "GS",
+      "APO",
+      "BX"
+    ],
+    "companies": [
+      "Anthropic",
+      "Nvidia",
+      "Goldman",
+      "Apollo",
+      "Blackstone",
+      "Bloomberg"
+    ],
+    "industry": "AI/Cloud",
+    "event_type": "deal",
+    "key_number": "Early talks to borrow about $17B through Goldman, Apollo and Blackstone to buy Nvidia chips. The first deal under Nvidia's $500B AI-financing program. Bullish for NVDA demand. More debt-funded AI capex is a bubble-watch item. ANT about +3% premarket",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-ant-loan-watch",
+      "2026-10-26-nvda-outside-capital",
+      "2026-12-02-ai-debt",
+      "2026-12-17-openai-burn",
+      "2026-12-15-bofa",
+      "2026-12-15-nvda-terms",
+      "2027-01-05-ant-lockup",
+      "2026-12-17-futures",
+      "2026-12-16-neoclouds"
+    ],
+    "connection_notes": "The report is out and the premarket move is in, so this is happened. The loan is not signed. About $17 billion is the reported borrow, and $500 billion is the program, not share prices. About +3% is ANT premarket, and other names are on the row, so move_pct stays empty. No share price was stated. Size and terms can still change, and that open question is the linked row."
+  },
+  {
+    "id": "2026-12-17-samsung-texas",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "Samsung is raising its Texas chip investment to as much as $133B",
+    "summary": "Samsung is raising its Texas chip investment to as much as $133 billion, adding three fabs at 2nm or better, with Taylor making high-bandwidth memory base dies. Tesla is the anchor customer. That is competition for TSMC and Intel foundry, and a plus for US chip-equipment makers.",
+    "tickers": [
+      "TSLA",
+      "TSM",
+      "INTC"
+    ],
+    "companies": [
+      "Samsung",
+      "Tesla",
+      "TSMC",
+      "Intel"
+    ],
+    "industry": "Semiconductors",
+    "event_type": "deal",
+    "key_number": "Texas investment as much as $133B. Three new fabs at 2nm or better. Taylor makes high-bandwidth memory base dies. Tesla is the anchor customer. Competition for TSMC and Intel foundry, and a plus for US chip-equipment makers",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-samsung-watch",
+      "2026-12-16-mu-apple",
+      "2026-12-17-mu",
+      "2026-12-16-close"
+    ],
+    "connection_notes": "The day was not stated, so this row is the Dec 17 digest day. The plan is announced, so this is happened. As much as $133 billion is the investment, not a share price. No stock move was stated. Fab 2's 2030 production target is the linked row. The chip-equipment makers were not named."
+  },
+  {
+    "id": "2026-12-16-neoclouds",
+    "date": "2026-12-16",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "CoreWeave jumped 14.35% to $47.16; Nebius rose 9.15% to $93.40",
+    "summary": "CoreWeave jumped 14.35% to $47.16 Wednesday and is up about 5% more premarket. Nebius rose 9.15% to $93.40. New Street started CRWV at Buy with a $75 target, and Oppenheimer kept a $150 target. Nebius also signed a 50 MW lease with AIB Data Centers at CLT1.",
+    "tickers": [
+      "CRWV",
+      "NBIS"
+    ],
+    "companies": [
+      "CoreWeave",
+      "Nebius",
+      "New Street",
+      "Oppenheimer",
+      "AIB Data Centers"
+    ],
+    "industry": "AI/Cloud",
+    "event_type": "market_move",
+    "key_number": "Wednesday: CRWV +14.35% to $47.16, and about 5% more premarket. NBIS +9.15% to $93.40. New Street started CRWV at Buy with a $75 target. Oppenheimer kept a $150 target. Nebius signed a 50 MW lease with AIB Data Centers (CLT1)",
+    "price_mentioned": {
+      "ticker": "CRWV",
+      "price": 47.16
+    },
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-16-crwv-loan",
+      "2026-12-16-crwv-campus",
+      "2026-12-14-crwv",
+      "2026-12-21-nasdaq-100",
+      "2026-12-10-neoclouds",
+      "2026-12-17-futures",
+      "2026-12-16-close",
+      "2026-12-17-ant-loan"
+    ],
+    "connection_notes": "Wednesday's closes, with Thursday premarket in the same note. $47.16 is CoreWeave's Wednesday close, so it is the stored price. 14.35% and 9.15% are two stocks, and the premarket move is a later session, so move_pct stays empty. $75 and $150 are targets, not trades. 50 MW is the lease. The Nasdaq-100 exit is the linked row."
+  },
+  {
+    "id": "2026-12-16-power",
+    "date": "2026-12-16",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "Vertiv rose 7.7% to $181.13; Constellation and Vistra rose too",
+    "summary": "Vertiv rose 7.7% Wednesday to $181.13 and is about 5% higher premarket. Constellation rose 4% to $252 and Vistra closed at $130.27. Both are up about 2% premarket.",
+    "tickers": [
+      "VRT",
+      "CEG",
+      "VST"
+    ],
+    "companies": [
+      "Vertiv",
+      "Constellation",
+      "Vistra"
+    ],
+    "industry": "Energy",
+    "event_type": "market_move",
+    "key_number": "Wednesday: VRT +7.7% to $181.13, and about +5% premarket. CEG +4% to $252. VST closed at $130.27. Both CEG and VST are up about 2% premarket",
+    "price_mentioned": {
+      "ticker": "VRT",
+      "price": 181.13
+    },
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-15-power",
+      "2026-12-17-futures",
+      "2026-12-16-close",
+      "2026-12-17-meta-louisiana",
+      "2026-12-17-georgia-power",
+      "2026-12-02-vst"
+    ],
+    "connection_notes": "Wednesday's closes, with Thursday premarket in the same note. $181.13 is Vertiv's Wednesday close, so it is the stored price. The three stocks' moves differ, and the premarket prints are a later session, so move_pct stays empty. $252 and $130.27 are Wednesday closes for the other two names."
+  },
+  {
+    "id": "2026-12-16-avgo-orcl",
+    "date": "2026-12-16",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "Broadcom rose about 3% to $360.68; Oracle is higher premarket",
+    "summary": "Broadcom rose about 3% Wednesday to $360.68 after Bernstein named it a top chip pick. Oracle is about 3.4% higher premarket, extending its post-earnings rally.",
+    "tickers": [
+      "AVGO",
+      "ORCL"
+    ],
+    "companies": [
+      "Broadcom",
+      "Bernstein",
+      "Oracle"
+    ],
+    "industry": "Semiconductors",
+    "event_type": "market_move",
+    "key_number": "Wednesday: AVGO about +3% to $360.68 after Bernstein named it a top chip pick. ORCL about +3.4% premarket, extending its post-earnings rally",
+    "price_mentioned": {
+      "ticker": "AVGO",
+      "price": 360.68
+    },
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-futures",
+      "2026-12-16-close",
+      "2026-12-16-chips",
+      "2026-12-09-avgo-earnings",
+      "2026-12-09-orcl-earnings",
+      "2026-12-15-orcl-capex"
+    ],
+    "connection_notes": "Broadcom's move is Wednesday, so this row is Dec 16. $360.68 is that close, so it is the stored price. About 3% and Oracle's about 3.4% are different names, and Oracle's print is Thursday premarket, so move_pct stays empty. No Bernstein target was stated. Oracle's earnings are the linked row."
+  },
+  {
+    "id": "2026-12-17-openai-agents",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "OpenAI says big sites block ChatGPT agents about half as often",
+    "summary": "OpenAI says big websites now block its ChatGPT agents about half as often as before, Bloomberg reported, though Amazon, eBay and United still ban outside agents. The agent race touches AMZN, GOOGL and MSFT.",
+    "tickers": [
+      "AMZN",
+      "GOOGL",
+      "MSFT",
+      "EBAY",
+      "UAL"
+    ],
+    "companies": [
+      "OpenAI",
+      "Bloomberg",
+      "Amazon",
+      "eBay",
+      "United",
+      "Google",
+      "Microsoft"
+    ],
+    "industry": "AI/Cloud",
+    "event_type": "other",
+    "key_number": "Big websites now block ChatGPT agents about half as often as before. Amazon, eBay and United still ban outside agents. The agent race touches AMZN, GOOGL and MSFT",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-14-skydive",
+      "2026-12-17-ai-accord",
+      "2026-12-17-state-ai-suit",
+      "2026-12-15-meta-watch",
+      "2026-12-16-ai-bill"
+    ],
+    "connection_notes": "The day was not stated, so this row is the Dec 17 digest day. OpenAI has said it, so this is happened. About half as often is the block rate, not a stock move. No share price was stated. Monday's Skydive launch is the linked row."
+  },
+  {
+    "id": "2026-12-17-asia",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "Hang Seng fell 0.4% to 21,872; Z.ai rose 7.7% on GLM-5.5",
+    "summary": "The Hang Seng fell 0.4% to 21,872 and the Hang Seng Tech index fell 0.08%. Z.ai rose 7.7% on expectations for its GLM-5.5 model. Japan's Nikkei rose about 2.6% and the Kospi about 2% on the chip rally.",
+    "tickers": [],
+    "companies": [
+      "Hang Seng",
+      "Hang Seng Tech",
+      "Z.ai",
+      "Nikkei",
+      "Kospi"
+    ],
+    "industry": "Macro",
+    "event_type": "market_move",
+    "key_number": "Hang Seng -0.4% to 21,872. Hang Seng Tech -0.08%. Z.ai +7.7% on expectations for GLM-5.5. Nikkei about +2.6%. Kospi about +2% on the chip rally",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-16-asia",
+      "2026-12-16-china-chips",
+      "2026-12-17-state-ai-suit",
+      "2026-12-17-futures"
+    ],
+    "connection_notes": "Thursday's Asia session. The index moves and Z.ai's 7.7% differ, and no US share price was stated, so price_mentioned and move_pct stay empty. 21,872 is the Hang Seng level. Wednesday's Asia session is the linked row."
+  },
+  {
+    "id": "2026-12-17-meta-louisiana",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "Meta won Louisiana approval for 5.2 GW of Entergy gas plants",
+    "summary": "Meta won Louisiana approval for Entergy to build seven gas plants, 5.2 GW at about $15 billion, for its biggest data center. That is bullish for META's buildout and for gas-turbine and power suppliers.",
+    "tickers": [
+      "META",
+      "ETR"
+    ],
+    "companies": [
+      "Meta",
+      "Entergy",
+      "Louisiana"
+    ],
+    "industry": "Energy",
+    "event_type": "deal",
+    "key_number": "Louisiana approved seven Entergy gas plants, 5.2 GW at about $15B, for Meta's biggest data center. Bullish for META's buildout and for gas-turbine and power suppliers",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-meta-louisiana-watch",
+      "2026-12-17-georgia-power",
+      "2026-12-16-power",
+      "2026-12-15-power"
+    ],
+    "connection_notes": "The day was not stated, so this row is the Dec 17 digest day. The approval is in, so this is happened. 5.2 GW and about $15 billion are the project, not a share price. The gas-turbine suppliers were not named. The build timeline is the linked row. No stock move was stated."
+  },
+  {
+    "id": "2026-12-17-georgia-power",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "happened",
+    "title": "Georgia will make data centers pay a bigger share of power costs",
+    "summary": "Georgia regulators voted to make data centers and other large users pay a bigger share of power costs. That is a cost headwind for hyperscalers building in Georgia.",
+    "tickers": [],
+    "companies": [
+      "Georgia"
+    ],
+    "industry": "Energy",
+    "event_type": "policy",
+    "key_number": "Georgia regulators voted to make data centers and other large users pay a bigger share of power costs. A cost headwind for hyperscalers building in Georgia",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-meta-louisiana",
+      "2026-12-16-power",
+      "2026-12-16-crwv-loan",
+      "2026-12-17-meta-louisiana-watch"
+    ],
+    "connection_notes": "The day was not stated, so this row is the Dec 17 digest day. The vote is in, so this is happened. No dollar figure and no stock move were stated. The hyperscalers were not named. Meta's Louisiana approval is a different state and stays on its own row."
+  },
+  {
+    "id": "2026-12-17-ant-loan-watch",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "developing",
+    "title": "Anthropic's about $17B Nvidia-chip loan is still preliminary",
+    "summary": "Anthropic's talks to borrow about $17 billion through Goldman, Apollo and Blackstone to buy Nvidia chips are preliminary, so the size and terms could change. It is the first test of Nvidia's $500 billion financing platform.",
+    "tickers": [
+      "ANT",
+      "NVDA",
+      "GS",
+      "APO",
+      "BX"
+    ],
+    "companies": [
+      "Anthropic",
+      "Nvidia",
+      "Goldman",
+      "Apollo",
+      "Blackstone"
+    ],
+    "industry": "AI/Cloud",
+    "event_type": "deal",
+    "key_number": "Talks are preliminary, so size and terms could change. About $17B through Goldman, Apollo and Blackstone to buy Nvidia chips. The first test of Nvidia's $500B financing platform",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-ant-loan",
+      "2026-10-26-nvda-outside-capital",
+      "2026-12-17-openai-burn",
+      "2026-12-02-ai-debt",
+      "2026-12-15-bofa"
+    ],
+    "connection_notes": "The talks are not signed, so this stays developing. About $17 billion and $500 billion are the reported size and the program, not share prices. The Bloomberg report and the premarket move are the linked row."
+  },
+  {
+    "id": "2026-12-17-samsung-watch",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "developing",
+    "title": "Samsung's Texas Fab 2 targets production by 2030",
+    "summary": "Samsung's Texas plan is up to $133 billion and three new 2nm fabs. Fab 2 targets production by 2030. Tesla is the anchor customer.",
+    "tickers": [
+      "TSLA",
+      "TSM",
+      "INTC"
+    ],
+    "companies": [
+      "Samsung",
+      "Tesla",
+      "TSMC",
+      "Intel"
+    ],
+    "industry": "Semiconductors",
+    "event_type": "other",
+    "key_number": "Up to $133B and three new 2nm fabs. Fab 2 targets production by 2030. Tesla is the anchor customer",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-samsung-texas"
+    ],
+    "connection_notes": "Fab 2 has not started production, so this stays developing. 2030 is not a day, so the row stays on the Dec 17 announcement. Up to $133 billion is the plan, not a share price. The announcement is the linked row."
+  },
+  {
+    "id": "2026-12-17-meta-louisiana-watch",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "developing",
+    "title": "Meta's 5.2 GW Louisiana gas build still needs a timeline",
+    "summary": "Louisiana approved 5.2 GW of new Entergy gas generation for Meta's biggest data center. The build timeline is next.",
+    "tickers": [
+      "META",
+      "ETR"
+    ],
+    "companies": [
+      "Meta",
+      "Entergy"
+    ],
+    "industry": "Energy",
+    "event_type": "deal",
+    "key_number": "5.2 GW of new gas generation is approved. The build timeline is next",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-meta-louisiana",
+      "2026-12-17-georgia-power"
+    ],
+    "connection_notes": "The approval is in, on the linked row. The build timeline was not stated, so this stays developing. 5.2 GW is the capacity. About $15 billion stays on the approval row. No stock move was stated."
+  },
+  {
+    "id": "2026-12-17-state-ai-watch",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "developing",
+    "title": "The state AI suit seeks to halt high-risk models until they are verified safe",
+    "summary": "The four-state suit seeks to halt high-risk models until they are verified safe. The names are ANT, GOOGL, META, OpenAI, SpaceX and BABA. Watch for a preliminary injunction filing.",
+    "tickers": [
+      "ANT",
+      "GOOGL",
+      "META",
+      "SPCX",
+      "BABA"
+    ],
+    "companies": [
+      "Anthropic",
+      "Google",
+      "Meta",
+      "OpenAI",
+      "SpaceX",
+      "Alibaba"
+    ],
+    "industry": "Policy",
+    "event_type": "policy",
+    "key_number": "Seeks to halt high-risk models until verified safe. Names ANT, GOOGL, META, OpenAI, SpaceX and BABA. Watch for a preliminary injunction filing",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-state-ai-suit",
+      "2026-12-16-ai-bill"
+    ],
+    "connection_notes": "No preliminary injunction has been filed, so this stays developing. The suit itself is the linked happened row. No stock move was stated."
+  },
+  {
+    "id": "2026-12-17-openai-burn",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "developing",
+    "title": "Reports put OpenAI's 2026 cash burn around $45B, with the round stalled",
+    "summary": "Reports put OpenAI's 2026 cash burn around $45 billion and say its funding round has stalled. Any update hits MSFT, ORCL, CRWV and NVDA sentiment.",
+    "tickers": [
+      "MSFT",
+      "ORCL",
+      "CRWV",
+      "NVDA"
+    ],
+    "companies": [
+      "OpenAI",
+      "Microsoft",
+      "Oracle",
+      "CoreWeave",
+      "Nvidia"
+    ],
+    "industry": "AI/Cloud",
+    "event_type": "other",
+    "key_number": "Reports put 2026 cash burn around $45B and say the funding round has stalled. Any update hits MSFT, ORCL, CRWV and NVDA sentiment",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-ant-loan",
+      "2026-12-17-ant-loan-watch",
+      "2026-10-26-nvda-outside-capital",
+      "2026-12-15-orcl-capex",
+      "2026-12-09-orcl-earnings",
+      "2026-12-02-ai-debt",
+      "2026-12-15-bofa",
+      "2026-12-04-openai",
+      "2026-10-08-openai-revenue-ft-ai-selloff"
+    ],
+    "connection_notes": "The reports' day was not stated, so this row is the Dec 17 digest day. The round is described as stalled and no new funding figure was given, so this stays developing. Around $45 billion is the reported cash burn, not a share price. No stock move was stated."
+  },
+  {
+    "id": "2026-12-17-iran-watch",
+    "date": "2026-12-17",
+    "date_precision": "day",
+    "status": "developing",
+    "title": "Hormuz tanker attacks are widening",
+    "summary": "Tanker attacks around the Strait of Hormuz are widening. A real supply disruption would lift oil and hurt tech multiples.",
+    "tickers": [],
+    "companies": [
+      "Iran"
+    ],
+    "industry": "Geopolitics",
+    "event_type": "geopolitics",
+    "key_number": "Tanker attacks are widening. A real supply disruption would lift oil and hurt tech multiples",
+    "price_mentioned": null,
+    "move_pct": null,
+    "source_digest_date": "2026-12-17",
+    "related_ids": [
+      "2026-12-17-iran",
+      "2026-12-17-oil-bitcoin",
+      "2026-12-14-hormuz-ban",
+      "2026-12-17-rates",
+      "2026-12-16-fed-path"
+    ],
+    "connection_notes": "Bloomberg says Gulf oil flows are holding, on the linked row, and no supply disruption was reported, so this stays developing. No new oil price is on this line. Thursday's oil prices are the linked row."
   }
 ]

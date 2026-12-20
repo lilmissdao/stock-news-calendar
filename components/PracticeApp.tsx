@@ -1870,24 +1870,21 @@ function OrderTicket({
   );
 }
 
-/** Tap buttons for phones: buy 50% or 100% of the account (capped at the cash left), or sell 50% or 100% (capped at the shares held). With no shares, Sell sells short, and while short Buy covers it. */
-function OrderPad({ shares, short = false, onAct, hidden = false }: { shares: number; short?: boolean; onAct: (side: "buy" | "sell", fraction: number) => void; hidden?: boolean }) {
+/** Tap buttons for phones: Buy or Sell 50% of the account. Buy opens a long or buys back a short; Sell opens a short or sells a long. */
+function OrderPad({ onAct, hidden = false }: { shares?: number; short?: boolean; onAct: (side: "buy" | "sell", fraction: number) => void; hidden?: boolean }) {
   // Hidden only on computers (see .pr-pad-off): phones and tablets always show the buttons.
+  // Always 50% of the account. Buy opens a long, or buys back a short; Sell opens a short, or sells a long.
   return (
     <div className={hidden ? "pr-pad pr-pad-off" : "pr-pad"}>
       <div>
-        {([0.5, 1] as const).map((fraction) => (
-          <button key={fraction} type="button" className="pr-buy" onClick={() => onAct("buy", fraction)}>
-            {short ? "Cover" : "Buy"} {fraction * 100}%
-          </button>
-        ))}
+        <button type="button" className="pr-buy" onClick={() => onAct("buy", 0.5)}>
+          Buy 50%
+        </button>
       </div>
       <div>
-        {([0.5, 1] as const).map((fraction) => (
-          <button key={fraction} type="button" className="pr-sell" onClick={() => onAct("sell", fraction)}>
-            {short ? "Short more" : shares > 0 ? "Sell" : "Short"} {fraction * 100}%
-          </button>
-        ))}
+        <button type="button" className="pr-sell" onClick={() => onAct("sell", 0.5)}>
+          Sell 50%
+        </button>
       </div>
     </div>
   );

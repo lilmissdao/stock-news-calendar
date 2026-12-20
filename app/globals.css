@@ -1510,3 +1510,16 @@ main { min-width: 0; }
   .sim-actions .today-jump,
   .sim-actions .text-btn { flex: 1; }
 }
+
+.pr-strategy { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 10px; }
+.pr-strategy label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--ink-soft); min-width: 0; flex: 1 1 200px; }
+.pr-strategy select { min-height: 36px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+.pr-strategy .pr-note { flex-basis: 100%; }
+.pr-plan { color: var(--ink); font-weight: 600; }
+.pr-strat-edit { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.pr-strat-edit ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pr-strat-edit li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; }
+.pr-strat-edit li span { flex: 1 1 180px; min-width: 0; }
+.pr-strat-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
+.pr-strat-form input { min-height: 36px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; min-width: 0; }
+.pr-strat-error { color: var(--down, #b3261e); }

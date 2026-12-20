@@ -9,6 +9,13 @@ export type ChartMark = { time: number; side: "buy" | "sell"; text?: string; id?
 /** One fill, drawn as a short bar across its candle at the fill price. */
 export type FillTick = { time: number; price: number; side: "buy" | "sell" };
 const NO_TICKS: FillTick[] = [];
+/**
+ * One trade, drawn whether or not the Trades button is on: a dashed line at the entry price from the entry candle to
+ * the exit candle (or the right edge while it is open), the label ("#1 short") above its start, and where it ended
+ * ("#1 stop") at the exit price. `to` is null while the trade is open.
+ */
+export type TradeSpan = { from: number; to: number | null; price: number; label: string; exitPrice?: number; exitLabel?: string; short: boolean };
+const NO_SPANS: TradeSpan[] = [];
 const TRADE_COLORS = { buy: "#3d8bd9", sell: "#e3a33a" };
 
 /** Draws each fill as a short horizontal bar across its candle at the exact fill price. */
@@ -17,6 +24,11 @@ class FillTicks {
   private series: ISeriesApi<"Candlestick"> | null = null;
   private request: (() => void) | null = null;
   ticks: FillTick[] = [];
+  spans: TradeSpan[] = [];
+  setSpans(spans: TradeSpan[]) {
+    this.spans = spans;
+    this.request?.();
+  }
   attached(param: { chart: unknown; series: unknown; requestUpdate: () => void }) {
     this.chart = param.chart as IChartApi;
     this.series = param.series as ISeriesApi<"Candlestick">;
@@ -45,18 +57,64 @@ class FillTicks {
               const ctx = scope.context;
               const half = Math.max(4, chart.timeScale().options().barSpacing * 0.5);
               const thick = Math.max(2, Math.round(2 * scope.verticalPixelRatio));
+              const ratioX = scope.horizontalPixelRatio;
+              const ratioY = scope.verticalPixelRatio;
+              const width = chart.timeScale().width();
+              const css = getComputedStyle(document.documentElement);
+              const ink = css.getPropertyValue("--ink").trim() || "#e8e4d8";
+              ctx.font = `${Math.round(12 * ratioY)}px system-ui, sans-serif`;
+              ctx.textBaseline = "bottom";
+              for (const span of this.spans) {
+                const x1 = chart.timeScale().timeToCoordinate(span.from as UTCTimestamp);
+                const y1 = series.priceToCoordinate(span.price);
+                if (y1 === null) continue;
+                const x2 = span.to === null ? width : chart.timeScale().timeToCoordinate(span.to as UTCTimestamp);
+                const left = x1 === null ? 0 : x1;
+                const right = x2 === null ? width : x2;
+                if (right < 0 || left > width) continue;
+                const color = span.short ? TRADE_COLORS.sell : TRADE_COLORS.buy;
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = Math.max(1, Math.round(1.5 * ratioY));
+                ctx.setLineDash([6 * ratioX, 4 * ratioX]);
+                ctx.beginPath();
+                ctx.moveTo(left * ratioX, y1 * ratioY);
+                ctx.lineTo(right * ratioX, y1 * ratioY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                const tag = (text: string, x: number, y: number) => {
+                  const w = ctx.measureText(text).width;
+                  const px = Math.max(2, Math.min(x * ratioX, width * ratioX - w - 4));
+                  ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+                  ctx.fillRect(px - 2, y * ratioY - 15 * ratioY, w + 4, 16 * ratioY);
+                  ctx.fillStyle = color;
+                  ctx.fillText(text, px, y * ratioY);
+                };
+                if (x1 !== null) tag(span.label, x1 + 2, y1 - 2);
+                if (span.to !== null && span.exitLabel && x2 !== null) {
+                  const y2 = span.exitPrice !== undefined ? series.priceToCoordinate(span.exitPrice) : y1;
+                  if (y2 !== null) {
+                    ctx.fillStyle = ink;
+                    ctx.beginPath();
+                    ctx.arc(x2 * ratioX, y2 * ratioY, 3.5 * ratioX, 0, Math.PI * 2);
+                    ctx.fill();
+                    tag(span.exitLabel, x2 + 6, y2 - 4);
+                  }
+                }
+                ctx.restore();
+              }
               for (const tick of this.ticks) {
                 const x = chart.timeScale().timeToCoordinate(tick.time as UTCTimestamp);
                 const y = series.priceToCoordinate(tick.price);
                 if (x === null || y === null) continue;
-                const left = Math.round((x - half) * scope.horizontalPixelRatio);
-                const width = Math.round(2 * half * scope.horizontalPixelRatio);
+                const barLeft = Math.round((x - half) * scope.horizontalPixelRatio);
+                const barWidth = Math.round(2 * half * scope.horizontalPixelRatio);
                 const top = Math.round(y * scope.verticalPixelRatio - thick / 2);
                 // A dark edge keeps the bar readable on top of either candle color.
                 ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
-                ctx.fillRect(left - 1, top - 1, width + 2, thick + 2);
+                ctx.fillRect(barLeft - 1, top - 1, barWidth + 2, thick + 2);
                 ctx.fillStyle = TRADE_COLORS[tick.side];
-                ctx.fillRect(left, top, width, thick);
+                ctx.fillRect(barLeft, top, barWidth, thick);
               }
             });
           },
@@ -270,6 +328,8 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
   vwap?: VwapPoint[] | null;
   /** Each fill as a bar across its candle at the fill price. */
   ticks?: FillTick[];
+  /** Each trade as a dashed line from entry to exit with its label, always shown. */
+  spans?: TradeSpan[];
   seriesId: string;
   /** Pixels per dollar on the price axis, reported whenever the view changes. */
   onScale?: (pxPerDollar: number) => void;
@@ -283,7 +343,7 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
   ruler?: boolean;
   /** Fit the view to every candle since 9:30 instead of the last 15 (a day started later than 9:30). */
   fromStart?: boolean;
-}>(function PracticeChart({ candles, markers, theme, priorClose, costLines = NO_COST_LINES, levels = NO_LEVELS, vwap = null, ticks = NO_TICKS, seriesId, onScale, onPriceClick, orderLine = null, onCancelOrder, ruler = false, fromStart = false }, ref) {
+}>(function PracticeChart({ candles, markers, theme, priorClose, costLines = NO_COST_LINES, levels = NO_LEVELS, vwap = null, ticks = NO_TICKS, spans = NO_SPANS, seriesId, onScale, onPriceClick, orderLine = null, onCancelOrder, ruler = false, fromStart = false }, ref) {
   const rulerRef = useRef(ruler);
   rulerRef.current = ruler;
   const cancelRef = useRef(onCancelOrder);
@@ -292,6 +352,8 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
   clickRef.current = onPriceClick;
   const orderRef = useRef<{ line: IPriceLine | null; sig: string; series: ISeriesApi<"Candlestick"> | null }>({ line: null, sig: "", series: null });
   const ticksRef = useRef<FillTicks | null>(null);
+  const spansRef = useRef<TradeSpan[]>(spans);
+  spansRef.current = spans;
   const tipRef = useRef<HTMLDivElement | null>(null);
   const vwapRef = useRef<ISeriesApi<"Line"> | null>(null);
   const levelRef = useRef<{ lines: IPriceLine[]; sig: string; series: ISeriesApi<"Candlestick"> | null }>({ lines: [], sig: "", series: null });
@@ -488,6 +550,7 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
       const fillTicks = new FillTicks();
       series.attachPrimitive(fillTicks as never);
       ticksRef.current = fillTicks;
+      fillTicks.setSpans(spansRef.current);
       // Hovering a numbered trade mark shows just that trade's gain or loss.
       const tip = document.createElement("div");
       tip.className = "pr-tradetip";
@@ -648,7 +711,7 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
         // TQQQ entry is dashed; the SQQQ breakeven level is dotted so the two can't be confused.
         lineStyle: (line.kind === "tqqq" ? 2 : 1) as LineStyle,
         axisLabelVisible: false,
-        title: line.title ?? "",
+        title: "",
       }),
     );
     bag.series = series;
@@ -859,6 +922,12 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orderSig]);
+
+  const spanSig = spans.map((span) => `${span.from}:${span.to}:${span.price.toFixed(3)}:${span.label}:${span.exitLabel ?? ""}:${span.exitPrice ?? ""}`).join("|");
+  useEffect(() => {
+    ticksRef.current?.setSpans(spans);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spanSig, theme]);
 
   const tickSig = ticks.map((tick) => `${tick.time}:${tick.price.toFixed(3)}:${tick.side}`).join("|");
   useEffect(() => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PracticeChart, type ChartCandle, type ChartMark, type FillTick, type LevelLine, type PracticeChartHandle, type VwapPoint } from "@/components/PracticeChart";
+import { PracticeChart, type ChartCandle, type ChartMark, type FillTick, type LevelLine, type PracticeChartHandle, type TradeSpan, type VwapPoint } from "@/components/PracticeChart";
 import { PracticeHistory } from "@/components/PracticeHistory";
 import { MiniFiveChart } from "@/components/MiniFiveChart";
 import { actualTrend, callsOpen, DIFFICULTY_LEVELS, MODES, setCall, TREND_TYPES, type CallKey, type DayCalls, type TrendType } from "@/lib/practice-calls";
@@ -397,6 +397,40 @@ function fillTicks(fills: FillNote[], start: number, timeframe: string): FillTic
       side: fill.side,
     }))
     .filter((tick) => tick.price > 0);
+}
+/**
+ * Each trade as a line from its entry to where it ended: the entry price from the entry candle to the exit candle
+ * (to the right edge while still open), labeled "#1 long" / "#1 short" and, once closed, "#1 stop" / "#1 target" /
+ * "#1 timed exit" / "#1 exit" where it was closed. Shown whether or not the Trades button is on.
+ */
+function tradeSpans(fills: FillNote[], start: number, timeframe: string): TradeSpan[] {
+  const per = FRAME_MINUTES[timeframe];
+  if (!per || !fills.length) return [];
+  const { numbers, trips } = tradeTrips(fills);
+  const timeOf = (fill: FillNote) => start + Math.floor(fill.minute / per) * per * 60;
+  const priceOf = (fill: FillNote) => (fill.ticker === "TQQQ" ? fill.price : fill.tqqqAt ?? 0);
+  return trips.flatMap((trip) => {
+    const own = fills.filter((_, index) => numbers[index] === trip.num);
+    const opening = own.filter(opensTrade);
+    const closing = own.filter((fill) => !opensTrade(fill));
+    if (!opening.length) return [];
+    const shares = opening.reduce((sum, fill) => sum + fill.shares, 0);
+    const price = opening.reduce((sum, fill) => sum + priceOf(fill) * fill.shares, 0) / (shares || 1);
+    if (!(price > 0)) return [];
+    const short = !!opening[0].short;
+    const last = trip.close !== null ? closing[closing.length - 1] : undefined;
+    const how = last ? (last.reason ? REASON_LABEL[last.reason].replace(" hit", "") : "exit") : "";
+    return [
+      {
+        from: timeOf(opening[0]),
+        to: last ? timeOf(last) : null,
+        price,
+        label: `#${trip.num} ${short ? "short" : "long"}${trip.ticker === "SQQQ" ? " SQQQ" : ""}`,
+        short,
+        ...(last ? { exitPrice: priceOf(last), exitLabel: `#${trip.num} ${how}` } : {}),
+      },
+    ];
+  });
 }
 const FRAME_MINUTES: Record<string, number> = { "1m": 1, "5m": 5, "15m": 15, "30m": 30 };
 
@@ -1613,6 +1647,7 @@ export function PracticeApp() {
                   candles={candles as ChartCandle[]}
                   markers={showTrades ? tradeMarks(viewFills, session.day.start, game.timeframe) : NO_MARKS}
                   ticks={showTrades ? fillTicks(viewFills, session.day.start, game.timeframe) : []}
+                  spans={tradeSpans(viewFills, session.day.start, game.timeframe)}
                   theme={theme}
                   priorClose={null}
                   costLines={costLines}

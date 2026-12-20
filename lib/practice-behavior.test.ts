@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { drawSession, emptyCycle, freshLeft, uniformIndex } from "./practice-cycle";
-import { fastForward, hasExits, holdTqqqValue, liveQuote, minuteLeft, newGame, nextDay, openBatchReview, skipDay, stepMinute, ticksDue, trade, type GameState, restartDay } from "./practice-engine";
+import { fastForward, hasExits, runToExit, holdTqqqValue, liveQuote, minuteLeft, newGame, nextDay, openBatchReview, skipDay, stepMinute, ticksDue, trade, type GameState, restartDay } from "./practice-engine";
 import { clockToMinute, defaultStrategies, exitHit, levels, minuteToClock, parseStrategies, planFor, serializeStrategies, type Strategy } from "./practice-strategy";
 import { deleteAllHistory, deleteGame, emptyHistory, type ArchivedGame } from "./practice-history";
 import market from "../public/practice-market.json";
@@ -692,6 +692,23 @@ function strategyExitsRunInTheGame() {
   // A manual sell of everything clears the plan too, and a partial sell keeps it.
   assert.equal(trade(bought, "TQQQ", "sell", { shares: 1 }, quote).exits?.TQQQ?.name, "Tight", "selling some shares keeps the plan");
   assert.equal(trade(bought, "TQQQ", "sell", 1, quote).exits?.TQQQ, undefined);
+
+  // "Fast-forward after entry": play on to the exit time, taking the stop on the way, then pause there.
+  const rush = { name: "Rush", stop: 0.01, atMinute: 6, jump: true };
+  const rushed = runToExit(trade(base, "TQQQ", "buy", 0.5, quote, date, 0, quote, { plan: rush }), tqqq, sqqq, date, 31_000);
+  assert.equal(rushed.cursor >= 6, true, "it ran on to the exit time");
+  assert.equal(rushed.positions.TQQQ.shares, 0, "and the position is closed by then");
+  assert.equal(rushed.playing, false);
+  assert.equal(rushed.phase, "play", "the day is not over; it paused at the exit time");
+  const sells = rushed.fills.filter((fill) => fill.side === "sell");
+  assert.equal(sells.length, 1);
+  assert.equal(sells[0].reason === "stop" || sells[0].reason === "time", true);
+  // With no clock exit it runs to the end of the day.
+  const toClose = runToExit(trade(base, "TQQQ", "buy", 0.5, quote, date, 0, quote, { plan: { name: "Rest of day", stop: 0.01, jump: true } }), tqqq, sqqq, date, 31_000);
+  assert.equal(toClose.phase, "day");
+  // Without the flag nothing jumps.
+  const stays = runToExit(trade(base, "TQQQ", "buy", 0.5, quote, date, 0, quote, { plan: { name: "Plain", stop: 0.01 } }), tqqq, sqqq, date, 31_000);
+  assert.equal(stays.cursor, 0);
 
   // A chart order carries its strategy: when the buy fills, the exits go on the position.
   const working = { ticker: "TQQQ" as const, side: "buy" as const, kind: "limit" as const, trigger: quote + 1, when: "below" as const, slip: 0, marketable: true, queue: 0.5, plan: { name: "Chart", stop: 0.2, target: 0.3 } };

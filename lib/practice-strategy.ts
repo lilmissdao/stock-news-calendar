@@ -14,6 +14,8 @@ export type Strategy = {
   targetCents?: number;
   /** Minutes after the 9:30 open. */
   exitMinute?: number;
+  /** After the buy, play on at full speed until the exit time (taking the stop or target on the way). */
+  jump?: boolean;
 };
 
 /** What a buy leaves on a position. Dollars per share, so it can be compared with prices directly. */
@@ -22,6 +24,7 @@ export type ExitPlan = {
   stop?: number;
   target?: number;
   atMinute?: number;
+  jump?: boolean;
 };
 
 export type ExitReason = "stop" | "target" | "time";
@@ -41,7 +44,7 @@ export function defaultStrategies(): Strategy[] {
     MANUAL,
     { id: "bracket-46-54", name: "Bracket 46¢ / 54¢", stopCents: 46, targetCents: 54 },
     // Out five minutes before the 4:00 close.
-    { id: "stop-20-timed", name: "20¢ stop + 3:55 PM exit", stopCents: 20, exitMinute: SESSION_MINUTES - 5 },
+    { id: "stop-20-timed", name: "20¢ stop + 3:55 PM exit", stopCents: 20, exitMinute: SESSION_MINUTES - 5, jump: true },
   ];
 }
 
@@ -57,6 +60,7 @@ export function planFor(strategy: Strategy | undefined): ExitPlan | undefined {
   if (strategy.stopCents !== undefined) plan.stop = strategy.stopCents / 100;
   if (strategy.targetCents !== undefined) plan.target = strategy.targetCents / 100;
   if (strategy.exitMinute !== undefined) plan.atMinute = strategy.exitMinute;
+  if (strategy.jump) plan.jump = true;
   return plan;
 }
 
@@ -123,6 +127,7 @@ export function describe(strategy: Strategy): string {
   if (strategy.stopCents !== undefined) parts.push(`stop ${cents(strategy.stopCents)}¢`);
   if (strategy.targetCents !== undefined) parts.push(`target ${cents(strategy.targetCents)}¢`);
   if (strategy.exitMinute !== undefined) parts.push(`out by ${minuteToClock(strategy.exitMinute)}`);
+  if (parts.length && strategy.jump) parts.push("fast-forwards after entry");
   return parts.length ? parts.join(" · ") : "you sell by hand";
 }
 
@@ -160,6 +165,7 @@ export function cleanStrategy(raw: Partial<Strategy> & { id?: string }): Strateg
   if (stop !== undefined) out.stopCents = stop;
   if (target !== undefined) out.targetCents = target;
   if (minute !== undefined) out.exitMinute = minute;
+  if (raw.jump === true && (stop !== undefined || target !== undefined || minute !== undefined)) out.jump = true;
   return out;
 }
 

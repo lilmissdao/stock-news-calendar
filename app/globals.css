@@ -2319,3 +2319,4 @@ button.sl-markchip { border: 0; color: #fff; padding: 3px 10px; cursor: pointer;
 .pr-strat-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; }
 .pr-strat-form input { min-height: 36px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; min-width: 0; }
 .pr-strat-error { color: var(--down, #b3261e); }
+.pr-strat-jump { display: flex; align-items: center; gap: 6px; font-size: 13px; grid-column: 1 / -1; }

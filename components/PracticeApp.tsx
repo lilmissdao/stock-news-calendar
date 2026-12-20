@@ -32,6 +32,7 @@ import {
   type GameState,
   type TradeSize,
   restartDay,
+  runToExit,
   orderKind,
   type WorkingOrder,
   replayFinishedDay,
@@ -240,6 +241,12 @@ function run(state: GameState, step: typeof tickForward, realisticOn = true): Ga
   const day = bookDay(state);
   const paths = buildSession(day, state.seeds[state.day] || 1);
   return step(state, paths.TQQQ.slice(0, SESSION_MINUTES), paths.SQQQ.slice(0, SESSION_MINUTES), day.date, holdSoFar(state), exitSlip(realisticOn));
+}
+
+function runExit(state: GameState, realisticOn: boolean): GameState {
+  const day = bookDay(state);
+  const paths = buildSession(day, state.seeds[state.day] || 1);
+  return runToExit(state, paths.TQQQ.slice(0, SESSION_MINUTES), paths.SQQQ.slice(0, SESSION_MINUTES), day.date, holdSoFar(state), exitSlip(realisticOn));
 }
 
 function runForward(state: GameState, steps: number, realisticOn = true): GameState {
@@ -705,6 +712,13 @@ export function PracticeApp() {
       /* ignore */
     }
   }, [strategies, strategyId, strategiesReady]);
+
+  // A buy under a "fast-forward after entry" strategy plays the day on at full speed to its exit time.
+  const jumpDue = !!game && game.phase === "play" && (["TQQQ", "SQQQ"] as Ticker[]).some((ticker) => game.exits?.[ticker]?.jump && game.positions[ticker].shares > 0);
+  useEffect(() => {
+    if (!jumpDue) return;
+    setGame((current) => (current && current.phase === "play" ? runExit(current, realisticRef.current) : current));
+  }, [jumpDue, game?.fills.length]);
 
   useEffect(() => {
     if (!dayLog) return;
@@ -2142,8 +2156,8 @@ function StrategyBar({
   );
 }
 
-type Draft = { id: string | null; name: string; stop: string; target: string; time: string };
-const EMPTY_DRAFT: Draft = { id: null, name: "", stop: "", target: "", time: "" };
+type Draft = { id: string | null; name: string; stop: string; target: string; time: string; jump: boolean };
+const EMPTY_DRAFT: Draft = { id: null, name: "", stop: "", target: "", time: "", jump: false };
 
 function draftOf(strategy: Strategy): Draft {
   return {
@@ -2152,6 +2166,7 @@ function draftOf(strategy: Strategy): Draft {
     stop: strategy.stopCents === undefined ? "" : String(strategy.stopCents),
     target: strategy.targetCents === undefined ? "" : String(strategy.targetCents),
     time: strategy.exitMinute === undefined ? "" : minuteToClock(strategy.exitMinute),
+    jump: !!strategy.jump,
   };
 }
 
@@ -2175,7 +2190,7 @@ function StrategyEditor({ strategies, onChange, onClose }: { strategies: Strateg
       exitMinute = minute;
     }
     if (stop === undefined && target === undefined && exitMinute === undefined) return setError("Set a stop, a target, or an out-by time. Manual is already in the list.");
-    const cleaned = cleanStrategy({ id: draft.id ?? newStrategyId(), name, stopCents: stop, targetCents: target, exitMinute });
+    const cleaned = cleanStrategy({ id: draft.id ?? newStrategyId(), name, stopCents: stop, targetCents: target, exitMinute, jump: draft.jump });
     if (!cleaned) return setError("Give it a name.");
     onChange(draft.id ? strategies.map((item) => (item.id === draft.id ? cleaned : item)) : [...strategies, cleaned]);
     setDraft(EMPTY_DRAFT);
@@ -2207,6 +2222,10 @@ function StrategyEditor({ strategies, onChange, onClose }: { strategies: Strateg
         <input aria-label="Stop in cents" placeholder="Stop ¢" inputMode="decimal" value={draft.stop} onChange={(event) => setDraft({ ...draft, stop: event.target.value })} />
         <input aria-label="Target in cents" placeholder="Target ¢" inputMode="decimal" value={draft.target} onChange={(event) => setDraft({ ...draft, target: event.target.value })} />
         <input aria-label="Out by time" placeholder="Out by 3:55 PM" inputMode="numeric" value={draft.time} onChange={(event) => setDraft({ ...draft, time: event.target.value })} />
+        <label className="pr-strat-jump">
+          <input type="checkbox" checked={draft.jump} onChange={(event) => setDraft({ ...draft, jump: event.target.checked })} />
+          Fast-forward after entry
+        </label>
         <button type="button" className="pr-skip" onClick={save}>
           {draft.id ? "Save changes" : "Add strategy"}
         </button>

@@ -271,17 +271,29 @@ function applyFill(state: GameState, side: "buy" | "sell", fraction: TradeSize, 
   const quote = quotes[ticker];
   const price = slip > 0 ? slippedPrice(quote, side, slip) : quote;
   // Remember where TQQQ was on the chart at this fill, so the entry line can be drawn right there.
-  return trade(state, ticker, side, fraction, price, day?.date ?? "", slip, quotes.TQQQ, side === "buy" ? { plan } : {});
+  return trade(state, ticker, side, fraction, price, day?.date ?? "", slip, quotes.TQQQ, plan ? { plan } : {});
 }
 
-type EntryLine = { kind: "tqqq" | "sqqq"; price: number; avg: number };
+type EntryLine = { kind: "tqqq" | "sqqq"; price: number; avg: number; short?: boolean };
 
 /**
  * Where to draw each open position's average entry on the TQQQ chart: at the TQQQ chart price at the moment of
  * each buy, weighted by shares, the same way an average cost works (sells don't move it; going flat resets it).
  * So a SQQQ buy made when TQQQ was at the top of a candle draws its line at that top.
  */
-function entryLines(session: ReturnType<typeof buildSession>, positions: Record<Ticker, { shares: number; avgCost: number }>, fills: FillNote[]): EntryLine[] {
+/** A fill that opens or adds to a position: a buy, or a sale that sold short. The other side closes. */
+function opensTrade(fill: { side: "buy" | "sell"; short?: boolean }): boolean {
+  return fill.short ? fill.side === "sell" : fill.side === "buy";
+}
+
+/** What a button or order says: buying while short covers it, and selling while not long sells short. */
+function sideWord(side: "buy" | "sell", ticker: Ticker, position: { shares: number; short?: boolean }): string {
+  if (ticker !== "TQQQ") return side === "buy" ? "Buy" : "Sell";
+  if (side === "buy") return position.short ? "Cover" : "Buy";
+  return position.short ? "Short more" : position.shares > 0 ? "Sell" : "Short";
+}
+
+function entryLines(session: ReturnType<typeof buildSession>, positions: Record<Ticker, { shares: number; avgCost: number; short?: boolean }>, fills: FillNote[]): EntryLine[] {
   const lines: EntryLine[] = [];
   for (const ticker of ["TQQQ", "SQQQ"] as const) {
     const position = positions[ticker];
@@ -291,7 +303,7 @@ function entryLines(session: ReturnType<typeof buildSession>, positions: Record<
     let known = true;
     for (const fill of fills) {
       if (fill.ticker !== ticker) continue;
-      if (fill.side === "buy") {
+      if (opensTrade(fill)) {
         if (!(fill.tqqqAt && fill.tqqqAt > 0)) known = false;
         level = held + fill.shares > 0 ? (level * held + (fill.tqqqAt ?? 0) * fill.shares) / (held + fill.shares) : 0;
         held += fill.shares;
@@ -304,7 +316,7 @@ function entryLines(session: ReturnType<typeof buildSession>, positions: Record<
       }
     }
     if (!known || !(level > 0)) level = fallbackLevel(session, ticker, position.avgCost);
-    if (Number.isFinite(level) && level > 0) lines.push({ kind: ticker === "TQQQ" ? "tqqq" : "sqqq", price: level, avg: position.avgCost });
+    if (Number.isFinite(level) && level > 0) lines.push({ kind: ticker === "TQQQ" ? "tqqq" : "sqqq", price: level, avg: position.avgCost, ...(position.short ? { short: true } : {}) });
   }
   return lines;
 }
@@ -342,7 +354,7 @@ function tradeMarks(fills: FillNote[], start: number, timeframe: string): ChartM
   const resultOf = (num: number) => {
     const trip = trips[num - 1];
     if (!trip || trip.close === null || !(trip.spent > 0) || !(trip.bought > 0)) return "open";
-    return pct(trip.got / trip.sold / (trip.spent / trip.bought) - 1);
+    return pct(trip.short ? 1 - trip.got / trip.sold / (trip.spent / trip.bought) : trip.got / trip.sold / (trip.spent / trip.bought) - 1);
   };
   const groups = new Map<string, { time: number; side: "buy" | "sell"; nums: number[]; labels: string[] }>();
   fills.forEach((fill, index) => {
@@ -768,7 +780,7 @@ export function PracticeApp() {
     if (!before.order || !game || now.fills <= before.fills) return;
     const fill = game.fills[game.fills.length - 1];
     const name = `${before.order.side === "buy" ? "Buy" : "Sell"} ${before.order.kind}`;
-    const what = `${fill.side === "buy" ? "bought" : "sold"} ${fill.shares} ${fill.ticker} at ${formatCents(fill.price)}${fill.ticker === "SQQQ" && fill.tqqqAt ? ` (TQQQ ${formatCents(fill.tqqqAt)})` : ""}`;
+    const what = `${fill.short ? (fill.side === "buy" ? "covered" : "sold short") : fill.side === "buy" ? "bought" : "sold"} ${fill.shares} ${fill.ticker} at ${formatCents(fill.price)}${fill.ticker === "SQQQ" && fill.tqqqAt ? ` (TQQQ ${formatCents(fill.tqqqAt)})` : ""}`;
     setOrderNote(now.order ? `${name} partly filled: ${what}. The price only touched your limit; the rest is still working.` : `${name} filled: ${what}.`);
   }, [game?.order, game?.fills.length]);
 
@@ -936,12 +948,12 @@ export function PracticeApp() {
     setOrderNote(null);
   }
 
-  /** Sell everything in both TQQQ and SQQQ at once, filled immediately at the prices showing when the key was pressed. */
+  /** Close everything (sell longs, buy back shorts) at once, filled immediately at the prices showing when the key was pressed. */
   function flatten() {
     const snapshot = gameRef.current;
     if (!snapshot || snapshot.phase !== "play") return;
     if (snapshot.positions.TQQQ.shares <= 0 && snapshot.positions.SQQQ.shares <= 0) {
-      setOrderNote("Nothing to close. You don’t hold any TQQQ or SQQQ.");
+      setOrderNote("Nothing to close. You don’t hold any TQQQ.");
       return;
     }
     const at = quotesNow(snapshot);
@@ -949,7 +961,7 @@ export function PracticeApp() {
     setOrderNote(null);
     setGame((state) =>
       state && state.phase === "play"
-        ? (["TQQQ", "SQQQ"] as Ticker[]).reduce((next, ticker) => (next.positions[ticker].shares > 0 ? applyFill(next, "sell", 1, ticker, slip, at) : next), { ...state, order: undefined } as GameState)
+        ? (["TQQQ", "SQQQ"] as Ticker[]).reduce((next, ticker) => (next.positions[ticker].shares > 0 ? applyFill(next, next.positions[ticker].short ? "buy" : "sell", 1, ticker, slip, at) : next), { ...state, order: undefined } as GameState)
         : state,
     );
   }
@@ -974,19 +986,15 @@ export function PracticeApp() {
     }
     const at = quotesNow(snapshot);
     // The strategy picked when the key is pressed is the one a buy carries.
-    const plan = side === "buy" ? planFor(pickStrategy(strategies, strategyId)) : undefined;
+    const held = snapshot.positions[ticker];
+    const opens = side === "buy" ? !held.short : !(held.shares > 0 && !held.short);
+    const plan = opens ? planFor(pickStrategy(strategies, strategyId)) : undefined;
     // Say why an order can't fill instead of silently doing nothing.
-    if (side === "sell" && snapshot.positions[ticker].shares <= 0) {
-      const other = ticker === "TQQQ" ? "SQQQ" : "TQQQ";
-      const held = snapshot.positions[other].shares;
-      setOrderNote(
-        held > 0
-          ? `You don’t hold any ${ticker}. You hold ${held} ${other}, so switch the ticker to ${other} to sell it.`
-          : `You don’t hold any ${ticker}, so there’s nothing to sell. Practice can’t short. To bet on TQQQ falling, buy SQQQ.`,
-      );
+    if (side === "sell" && ticker !== "TQQQ" && held.shares <= 0) {
+      setOrderNote(`You don’t hold any ${ticker}, so there’s nothing to sell.`);
       return;
     }
-    if (side === "buy" && !(at[ticker] > 0 && snapshot.cash >= at[ticker])) {
+    if (side === "buy" && !held.short && !(at[ticker] > 0 && snapshot.cash >= at[ticker])) {
       setOrderNote(`Not enough cash to buy ${ticker}.`);
       return;
     }
@@ -1010,11 +1018,11 @@ export function PracticeApp() {
     }
     const ticker = snapshot.ticker;
     const at = quotesNow(snapshot);
-    if (side === "buy" && !(snapshot.cash >= at[ticker])) {
+    if (side === "buy" && !snapshot.positions[ticker].short && !(snapshot.cash >= at[ticker])) {
       setOrderNote(`Not enough cash to buy ${ticker}.`);
       return;
     }
-    if (side === "sell" && snapshot.positions[ticker].shares <= 0) {
+    if (side === "sell" && ticker !== "TQQQ" && snapshot.positions[ticker].shares <= 0) {
       setOrderNote(`You don’t hold any ${ticker} to sell.`);
       return;
     }
@@ -1506,7 +1514,7 @@ export function PracticeApp() {
                   TQQQ chart
                   {costLines.map((line) => (
                     <span key={line.kind} className={`pr-costkey pr-costkey-${line.kind}`}>
-                      {line.kind === "tqqq" ? `TQQQ avg ${formatCents(line.avg)}` : `SQQQ avg ${formatCents(line.avg)}`}
+                      {line.kind === "tqqq" ? `TQQQ ${line.short ? "short " : ""}avg ${formatCents(line.avg)}` : `SQQQ avg ${formatCents(line.avg)}`}
                     </span>
                   ))}
                 </span>
@@ -1557,7 +1565,7 @@ export function PracticeApp() {
                       ? {
                           price: game.order.trigger,
                           side: game.order.side,
-                          label: `${game.order.side === "buy" ? "Buy" : "Sell"}${game.order.ticker === "SQQQ" ? " SQQQ" : ""} ${game.order.kind} 100%`,
+                          label: `${sideWord(game.order.side, game.order.ticker, game.positions[game.order.ticker])}${game.order.ticker === "SQQQ" ? " SQQQ" : ""} ${game.order.kind} 100%`,
                         }
                       : null
                   }
@@ -1570,7 +1578,7 @@ export function PracticeApp() {
                     y={ticket.y}
                     ticker={game.ticker}
                     below={ticket.when === "below"}
-                    canSell={game.positions[game.ticker].shares > 0}
+                    position={game.positions[game.ticker]}
                     onPlace={placeOrder}
                     onClose={() => setTicket(null)}
                   />
@@ -1632,22 +1640,15 @@ export function PracticeApp() {
                   <div className="pr-fullbar">
                     <div className="pr-tickrow">
                       {playButton}
-                      <div className="pr-toggle pr-ticker" role="group" aria-label="Ticker">
-                        {(["TQQQ", "SQQQ"] as Ticker[]).map((symbol) => (
-                          <button key={symbol} type="button" aria-pressed={game.ticker === symbol} onClick={() => setGame({ ...game, ticker: symbol })}>
-                            {symbol}
-                          </button>
-                        ))}
-                      </div>
                     </div>
                     <p className="pr-book">
-                      TQQQ {formatCents(quote.TQQQ)} · {game.positions.TQQQ.shares} sh | SQQQ {formatCents(quote.SQQQ)} · {game.positions.SQQQ.shares} sh
+                      TQQQ {formatCents(quote.TQQQ)} · {game.positions.TQQQ.short ? `short ${game.positions.TQQQ.shares} sh` : `${game.positions.TQQQ.shares} sh`}
                     </p>
                     <StrategyBar strategies={strategies} activeId={strategyId} onPick={setStrategyId} game={game} />
                     {game.order ? (
                       <div className="pr-working" role="status">
                         <span>
-                          <b>Working:</b> {game.order.side === "buy" ? "Buy" : "Sell"} {game.order.ticker} {game.order.kind} · 100% · when TQQQ hits {formatCents(game.order.trigger)}
+                          <b>Working:</b> {sideWord(game.order.side, game.order.ticker, game.positions[game.order.ticker])} {game.order.ticker} {game.order.kind} · 100% · when TQQQ hits {formatCents(game.order.trigger)}
 {game.order.filled ? ` · ${game.order.filled} sh filled, rest working` : ""}
                         </span>
                         <button type="button" className="text-btn" onClick={cancelOrder}>
@@ -1656,7 +1657,7 @@ export function PracticeApp() {
                       </div>
                     ) : null}
                     {orderNote ? <p className="pr-note pr-order-note" role="status">{orderNote}</p> : null}
-                    <OrderPad shares={position.shares} onAct={act} hidden={hidePad} />
+                    <OrderPad shares={position.shares} short={!!position.short} onAct={act} hidden={hidePad} />
                     <HotkeyBar preset={preset} onPreset={choosePreset} />
                 <button type="button" className="text-btn pr-padtoggle" aria-pressed={hidePad} onClick={() => chooseHidePad(!hidePad)}>
                   {hidePad ? "Show Buy/Sell buttons" : "Hide Buy/Sell buttons"}
@@ -1671,16 +1672,9 @@ export function PracticeApp() {
                 <div className="pr-trade">
                 <div className="pr-tickrow">
                   {playButton}
-                  <div className="pr-toggle pr-ticker" role="group" aria-label="Ticker">
-                    {(["TQQQ", "SQQQ"] as Ticker[]).map((symbol) => (
-                      <button key={symbol} type="button" aria-pressed={game.ticker === symbol} onClick={() => setGame({ ...game, ticker: symbol })}>
-                        {symbol}
-                      </button>
-                    ))}
-                  </div>
                 </div>
                 <p className="pr-book">
-                  TQQQ {formatCents(quote.TQQQ)} · {game.positions.TQQQ.shares} sh | SQQQ {formatCents(quote.SQQQ)} · {game.positions.SQQQ.shares} sh
+                  TQQQ {formatCents(quote.TQQQ)} · {game.positions.TQQQ.short ? `short ${game.positions.TQQQ.shares} sh` : `${game.positions.TQQQ.shares} sh`}
                 </p>
                 <StrategyBar strategies={strategies} activeId={strategyId} onPick={setStrategyId} onEdit={() => setEditingStrategies((value) => !value)} editing={editingStrategies} game={game} />
                 {editingStrategies ? (
@@ -1696,7 +1690,7 @@ export function PracticeApp() {
                 {game.order ? (
                   <div className="pr-working" role="status">
                     <span>
-                      <b>Working:</b> {game.order.side === "buy" ? "Buy" : "Sell"} {game.order.ticker} {game.order.kind} · 100% · when TQQQ hits {formatCents(game.order.trigger)}
+                      <b>Working:</b> {sideWord(game.order.side, game.order.ticker, game.positions[game.order.ticker])} {game.order.ticker} {game.order.kind} · 100% · when TQQQ hits {formatCents(game.order.trigger)}
 {game.order.filled ? ` · ${game.order.filled} sh filled, rest working` : ""}
                     </span>
                     <button type="button" className="text-btn" onClick={cancelOrder}>
@@ -1705,7 +1699,7 @@ export function PracticeApp() {
                   </div>
                 ) : null}
                 {orderNote ? <p className="pr-note pr-order-note" role="status">{orderNote}</p> : null}
-                <OrderPad shares={position.shares} onAct={act} hidden={hidePad} />
+                <OrderPad shares={position.shares} short={!!position.short} onAct={act} hidden={hidePad} />
                 <HotkeyBar preset={preset} onPreset={choosePreset} />
                 <button type="button" className="text-btn pr-padtoggle" aria-pressed={hidePad} onClick={() => chooseHidePad(!hidePad)}>
                   {hidePad ? "Show Buy/Sell buttons" : "Hide Buy/Sell buttons"}
@@ -1770,11 +1764,11 @@ export function PracticeApp() {
                   <Stat label="Cash" value={formatWholeDollars(game.cash)} />
                   <Stat label="Value" value={formatWholeDollars(value)} />
                   <Stat label="Today" value={pct(today)} tone={today} />
-                  <Stat label={position.shares ? `${position.shares} sh` : "Flat"} value={position.shares ? formatWholeDollars(position.avgCost) : "—"} />
+                  <Stat label={position.shares ? `${position.short ? "Short " : ""}${position.shares} sh` : "Flat"} value={position.shares ? formatWholeDollars(position.avgCost) : "—"} />
                   <Stat
                     label="Open P/L"
-                    value={position.shares ? `${dollars((price - position.avgCost) * position.shares)} ${pct(position.avgCost ? price / position.avgCost - 1 : 0)}` : "—"}
-                    tone={position.shares ? price - position.avgCost : 0}
+                    value={position.shares ? `${dollars((position.short ? position.avgCost - price : price - position.avgCost) * position.shares)} ${pct(position.avgCost ? (position.short ? 1 - price / position.avgCost : price / position.avgCost - 1) : 0)}` : "—"}
+                    tone={position.shares ? (position.short ? position.avgCost - price : price - position.avgCost) : 0}
                   />
                   <Stat label="Fees" value={formatCents(game.dayFees)} />
                   <Stat label="Slippage" value={formatCents(game.daySlippage)} />
@@ -1783,7 +1777,7 @@ export function PracticeApp() {
                 <MoneySummary fills={game.fills ?? []} fees={game.dayFees} />
                 {game.positions[other].shares > 0 ? (
                   <p className="pr-note">
-                    Also holding {game.positions[other].shares} {other}
+                    Also holding {game.positions[other].shares} {other} from before. SQQQ can’t be traded any more; “close all” sells it
                   </p>
                 ) : null}
               </>
@@ -1836,7 +1830,7 @@ function OrderTicket({
   y,
   ticker,
   below,
-  canSell,
+  position,
   onPlace,
   onClose,
 }: {
@@ -1844,12 +1838,13 @@ function OrderTicket({
   y: number;
   ticker: Ticker;
   below: boolean;
-  canSell: boolean;
+  position: { shares: number; short?: boolean };
   onPlace: (side: "buy" | "sell") => void;
   onClose: () => void;
 }) {
   const when = below ? "below" : "above";
-  const name = (side: "buy" | "sell") => `${side === "buy" ? "Buy" : "Sell"}${ticker === "SQQQ" ? " SQQQ" : ""} ${orderKind(ticker, side, when)}`;
+  const name = (side: "buy" | "sell") => `${sideWord(side, ticker, position)}${ticker === "SQQQ" ? " SQQQ" : ""} ${orderKind(ticker, side, when)}`;
+  const canSell = ticker === "TQQQ" || position.shares > 0;
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -1875,22 +1870,22 @@ function OrderTicket({
   );
 }
 
-/** Tap buttons for phones: buy 50% or 100% of the account (capped at the cash left), or sell 50% or 100% of the account (capped at the shares held), in whichever ticker is selected. */
-function OrderPad({ shares, onAct, hidden = false }: { shares: number; onAct: (side: "buy" | "sell", fraction: number) => void; hidden?: boolean }) {
+/** Tap buttons for phones: buy 50% or 100% of the account (capped at the cash left), or sell 50% or 100% (capped at the shares held). With no shares, Sell sells short, and while short Buy covers it. */
+function OrderPad({ shares, short = false, onAct, hidden = false }: { shares: number; short?: boolean; onAct: (side: "buy" | "sell", fraction: number) => void; hidden?: boolean }) {
   // Hidden only on computers (see .pr-pad-off): phones and tablets always show the buttons.
   return (
     <div className={hidden ? "pr-pad pr-pad-off" : "pr-pad"}>
       <div>
         {([0.5, 1] as const).map((fraction) => (
           <button key={fraction} type="button" className="pr-buy" onClick={() => onAct("buy", fraction)}>
-            Buy {fraction * 100}%
+            {short ? "Cover" : "Buy"} {fraction * 100}%
           </button>
         ))}
       </div>
       <div>
         {([0.5, 1] as const).map((fraction) => (
-          <button key={fraction} type="button" className="pr-sell" disabled={shares <= 0} onClick={() => onAct("sell", fraction)}>
-            Sell {fraction * 100}%
+          <button key={fraction} type="button" className="pr-sell" onClick={() => onAct("sell", fraction)}>
+            {short ? "Short more" : shares > 0 ? "Sell" : "Short"} {fraction * 100}%
           </button>
         ))}
       </div>
@@ -2127,13 +2122,13 @@ function StrategyBar({
     const plan = game.exits?.[ticker];
     const position = game.positions[ticker];
     if (!plan || position.shares <= 0) return [];
-    return [`${ticker} · ${plan.name} · ${describePlan(plan, position.avgCost)}`];
+    return [`${ticker}${position.short ? " short" : ""} · ${plan.name} · ${describePlan(plan, position.avgCost, !!position.short)}`];
   });
   return (
     <div className="pr-strategy">
       <label>
-        <span>Strategy for the next buy</span>
-        <select value={active.id} onChange={(event) => onPick(event.target.value)} aria-label="Strategy for the next buy">
+        <span>Strategy for the next entry (buy or short)</span>
+        <select value={active.id} onChange={(event) => onPick(event.target.value)} aria-label="Strategy for the next entry">
           {strategies.map((strategy) => (
             <option key={strategy.id} value={strategy.id}>
               {strategy.name}
@@ -2252,7 +2247,8 @@ function tradeResults(fills: FillNote[]): ({ dollars: number; pct: number; trip?
   const book: Record<string, { shares: number; avg: number; spent: number; got: number }> = {};
   return fills.map((fill) => {
     const pos = (book[fill.ticker] ??= { shares: 0, avg: 0, spent: 0, got: 0 });
-    if (fill.side === "buy") {
+    // For a short, "spent" is what the shares were sold for and "got" what they cost to buy back.
+    if (opensTrade(fill)) {
       pos.avg = pos.shares + fill.shares > 0 ? (pos.avg * pos.shares + fill.price * fill.shares) / (pos.shares + fill.shares) : 0;
       pos.shares += fill.shares;
       pos.spent += fill.price * fill.shares;
@@ -2260,13 +2256,15 @@ function tradeResults(fills: FillNote[]): ({ dollars: number; pct: number; trip?
     }
     const sold = Math.min(fill.shares, pos.shares);
     if (!(sold > 0) || !(pos.avg > 0)) return null;
-    const dollars = (fill.price - pos.avg) * sold;
-    const pct = fill.price / pos.avg - 1;
+    const dollars = (fill.short ? pos.avg - fill.price : fill.price - pos.avg) * sold;
+    const pct = fill.short ? 1 - fill.price / pos.avg : fill.price / pos.avg - 1;
     pos.shares -= sold;
     pos.got += fill.price * sold;
     let trip: { dollars: number; pct: number } | undefined;
     if (pos.shares <= 0) {
-      trip = { dollars: pos.got - pos.spent, pct: pos.spent > 0 ? pos.got / pos.spent - 1 : 0 };
+      trip = fill.short
+        ? { dollars: pos.spent - pos.got, pct: pos.spent > 0 ? 1 - pos.got / pos.spent : 0 }
+        : { dollars: pos.got - pos.spent, pct: pos.spent > 0 ? pos.got / pos.spent - 1 : 0 };
       book[fill.ticker] = { shares: 0, avg: 0, spent: 0, got: 0 };
     }
     return { dollars, pct, trip };
@@ -2283,6 +2281,8 @@ type Trip = {
   sold: number;
   got: number;
   slippage: number;
+  /** A short: bought/spent are the shares sold short and what they fetched, sold/got those bought back and what that cost. */
+  short?: boolean;
 };
 
 /**
@@ -2296,13 +2296,13 @@ function tradeTrips(fills: FillNote[]): { numbers: number[]; trips: Trip[] } {
   const numbers = fills.map((fill) => {
     let trip = open[fill.ticker];
     if (!trip) {
-      trip = { num: trips.length + 1, ticker: fill.ticker, open: fill.minute, close: null, bought: 0, spent: 0, sold: 0, got: 0, slippage: 0 };
+      trip = { num: trips.length + 1, ticker: fill.ticker, open: fill.minute, close: null, bought: 0, spent: 0, sold: 0, got: 0, slippage: 0, ...(fill.short ? { short: true } : {}) };
       trips.push(trip);
       open[fill.ticker] = trip;
       held[fill.ticker] = 0;
     }
     trip.slippage += fill.slippage;
-    if (fill.side === "buy") {
+    if (opensTrade(fill)) {
       trip.bought += fill.shares;
       trip.spent += fill.price * fill.shares;
       held[fill.ticker] += fill.shares;
@@ -2326,8 +2326,8 @@ function MoneySummary({ fills, fees }: { fills: FillNote[]; fees: number }) {
   const { trips } = tradeTrips(fills);
   const closed = trips.filter((trip) => trip.close !== null && trip.bought > 0);
   if (!closed.length) return null;
-  const pnl = (trip: Trip) => trip.got - trip.spent;
-  const cents = (trip: Trip) => (trip.got / trip.sold - trip.spent / trip.bought) * 100;
+  const pnl = (trip: Trip) => (trip.short ? trip.spent - trip.got : trip.got - trip.spent);
+  const cents = (trip: Trip) => (trip.short ? trip.spent / trip.bought - trip.got / trip.sold : trip.got / trip.sold - trip.spent / trip.bought) * 100;
   const hold = (trip: Trip) => (trip.close ?? trip.open) - trip.open;
   const group = (label: string, list: Trip[]) => ({
     label,
@@ -2420,7 +2420,7 @@ function TradeLog({ fills, start, dayStart }: { fills: FillNote[]; start: number
                 </td>
                 <td>{clock(start + fill.minute * 60)}</td>
                 <td>
-                  <b className={fill.side === "buy" ? "up" : "down"}>{fill.side === "buy" ? "Buy" : "Sell"}</b> {fill.shares} {fill.ticker}
+                  <b className={fill.side === "buy" ? "up" : "down"}>{fill.short ? (fill.side === "buy" ? "Cover" : "Short") : fill.side === "buy" ? "Buy" : "Sell"}</b> {fill.shares} {fill.ticker}
                   {fill.reason ? <span className="pr-logslip">{REASON_LABEL[fill.reason]}</span> : null}
                   {fill.strategy ? <span className="pr-logslip">{fill.strategy}</span> : null}
                 </td>
@@ -2437,7 +2437,7 @@ function TradeLog({ fills, start, dayStart }: { fills: FillNote[]; start: number
               {result?.trip ? (
                 <tr className={`pr-logtrip ${tone(result.trip.dollars) ?? ""}`}>
                   <td colSpan={6}>
-                    Trade #{numbers[index]} closed, all {fill.ticker} sold: {pct(result.trip.pct)} · {dollars(result.trip.dollars)} on this trade
+                    Trade #{numbers[index]} closed, {fill.short ? `short in ${fill.ticker} covered:` : `all ${fill.ticker} sold:`} {pct(result.trip.pct)} · {dollars(result.trip.dollars)} on this trade
                   </td>
                 </tr>
               ) : null}

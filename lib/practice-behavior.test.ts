@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { drawSession, emptyCycle, freshLeft, uniformIndex } from "./practice-cycle";
 import { fastForward, hasExits, runToExit, holdTqqqValue, liveQuote, minuteLeft, newGame, nextDay, openBatchReview, skipDay, stepMinute, ticksDue, trade, type GameState, restartDay } from "./practice-engine";
+import { accountValue, signedShares } from "./practice-trade";
 import { clockToMinute, defaultStrategies, exitHit, levels, minuteToClock, parseStrategies, planFor, serializeStrategies, type Strategy } from "./practice-strategy";
 import { deleteAllHistory, deleteGame, emptyHistory, type ArchivedGame } from "./practice-history";
 import market from "../public/practice-market.json";
@@ -723,6 +724,95 @@ function strategyExitsRunInTheGame() {
   assert.equal(restartDay(bought).exits?.TQQQ, undefined, "Reset day clears plans with the positions");
 }
 
+function shortSelling() {
+  const date = "2026-12-01";
+  const start = fresh();
+  const fee = sellFees(620, 50, date);
+  // Selling with no shares opens a short, sized like a buy: all-in is the whole account.
+  let game = trade(start, "TQQQ", "sell", 1, 50, date, 0, 50);
+  assert.equal(game.positions.TQQQ.short, true);
+  assert.equal(game.positions.TQQQ.shares, 620);
+  assert.equal(game.fills[0].side, "sell");
+  assert.equal(game.fills[0].short, true);
+  assert.equal(game.dayFees, fee, "a short sale pays the regulatory fees any sale pays");
+  assert.equal(signedShares(game.positions.TQQQ), -620);
+  const worth = (price: number, g = game) => accountValue(g.cash, g.positions.TQQQ, g.positions.SQQQ, price, 0);
+  assert.ok(Math.abs(worth(50) - (31_000 - fee)) < 1e-6, "right after the sale the account is worth what it was, less the fee");
+  assert.ok(Math.abs(worth(49) - (31_000 - fee + 620)) < 1e-6, "a fall of a dollar makes 620 dollars");
+  assert.ok(Math.abs(worth(51) - (31_000 - fee - 620)) < 1e-6, "a rise of a dollar loses 620 dollars");
+  // Already all-in: no room for more.
+  assert.equal(trade(game, "TQQQ", "sell", 1, 50, date, 0, 50), game);
+  // Buy back part: still short, one closed trade, gain is sold minus bought back, less the fee on those shares.
+  const half = trade(game, "TQQQ", "buy", { shares: 20 }, 49, date, 0, 49);
+  assert.equal(half.positions.TQQQ.shares, 600);
+  assert.equal(half.positions.TQQQ.short, true);
+  assert.equal(half.batchTrades.length, 1);
+  assert.equal(half.batchTrades[0].short, true);
+  assert.ok(Math.abs(half.batchTrades[0].pnl - (20 - fee * (20 / 620))) < 1e-9);
+  assert.equal(half.fills[1].short, true);
+  // Buying more than is owed closes the short and stops: no flip to long.
+  const flat = trade(game, "TQQQ", "buy", { shares: 10_000 }, 49, date, 0, 49);
+  assert.equal(flat.positions.TQQQ.shares, 0);
+  assert.equal(flat.positions.TQQQ.short, undefined);
+  assert.ok(Math.abs(flat.cash - (31_000 + 620 - fee)) < 1e-6, "all the cash back, plus the 620 made, less the fee");
+  assert.equal(flat.batchTrades.length, 1);
+  assert.ok(Math.abs(flat.batchTrades[0].pnl - (620 - fee)) < 1e-9);
+  // A percent buy covers a share of the short, and 100% covers it all.
+  assert.equal(trade(game, "TQQQ", "buy", 1, 49, date, 0, 49).positions.TQQQ.shares, 0);
+  assert.equal(trade(game, "TQQQ", "buy", 0.5, 50, date, 0, 50).positions.TQQQ.shares, 620 - 310);
+  // Only TQQQ can be shorted.
+  assert.equal(trade(start, "SQQQ", "sell", 1, 50, date), start);
+  // Percent sizes are of the account: a 50% short is half of it.
+  assert.equal(trade(start, "TQQQ", "sell", 0.5, 50, date, 0, 50).positions.TQQQ.shares, 310);
+  // A long position still sells as before; selling more than is held closes it and does not go short.
+  const long = trade(start, "TQQQ", "buy", { shares: 100 }, 50, date, 0, 50);
+  const sold = trade(long, "TQQQ", "sell", { shares: 500 }, 50, date, 0, 50);
+  assert.equal(sold.positions.TQQQ.shares, 0);
+  assert.equal(sold.positions.TQQQ.short, undefined);
+
+  // The end of the day buys a short back at the closing price.
+  const closed = playDay(game, date);
+  assert.equal(closed.phase, "day");
+  assert.equal(closed.positions.TQQQ.shares, 0);
+  assert.ok(Math.abs(closed.cash - (31_000 - fee)) < 1e-6, "flat prices: the account lost only the fee");
+}
+
+function shortExits() {
+  const plan = { name: "t", stop: 0.46, target: 0.54, atMinute: 25 };
+  assert.deepEqual(levels(plan, 50, true), { stop: 50.46, target: 49.46 }, "for a short the stop is above and the target below");
+  assert.equal(exitHit(plan, 50, 50.2, 3, true), null);
+  assert.deepEqual(exitHit(plan, 50, 50.46, 3, true), { reason: "stop", fill: 50.46 });
+  assert.deepEqual(exitHit(plan, 50, 50.7, 3, true), { reason: "stop", fill: 50.7 }, "a stop that gaps through fills at the higher print");
+  assert.deepEqual(exitHit(plan, 50, 49.3, 3, true), { reason: "target", fill: 49.46 }, "a target is a limit at its own price");
+  assert.deepEqual(exitHit(plan, 50, 50, 25, true), { reason: "time", fill: 50 });
+
+  const book = market as PracticeMarket;
+  const session = buildSession(book.days[4], 99);
+  const tqqq = session.TQQQ.slice(0, SESSION_MINUTES);
+  const sqqq = session.SQQQ.slice(0, SESSION_MINUTES);
+  const date = book.days[4].date;
+  const base = { ...newGame(10, () => 0.2), ticker: "TQQQ" as const };
+  const quote = liveQuote(base, tqqq, sqqq).TQQQ;
+  // Shorted with a tight bracket, the price trades through one side and the short is bought back.
+  const short = trade(base, "TQQQ", "sell", 0.5, quote, date, 0, quote, { plan: { name: "Tight", stop: 0.01, target: 0.01 } });
+  assert.equal(short.positions.TQQQ.short, true);
+  assert.equal(short.fills[0].strategy, "Tight", "a short opened under a strategy carries it");
+  assert.ok(hasExits(short));
+  const out = fastForward(short, 6 * (SUBTICKS + 1), tqqq, sqqq, date, 31_000, () => 0.01);
+  const cover = out.fills.find((fill) => fill.side === "buy");
+  assert.ok(cover, "the bracket bought the short back");
+  assert.equal(cover.short, true);
+  assert.ok(cover.reason === "stop" || cover.reason === "target");
+  assert.equal(out.positions.TQQQ.shares, 0);
+  assert.equal(out.exits?.TQQQ, undefined);
+  if (cover.reason === "target") assert.ok(cover.price < short.positions.TQQQ.avgCost);
+  if (cover.reason === "stop") assert.ok(cover.price > short.positions.TQQQ.avgCost, "the stop bought it back higher, and paid the cost of a market order");
+  // Fast-forward after entry works for a short too.
+  const rushed = runToExit(trade(base, "TQQQ", "sell", 0.5, quote, date, 0, quote, { plan: { name: "Rush", stop: 0.01, atMinute: 6, jump: true } }), tqqq, sqqq, date, 31_000);
+  assert.equal(rushed.positions.TQQQ.shares, 0);
+  assert.equal(rushed.cursor >= 6, true);
+}
+
 regulatoryFeesOnly();
 realMinutesAreUsedAsIs();
 shuffleUsesEveryDayBeforeRepeating();
@@ -748,6 +838,8 @@ recordedTapeReplaysRealSeconds();
 strategiesFile();
 exitRules();
 strategyExitsRunInTheGame();
+shortSelling();
+shortExits();
 console.log("practice behavior ok");
 
 // Two 50% buys put the whole account in (50% of the account each time, not 50% of the cash left).

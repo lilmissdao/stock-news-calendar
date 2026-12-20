@@ -4,13 +4,18 @@ import {
   STARTING_CASH,
   accountValue,
   addLots,
+  addShortLots,
   buyCount,
   buyShares,
   closeLots,
+  coverLots,
+  coverShares,
   emptyPosition,
   sellCount,
   sellFees,
   sellShares,
+  shortShares,
+  signedShares,
   slippedPrice,
   type ClosedTrade,
   type FillNote,
@@ -242,6 +247,8 @@ export function loadGame(raw: string | null, dayCount: number): GameState | null
     const session = hasSession ? savedSession : Math.max(0, Math.min(dayCount - 1, legacySession));
     return {
       ...parsed,
+      // SQQQ is no longer traded; older saves may have it selected.
+      ticker: "TQQQ",
       cursor,
       tick,
       speed: coerceSpeed(parsed.speed),
@@ -297,7 +304,7 @@ type TradeMeta = {
   reason?: ExitReason;
 };
 
-function noteFill(state: GameState, ticker: Ticker, side: "buy" | "sell", shares: number, price: number, slipPerShare: number, tqqqAt?: number, extra: Pick<FillNote, "reason" | "strategy"> = {}): Pick<GameState, "fills" | "daySlippage" | "batchSlippage"> {
+function noteFill(state: GameState, ticker: Ticker, side: "buy" | "sell", shares: number, price: number, slipPerShare: number, tqqqAt?: number, extra: Pick<FillNote, "reason" | "strategy" | "short"> = {}): Pick<GameState, "fills" | "daySlippage" | "batchSlippage"> {
   const slippage = shares * Math.max(0, slipPerShare);
   const note: FillNote = { minute: state.cursor, tick: state.tick, ticker, side, shares, price, slippage, ...(tqqqAt && tqqqAt > 0 ? { tqqqAt } : {}), ...extra };
   return {
@@ -317,12 +324,36 @@ function withPlan(exits: GameState["exits"], ticker: Ticker, plan: ExitPlan | un
   return next;
 }
 
+/** The account's worth if `ticker` is marked at `price` (the other ticker, long only, at cost). A short counts against it. */
+function worthAt(state: GameState, ticker: Ticker, price: number): number {
+  const other = ticker === "TQQQ" ? "SQQQ" : "TQQQ";
+  return state.cash + signedShares(state.positions[ticker]) * price + signedShares(state.positions[other]) * state.positions[other].avgCost;
+}
+
+/**
+ * Buy or sell. On TQQQ, selling with no shares sells short, and buying while short buys the shares back; an order that
+ * is bigger than the position closes it and stops there, it never flips to the other side. SQQQ stays long only.
+ */
 export function trade(state: GameState, ticker: Ticker, side: "buy" | "sell", size: TradeSize, price: number, date = "", slipPerShare = 0, tqqqAt?: number, meta: TradeMeta = {}): GameState {
   if (state.phase !== "play" || !(price > 0)) return state;
+  const position = state.positions[ticker];
+  const equity = worthAt(state, ticker, price);
+  if (side === "buy" && position.short) {
+    const fill = coverShares(position.shares, price, size, equity);
+    if (fill.shares <= 0) return state;
+    const closed = coverLots(position, fill.shares, price, state.cursor, ticker);
+    return {
+      ...state,
+      cash: state.cash - fill.cost,
+      ...noteFill(state, ticker, "buy", fill.shares, price, slipPerShare, tqqqAt, { short: true, ...(meta.reason ? { reason: meta.reason } : {}) }),
+      positions: { ...state.positions, [ticker]: closed.position },
+      exits: closed.position.shares > 0 ? state.exits : withPlan(state.exits, ticker, undefined),
+      batchTrades: [...state.batchTrades, ...closed.trades],
+      markers: [...state.markers, { minute: state.cursor, ticker, side: "buy" }],
+    };
+  }
   if (side === "buy") {
     // Percent buys are of the whole account: cash, this ticker's shares at this price, the other's at cost.
-    const other = ticker === "TQQQ" ? "SQQQ" : "TQQQ";
-    const equity = state.cash + state.positions[ticker].shares * price + state.positions[other].shares * state.positions[other].avgCost;
     const fill = typeof size === "number" ? buyShares(state.cash, price, size, equity) : buyCount(state.cash, price, size.shares);
     if (fill.shares <= 0) return state;
     return {
@@ -331,18 +362,31 @@ export function trade(state: GameState, ticker: Ticker, side: "buy" | "sell", si
       dayFees: state.dayFees + fill.fee,
       batchFees: state.batchFees + fill.fee,
       ...noteFill(state, ticker, "buy", fill.shares, price, slipPerShare, tqqqAt, meta.plan ? { strategy: meta.plan.name } : {}),
-      positions: { ...state.positions, [ticker]: addLots(state.positions[ticker], fill.shares, price, state.cursor) },
+      positions: { ...state.positions, [ticker]: addLots(position, fill.shares, price, state.cursor) },
       exits: withPlan(state.exits, ticker, meta.plan),
       markers: [...state.markers, { minute: state.cursor, ticker, side: "buy" }],
     };
   }
-  const held = state.positions[ticker].shares;
+  if (ticker === "TQQQ" && (position.short || position.shares <= 0)) {
+    // Sell with no shares, or with a short already open: sell (more) short.
+    const fill = shortShares(equity, price, position.short ? position.shares * price : 0, size, date);
+    if (fill.shares <= 0) return state;
+    return {
+      ...state,
+      cash: state.cash + fill.proceeds,
+      dayFees: state.dayFees + fill.fee,
+      batchFees: state.batchFees + fill.fee,
+      ...noteFill(state, ticker, "sell", fill.shares, price, slipPerShare, tqqqAt, { short: true, ...(meta.plan ? { strategy: meta.plan.name } : {}) }),
+      positions: { ...state.positions, [ticker]: addShortLots(position, fill.shares, price, state.cursor, fill.fee) },
+      exits: withPlan(state.exits, ticker, meta.plan),
+      markers: [...state.markers, { minute: state.cursor, ticker, side: "sell" }],
+    };
+  }
+  const held = position.shares;
   // Percent sells are of the whole account too: Sell 50% sells half the account's worth (or all that's held).
-  const otherTicker = ticker === "TQQQ" ? "SQQQ" : "TQQQ";
-  const worth = state.cash + held * price + state.positions[otherTicker].shares * state.positions[otherTicker].avgCost;
-  const fill = typeof size === "number" ? sellShares(held, price, size, date, worth) : sellCount(held, price, size.shares, date);
+  const fill = typeof size === "number" ? sellShares(held, price, size, date, equity) : sellCount(held, price, size.shares, date);
   if (fill.shares <= 0) return state;
-  const closed = closeLots(state.positions[ticker], fill.shares, price, state.cursor, ticker, fill.fee);
+  const closed = closeLots(position, fill.shares, price, state.cursor, ticker, fill.fee);
   return {
     ...state,
     cash: state.cash + fill.proceeds,
@@ -399,18 +443,22 @@ export function checkExits(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[
     const position = next.positions[ticker];
     if (!plan || position.shares <= 0) continue;
     const quote = ticker === "TQQQ" ? prices.t : prices.s;
-    const hit = exitHit(plan, position.avgCost, quote, next.cursor);
+    const short = !!position.short;
+    const hit = exitHit(plan, position.avgCost, quote, next.cursor, short);
     if (!hit) continue;
+    // Closing a long sells; closing a short buys the shares back.
+    const closing = short ? "buy" : "sell";
     const perShare = hit.reason === "target" ? 0 : Math.max(0, slip ? slip(next.cursor) : 0);
-    const fill = hit.reason === "target" ? hit.fill : perShare > 0 ? slippedPrice(hit.fill, "sell", perShare) : hit.fill;
-    next = trade(next, ticker, "sell", 1, fill, date, perShare, prices.t, { reason: hit.reason });
+    const fill = hit.reason === "target" ? hit.fill : perShare > 0 ? slippedPrice(hit.fill, closing, perShare) : hit.fill;
+    next = trade(next, ticker, closing, 1, fill, date, perShare, prices.t, { reason: hit.reason });
   }
   return next;
 }
 
 function liquidate(state: GameState, tqqqPrice: number, sqqqPrice: number, date: string): GameState {
   let next = state;
-  if (next.positions.TQQQ.shares > 0) next = trade({ ...next, phase: "play" }, "TQQQ", "sell", 1, tqqqPrice, date);
+  // A short is closed by buying the shares back.
+  if (next.positions.TQQQ.shares > 0) next = trade({ ...next, phase: "play" }, "TQQQ", next.positions.TQQQ.short ? "buy" : "sell", 1, tqqqPrice, date);
   if (next.positions.SQQQ.shares > 0) next = trade({ ...next, phase: "play" }, "SQQQ", "sell", 1, sqqqPrice, date);
   return next;
 }
@@ -488,9 +536,9 @@ export function tickForward(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar
   return track(checkExits(fillOrder({ ...state, cursor: cursor + 1, tick: 0 }, tqqq, sqqq, date), tqqq, sqqq, date, slip), tqqq, sqqq);
 }
 
-/** A buy order's strategy rides with the fill. Sells carry nothing. */
+/** The order's strategy rides with the fill if it opens a position (a buy, or a sell that opens a short). It's ignored when the order closes one. */
 function planMeta(order: WorkingOrder): TradeMeta {
-  return order.side === "buy" && order.plan ? { plan: order.plan } : {};
+  return order.plan ? { plan: order.plan } : {};
 }
 
 /** Fill the working order if TQQQ has reached its price at this tick. An order that can't fill (no cash, no shares) is dropped. */
@@ -526,10 +574,16 @@ function fillOrder(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[], date:
   if (queue >= TOUCH_FILL.partial) return fillAll(atLimit);
   // Part of it fills (20–80%); the rest stays working at the same price.
   const share = 0.2 + ((queue - TOUCH_FILL.none) / (TOUCH_FILL.partial - TOUCH_FILL.none)) * 0.6;
+  const held = state.positions[order.ticker];
+  const opensShort = order.side === "sell" && order.ticker === "TQQQ" && (held.short || held.shares <= 0);
   const whole =
     order.side === "buy"
-      ? Math.floor(Math.min(state.cash, state.cash + state.positions[order.ticker].shares * atLimit) / atLimit)
-      : state.positions[order.ticker].shares;
+      ? held.short
+        ? held.shares
+        : Math.floor(Math.min(state.cash, state.cash + held.shares * atLimit) / atLimit)
+      : opensShort
+        ? Math.floor(Math.max(0, worthAt(state, order.ticker, atLimit) - (held.short ? held.shares * atLimit : 0)) / atLimit)
+        : held.shares;
   const part = Math.max(1, Math.floor(whole * share));
   if (part >= whole) return fillAll(atLimit);
   const traded = trade(state, order.ticker, order.side, { shares: part }, atLimit, date, 0, prices.t, planMeta(order));

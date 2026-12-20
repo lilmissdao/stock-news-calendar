@@ -15,9 +15,13 @@ function roundUpCent(amount: number): number {
 }
 
 export type Ticker = "TQQQ" | "SQQQ";
-export type Lot = { shares: number; price: number; minute: number };
-export type Position = { shares: number; avgCost: number; lots: Lot[] };
+/** `fee` is the regulatory fee paid when a short was opened, so it can be charged to the trade when the short is covered. */
+export type Lot = { shares: number; price: number; minute: number; fee?: number };
+/** `shares` is always a count. `short` says they were sold short, so the account owes them back. Only TQQQ can be short. */
+export type Position = { shares: number; avgCost: number; lots: Lot[]; short?: boolean };
 export type ClosedTrade = {
+  /** A short: `entry` is where it was sold, `exit` where it was bought back. */
+  short?: boolean;
   ticker: Ticker;
   shares: number;
   entry: number;
@@ -38,7 +42,9 @@ export type FillNote = {
   tqqqAt?: number;
   /** Sub-tick within the minute (0–480), so the fill's second is known. */
   tick?: number;
-  /** Set when a strategy sold the shares instead of a button press. */
+  /** A sale that opened or added to a short, or the buy that covered one. */
+  short?: boolean;
+  /** Set when a strategy closed the position instead of a button press. */
   reason?: ExitReason;
   /** The strategy a buy was placed under. Left off for Manual. */
   strategy?: string;
@@ -185,6 +191,74 @@ export function mark(minutes: MinuteBar[], cursor: number): number {
   return bar?.c ?? 0;
 }
 
+/** Shares as a signed number: negative when short. */
+export function signedShares(position: Position): number {
+  return position.short ? -position.shares : position.shares;
+}
+
 export function accountValue(cash: number, tqqq: Position, sqqq: Position, tqqqPrice: number, sqqqPrice: number): number {
-  return cash + tqqq.shares * tqqqPrice + sqqq.shares * sqqqPrice;
+  return cash + signedShares(tqqq) * tqqqPrice + signedShares(sqqq) * sqqqPrice;
+}
+
+/**
+ * Sell short: sell shares you don't own. The sale proceeds land in cash, but the shares are owed back, so the account
+ * is capped at a short worth no more than the account itself (`equity`), the same all-in limit a buy has. A fraction is
+ * of the whole account. Pays the regulatory fees any sale pays.
+ */
+export function shortShares(equity: number, price: number, alreadyShort: number, size: number | { shares: number }, date = ""): { shares: number; proceeds: number; fee: number } {
+  const none = { shares: 0, proceeds: 0, fee: 0 };
+  if (!(price > 0) || !(equity > 0)) return none;
+  const room = Math.floor(Math.max(0, equity - alreadyShort * price) / price);
+  const want = typeof size === "number" ? (size > 0 ? Math.floor((Math.min(1, size) * equity) / price) : 0) : Math.floor(size.shares);
+  const shares = Math.min(room, want);
+  if (!(shares > 0)) return none;
+  const fee = sellFees(shares, price, date);
+  return { shares, proceeds: shares * price - fee, fee };
+}
+
+/** Buy back shares of a short, never more than are owed. A fraction is of the whole account, like a sell. Buys are free. */
+export function coverShares(short: number, price: number, size: number | { shares: number }, equity: number): { shares: number; cost: number } {
+  if (!(price > 0) || !(short > 0)) return { shares: 0, cost: 0 };
+  let shares: number;
+  if (typeof size === "number") {
+    if (!(size > 0)) return { shares: 0, cost: 0 };
+    const portion = Math.min(1, size);
+    shares = portion >= 1 ? short : Math.max(1, Math.round((Math.max(equity, short * price) * portion) / price));
+  } else {
+    shares = Math.floor(size.shares);
+  }
+  shares = Math.min(short, shares);
+  if (!(shares > 0)) return { shares: 0, cost: 0 };
+  return { shares, cost: shares * price };
+}
+
+export function addShortLots(position: Position, shares: number, price: number, minute: number, fee: number): Position {
+  const base = position.short ? position : emptyPosition();
+  const lots = [...base.lots, { shares, price, minute, fee }];
+  const total = base.shares + shares;
+  const avgCost = total > 0 ? (base.shares * base.avgCost + shares * price) / total : 0;
+  return { shares: total, avgCost, lots, short: true };
+}
+
+/** Buy back shares of a short, oldest sale first. A closed trade's gain is what it was sold for minus what it cost to buy back, less the fee paid at the sale. */
+export function coverLots(position: Position, shares: number, price: number, minute: number, ticker: Ticker): { position: Position; trades: ClosedTrade[] } {
+  let left = shares;
+  const lots: Lot[] = [];
+  const trades: ClosedTrade[] = [];
+  for (const lot of position.lots) {
+    if (left <= 0) {
+      lots.push(lot);
+      continue;
+    }
+    const used = Math.min(lot.shares, left);
+    const share = lot.shares > 0 ? used / lot.shares : 0;
+    const fee = (lot.fee ?? 0) * share;
+    trades.push({ short: true, ticker, shares: used, entry: lot.price, exit: price, entryMinute: lot.minute, exitMinute: minute, pnl: (lot.price - price) * used - fee });
+    left -= used;
+    if (lot.shares > used) lots.push({ ...lot, shares: lot.shares - used, fee: (lot.fee ?? 0) - fee });
+  }
+  const remaining = lots.reduce((sum, lot) => sum + lot.shares, 0);
+  if (remaining <= 0) return { position: emptyPosition(), trades };
+  const avgCost = lots.reduce((sum, lot) => sum + lot.shares * lot.price, 0) / remaining;
+  return { position: { shares: remaining, avgCost, lots, short: true }, trades };
 }

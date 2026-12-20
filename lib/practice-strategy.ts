@@ -64,11 +64,11 @@ export function planFor(strategy: Strategy | undefined): ExitPlan | undefined {
   return plan;
 }
 
-/** Price levels for a plan, from the position's average cost. */
-export function levels(plan: ExitPlan, avgCost: number): { stop?: number; target?: number } {
+/** Price levels for a plan, from the position's average price. A short is the mirror image: the stop is above, the target below. */
+export function levels(plan: ExitPlan, avgCost: number, short = false): { stop?: number; target?: number } {
   const out: { stop?: number; target?: number } = {};
-  if (plan.stop !== undefined) out.stop = Math.max(0.01, avgCost - plan.stop);
-  if (plan.target !== undefined) out.target = avgCost + plan.target;
+  if (plan.stop !== undefined) out.stop = short ? avgCost + plan.stop : Math.max(0.01, avgCost - plan.stop);
+  if (plan.target !== undefined) out.target = short ? Math.max(0.01, avgCost - plan.target) : avgCost + plan.target;
   return out;
 }
 
@@ -79,11 +79,11 @@ const EPSILON = 1e-9;
  * price is when it does, which may be lower. A target is a resting limit, so it fills at its own price. The clock
  * exit sells at the market. Price rules go first when they land on the same tick as the clock.
  */
-export function exitHit(plan: ExitPlan, avgCost: number, price: number, minute: number): { reason: ExitReason; fill: number } | null {
+export function exitHit(plan: ExitPlan, avgCost: number, price: number, minute: number, short = false): { reason: ExitReason; fill: number } | null {
   if (!(price > 0) || !(avgCost > 0)) return null;
-  const level = levels(plan, avgCost);
-  if (level.stop !== undefined && price <= level.stop + EPSILON) return { reason: "stop", fill: price };
-  if (level.target !== undefined && price >= level.target - EPSILON) return { reason: "target", fill: level.target };
+  const level = levels(plan, avgCost, short);
+  if (level.stop !== undefined && (short ? price >= level.stop - EPSILON : price <= level.stop + EPSILON)) return { reason: "stop", fill: price };
+  if (level.target !== undefined && (short ? price <= level.target + EPSILON : price >= level.target - EPSILON)) return { reason: "target", fill: level.target };
   if (plan.atMinute !== undefined && minute >= plan.atMinute) return { reason: "time", fill: price };
   return null;
 }
@@ -131,8 +131,8 @@ export function describe(strategy: Strategy): string {
   return parts.length ? parts.join(" · ") : "you sell by hand";
 }
 
-export function describePlan(plan: ExitPlan, avgCost: number): string {
-  const level = levels(plan, avgCost);
+export function describePlan(plan: ExitPlan, avgCost: number, short = false): string {
+  const level = levels(plan, avgCost, short);
   const parts: string[] = [];
   if (level.stop !== undefined) parts.push(`stop ${level.stop.toFixed(2)}`);
   if (level.target !== undefined) parts.push(`target ${level.target.toFixed(2)}`);

@@ -2320,3 +2320,19 @@ button.sl-markchip { border: 0; color: #fff; padding: 3px 10px; cursor: pointer;
 .pr-strat-form input { min-height: 36px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; min-width: 0; }
 .pr-strat-error { color: var(--down, #b3261e); }
 .pr-strat-jump { display: flex; align-items: center; gap: 6px; font-size: 13px; grid-column: 1 / -1; }
+
+/* Buy and Sell sit side by side, big. */
+.pr-pad { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pr-pad div { display: block; }
+.pr-pad .pr-buy, .pr-pad .pr-sell { width: 100%; min-height: 72px; font-size: 22px; border-radius: 14px; }
+/* Play and Step share a row, both big. */
+.pr-tickrow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pr-bigstep::before { content: "⏭ "; font-size: 15px; }
+.pr-bigstep:disabled, .pr-bigplay:disabled { opacity: 0.4; }
+/* The strategy picker is the first thing in the trade panel. */
+.pr-strategy { padding: 12px; border: 2px solid var(--play); border-radius: 14px; gap: 10px 12px; }
+.pr-strategy-locked { border-color: var(--line); background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.pr-strategy label { font-size: 14px; font-weight: 700; color: var(--ink); }
+.pr-strategy select { min-height: 52px; font-size: 20px; font-weight: 700; }
+.pr-strategy select:disabled { opacity: 0.85; }
+.pr-lock { min-height: 52px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--play); color: var(--bg); font-size: 18px; font-weight: 800; }

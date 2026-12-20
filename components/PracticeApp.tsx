@@ -548,6 +548,9 @@ export function PracticeApp() {
   const [strategyId, setStrategyId] = useState(MANUAL_ID);
   const [strategiesReady, setStrategiesReady] = useState(false);
   const [editingStrategies, setEditingStrategies] = useState(false);
+  /** The strategy is locked in before play. It stays locked for the rest of the day, and unlocks when a new day starts. */
+  const [strategyLocked, setStrategyLocked] = useState(false);
+  const lockedRef = useRef(false);
   const gameRef = useRef<GameState | null>(null);
   const realisticRef = useRef(true);
   const [notice, setNotice] = useState<string | null>(null);
@@ -726,6 +729,15 @@ export function PracticeApp() {
   }, [strategies, strategyId, strategiesReady]);
 
   // A buy under a "fast-forward after entry" strategy plays the day on at full speed to its exit time.
+  const dayUnderway = !!game && game.phase === "play" && dayStarted(game);
+  const locked = strategyLocked || dayUnderway;
+  lockedRef.current = locked;
+  const gameSession = game?.session;
+  const gamePhase = game?.phase;
+  useEffect(() => {
+    // A new day, a restart, or a finished day unlocks the strategy for the next one.
+    if (!dayUnderway) setStrategyLocked(false);
+  }, [gameSession, gamePhase, dayUnderway]);
   const jumpDue = !!game && game.phase === "play" && (["TQQQ", "SQQQ"] as Ticker[]).some((ticker) => game.exits?.[ticker]?.jump && game.positions[ticker].shares > 0);
   useEffect(() => {
     if (!jumpDue) return;
@@ -902,12 +914,32 @@ export function PracticeApp() {
     <button
       type="button"
       className={game.playing ? "pr-play pr-bigplay pr-bigplay-on" : "pr-play pr-bigplay"}
+      disabled={!locked && !game.playing}
+      title={locked ? undefined : "Lock your strategy first"}
       onClick={() => {
         setReplay(null);
         setGame((current) => (current ? { ...current, playing: !current.playing } : current));
       }}
     >
       {game.playing ? "Pause" : "Play"}
+    </button>
+  );
+  const stepButton = (
+    <button
+      type="button"
+      className="pr-play pr-bigplay pr-bigstep"
+      disabled={!locked}
+      title={locked ? undefined : "Lock your strategy first"}
+      onClick={() => {
+        if (replay) {
+          setReplay((current) => (current ? { ...current, minute: Math.min(current.minute + 1, game.cursor) } : current));
+          return;
+        }
+        clockRef.current = { at: Date.now(), applied: 0, speed: game.speed, drawn: 0 };
+        setGame((current) => (current ? run(current, stepMinute, realisticRef.current) : current));
+      }}
+    >
+      Step
     </button>
   );
   const price = quote[game.ticker];
@@ -980,6 +1012,10 @@ export function PracticeApp() {
     const snapshot = gameRef.current;
     if (!snapshot || snapshot.phase !== "play") return;
     const ticker = snapshot.ticker;
+    if (!lockedRef.current) {
+      setOrderNote("Lock your strategy first.");
+      return;
+    }
     if (snapshot.order) {
       setOrderNote("You have a working order on the chart. Cancel it first to place another.");
       return;
@@ -1012,6 +1048,10 @@ export function PracticeApp() {
     const spot = ticket;
     setTicket(null);
     if (!snapshot || snapshot.phase !== "play" || !spot) return;
+    if (!lockedRef.current) {
+      setOrderNote("Lock your strategy first.");
+      return;
+    }
     if (snapshot.order) {
       setOrderNote("You have a working order on the chart. Cancel it first to place another.");
       return;
@@ -1638,13 +1678,14 @@ export function PracticeApp() {
                   />
                 ) : (
                   <div className="pr-fullbar">
+                    <StrategyBar strategies={strategies} activeId={strategyId} onPick={setStrategyId} game={game} locked={locked} onLock={() => setStrategyLocked(true)} />
                     <div className="pr-tickrow">
                       {playButton}
+                      {stepButton}
                     </div>
                     <p className="pr-book">
                       TQQQ {formatCents(quote.TQQQ)} · {game.positions.TQQQ.short ? `short ${game.positions.TQQQ.shares} sh` : `${game.positions.TQQQ.shares} sh`}
                     </p>
-                    <StrategyBar strategies={strategies} activeId={strategyId} onPick={setStrategyId} game={game} />
                     {game.order ? (
                       <div className="pr-working" role="status">
                         <span>
@@ -1670,14 +1711,8 @@ export function PracticeApp() {
             {game.phase === "play" && !full ? (
               <>
                 <div className="pr-trade">
-                <div className="pr-tickrow">
-                  {playButton}
-                </div>
-                <p className="pr-book">
-                  TQQQ {formatCents(quote.TQQQ)} · {game.positions.TQQQ.short ? `short ${game.positions.TQQQ.shares} sh` : `${game.positions.TQQQ.shares} sh`}
-                </p>
-                <StrategyBar strategies={strategies} activeId={strategyId} onPick={setStrategyId} onEdit={() => setEditingStrategies((value) => !value)} editing={editingStrategies} game={game} />
-                {editingStrategies ? (
+                <StrategyBar strategies={strategies} activeId={strategyId} onPick={setStrategyId} onEdit={() => setEditingStrategies((value) => !value)} editing={editingStrategies} game={game} locked={locked} onLock={() => setStrategyLocked(true)} />
+                {editingStrategies && !locked ? (
                   <StrategyEditor
                     strategies={strategies}
                     onChange={(next) => {
@@ -1687,6 +1722,13 @@ export function PracticeApp() {
                     onClose={() => setEditingStrategies(false)}
                   />
                 ) : null}
+                <div className="pr-tickrow">
+                  {playButton}
+                  {stepButton}
+                </div>
+                <p className="pr-book">
+                  TQQQ {formatCents(quote.TQQQ)} · {game.positions.TQQQ.short ? `short ${game.positions.TQQQ.shares} sh` : `${game.positions.TQQQ.shares} sh`}
+                </p>
                 {game.order ? (
                   <div className="pr-working" role="status">
                     <span>
@@ -1724,20 +1766,6 @@ export function PracticeApp() {
                     />
                     <output>{speedLabel(game.speed)}</output>
                   </label>
-                  <button
-                    type="button"
-                    className="text-btn"
-                    onClick={() => {
-                      if (replay) {
-                        setReplay((current) => (current ? { ...current, minute: Math.min(current.minute + 1, game.cursor) } : current));
-                        return;
-                      }
-                      clockRef.current = { at: Date.now(), applied: 0, speed: game.speed, drawn: 0 };
-                      setGame((current) => (current ? run(current, stepMinute, realisticRef.current) : current));
-                    }}
-                  >
-                    Step
-                  </button>
                   <button type="button" className="text-btn" onClick={askNew}>
                     New game
                   </button>
@@ -2105,6 +2133,8 @@ function StrategyBar({
   onEdit,
   editing = false,
   game,
+  locked,
+  onLock,
 }: {
   strategies: Strategy[];
   activeId: string;
@@ -2113,6 +2143,9 @@ function StrategyBar({
   onEdit?: () => void;
   editing?: boolean;
   game: GameState;
+  /** Once locked the strategy can't change until the next day. */
+  locked: boolean;
+  onLock: () => void;
 }) {
   const active = pickStrategy(strategies, activeId);
   const waiting = (["TQQQ", "SQQQ"] as Ticker[]).flatMap((ticker) => {
@@ -2122,10 +2155,10 @@ function StrategyBar({
     return [`${ticker}${position.short ? " short" : ""} · ${plan.name} · ${describePlan(plan, position.avgCost, !!position.short)}`];
   });
   return (
-    <div className="pr-strategy">
+    <div className={locked ? "pr-strategy pr-strategy-locked" : "pr-strategy"}>
       <label>
-        <span>Strategy for the next entry (buy or short)</span>
-        <select value={active.id} onChange={(event) => onPick(event.target.value)} aria-label="Strategy for the next entry">
+        <span>{locked ? "Strategy (locked for today)" : "Pick your strategy, then lock it in"}</span>
+        <select value={active.id} disabled={locked} onChange={(event) => onPick(event.target.value)} aria-label="Strategy">
           {strategies.map((strategy) => (
             <option key={strategy.id} value={strategy.id}>
               {strategy.name}
@@ -2133,7 +2166,12 @@ function StrategyBar({
           ))}
         </select>
       </label>
-      {onEdit ? (
+      {locked ? null : (
+        <button type="button" className="pr-lock" onClick={onLock}>
+          Lock strategy
+        </button>
+      )}
+      {onEdit && !locked ? (
         <button type="button" className="text-btn" aria-pressed={editing} onClick={onEdit}>
           {editing ? "Done" : "Edit"}
         </button>

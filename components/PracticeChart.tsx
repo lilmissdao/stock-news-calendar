@@ -65,7 +65,7 @@ class FillTicks {
     ];
   }
 }
-export type CostLine = { kind: "tqqq" | "sqqq"; price: number };
+export type CostLine = { kind: "tqqq" | "sqqq"; price: number; /** Drawn on the line, like "#1 short". */ title?: string };
 const NO_COST_LINES: CostLine[] = [];
 /** A fixed level drawn across the chart with a tag on the price axis, like the prior close or pre-market high. */
 export type LevelLine = { price: number; title: string; tone: "prior" | "pre" };
@@ -623,7 +623,7 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
     };
   }, [candles, markers, priorClose, seriesId]);
 
-  const costSig = costLines.map((line) => `${line.kind}:${line.price.toFixed(4)}`).join("|");
+  const costSig = costLines.map((line) => `${line.kind}:${line.price.toFixed(4)}:${line.title ?? ""}`).join("|");
   useEffect(() => {
     const series = seriesRef.current;
     if (!series) return;
@@ -648,7 +648,7 @@ export const PracticeChart = forwardRef<PracticeChartHandle, {
         // TQQQ entry is dashed; the SQQQ breakeven level is dotted so the two can't be confused.
         lineStyle: (line.kind === "tqqq" ? 2 : 1) as LineStyle,
         axisLabelVisible: false,
-        title: "",
+        title: line.title ?? "",
       }),
     );
     bag.series = series;

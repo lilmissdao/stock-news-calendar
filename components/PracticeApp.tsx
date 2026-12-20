@@ -275,7 +275,7 @@ function applyFill(state: GameState, side: "buy" | "sell", fraction: TradeSize, 
   return trade(state, ticker, side, fraction, price, day?.date ?? "", slip, quotes.TQQQ, plan ? { plan } : {});
 }
 
-type EntryLine = { kind: "tqqq" | "sqqq"; price: number; avg: number; short?: boolean };
+type EntryLine = { kind: "tqqq" | "sqqq"; price: number; avg: number; short?: boolean; /** "#1 long" or "#1 short": the trade number and its direction. */ title: string };
 
 /**
  * Where to draw each open position's average entry on the TQQQ chart: at the TQQQ chart price at the moment of
@@ -296,6 +296,7 @@ function sideWord(side: "buy" | "sell", ticker: Ticker, position: { shares: numb
 
 function entryLines(session: ReturnType<typeof buildSession>, positions: Record<Ticker, { shares: number; avgCost: number; short?: boolean }>, fills: FillNote[]): EntryLine[] {
   const lines: EntryLine[] = [];
+  const { trips } = tradeTrips(fills);
   for (const ticker of ["TQQQ", "SQQQ"] as const) {
     const position = positions[ticker];
     if (!(position.shares > 0 && position.avgCost > 0)) continue;
@@ -317,7 +318,10 @@ function entryLines(session: ReturnType<typeof buildSession>, positions: Record<
       }
     }
     if (!known || !(level > 0)) level = fallbackLevel(session, ticker, position.avgCost);
-    if (Number.isFinite(level) && level > 0) lines.push({ kind: ticker === "TQQQ" ? "tqqq" : "sqqq", price: level, avg: position.avgCost, ...(position.short ? { short: true } : {}) });
+    if (Number.isFinite(level) && level > 0) {
+      const num = trips.filter((trip) => trip.ticker === ticker && trip.close === null).pop()?.num;
+      lines.push({ kind: ticker === "TQQQ" ? "tqqq" : "sqqq", price: level, avg: position.avgCost, title: `${num ? `#${num} ` : ""}${position.short ? "short" : "long"}`, ...(position.short ? { short: true } : {}) });
+    }
   }
   return lines;
 }
@@ -362,7 +366,9 @@ function tradeMarks(fills: FillNote[], start: number, timeframe: string): ChartM
     const time = start + Math.floor(fill.minute / per) * per * 60;
     const key = `${time}:${fill.side}`;
     const group = groups.get(key) ?? { time, side: fill.side, nums: [], labels: [] };
-    const label = `${numbers[index]}${fill.ticker === "SQQQ" ? " SQQQ" : ""}`;
+    // An entry reads "#1 long" or "#1 short"; the fill that closes it reads "#1 stop", "#1 target", "#1 timed exit" or "#1 exit".
+    const how = opensTrade(fill) ? (fill.short ? "short" : "long") : fill.reason ? REASON_LABEL[fill.reason].replace(" hit", "") : "exit";
+    const label = `${numbers[index]} ${how}${fill.ticker === "SQQQ" ? " SQQQ" : ""}`;
     if (!group.labels.includes(label)) {
       group.labels.push(label);
       group.nums.push(numbers[index]);
@@ -374,7 +380,7 @@ function tradeMarks(fills: FillNote[], start: number, timeframe: string): ChartM
     .map((group) => ({
       time: group.time,
       side: group.side,
-      text: `#${group.labels.join(",")}`,
+      text: group.labels.map((label) => `#${label}`).join(" "),
       id: `trade:${group.time}:${group.side}`,
       tip: group.nums.map((num) => (group.nums.length > 1 ? `#${num} ${resultOf(num)}` : resultOf(num))).join(" · "),
     }));

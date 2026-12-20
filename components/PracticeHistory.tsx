@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { HistoryFile } from "@/lib/practice-history";
 import { attemptNumbers, type DayLogEntry } from "@/lib/practice-daylog";
+import { describeCalls } from "@/lib/practice-calls";
 import { avgDailyReturn, progressPoints, summarizeProgress, type GameRow } from "@/lib/practice-history";
 import type { BatchSummary, DayResult, GameState } from "@/lib/practice-engine";
 import { formatCents, formatSignedPercent, formatWholeDollars } from "@/lib/simulator";
@@ -391,6 +392,12 @@ function DaysPlayed({ entries, onDelete }: { entries: DayLogEntry[]; onDelete: (
                   <dd>{formatCents(entry.slippage)}</dd>
                 </div>
               </dl>
+              {entry.calls ? (
+                <p className="pr-note">
+                  {describeCalls(entry.calls)}
+                  {entry.actualTrend ? ` · Actual: ${entry.actualTrend}${entry.calls.trend ? (entry.calls.trend === entry.actualTrend ? " (call was right)" : " (call was off)") : ""}` : ""}
+                </p>
+              ) : null}
               {open === entry.id ? (
                 <>
                   {entry.fills.length === 0 ? <p className="pr-note">No trades.</p> : null}

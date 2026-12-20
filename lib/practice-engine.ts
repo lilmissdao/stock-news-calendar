@@ -1,4 +1,5 @@
 import { minuteSeed, REAL_CANDLE_MS, SESSION_MINUTES, SUBTICKS, subpath, mirroredPath, type MinuteBar, type Timeframe } from "./practice-path";
+import type { DayCalls } from "./practice-calls";
 import { exitHit, type ExitPlan, type ExitReason } from "./practice-strategy";
 import {
   STARTING_CASH,
@@ -148,6 +149,8 @@ export type GameState = {
   fills: FillNote[];
   /** Automatic exits a buy left on each open position. Missing on games saved before strategies. */
   exits?: Partial<Record<Ticker, ExitPlan>>;
+  /** Today's calls (difficulty, trend, mode, end of day). Cleared when a day starts or restarts. */
+  calls?: DayCalls;
   batchTrades: ClosedTrade[];
   /** A limit or stop order waiting on the chart (100% of the account or of the shares held), if any. */
   order?: WorkingOrder;
@@ -669,6 +672,7 @@ export function restartDay(state: GameState): GameState {
     markers: [],
     fills: [],
     exits: {},
+    calls: undefined,
   };
 }
 
@@ -722,6 +726,7 @@ function resetDay(state: GameState, session: number, day: number): GameState {
     markers: [],
     fills: [],
     exits: {},
+    calls: undefined,
   };
 }
 

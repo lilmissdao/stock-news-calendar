@@ -1,3 +1,4 @@
+import type { DayCalls, TrendType } from "./practice-calls";
 import type { FillNote, Ticker } from "./practice-trade";
 
 export const DAYLOG_KEY = "snc-practice-daylog:v1";
@@ -28,6 +29,9 @@ export type DayLogEntry = {
   open: { ticker: Ticker; shares: number }[];
   /** The A/B/C technique this run was testing, if any. */
   technique?: "A" | "B" | "C";
+  /** The calls made that day, and what kind of day it turned out to be. */
+  calls?: DayCalls;
+  actualTrend?: TrendType;
 };
 
 export type DayLog = { v: 1; entries: DayLogEntry[]; lastFinishedKey?: string };
@@ -69,4 +73,17 @@ export function attemptNumbers(entries: DayLogEntry[]): Map<string, number> {
     numbers.set(entry.id, next);
   }
   return numbers;
+}
+
+/** Put the calls (and the actual day type) on the latest finished entry for a date, for ratings made after the close. */
+export function updateFinishedCalls(log: DayLog, date: string, calls: DayCalls | undefined, actualTrend?: TrendType): DayLog {
+  let index = -1;
+  log.entries.forEach((entry, i) => {
+    if (entry.date === date && entry.outcome === "finished") index = i;
+  });
+  if (index < 0) return log;
+  const entries = log.entries.slice();
+  const { calls: _old, actualTrend: _actual, ...rest } = entries[index];
+  entries[index] = { ...rest, ...(calls ? { calls } : {}), ...(actualTrend ? { actualTrend } : {}) };
+  return { ...log, entries };
 }

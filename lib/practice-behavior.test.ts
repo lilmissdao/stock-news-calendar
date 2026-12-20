@@ -1,3 +1,4 @@
+import { actualTrend, callsOpen, setCall } from "./practice-calls";
 import assert from "node:assert/strict";
 import { drawSession, emptyCycle, freshLeft, uniformIndex } from "./practice-cycle";
 import { fastForward, hasExits, runToExit, holdTqqqValue, liveQuote, minuteLeft, newGame, nextDay, openBatchReview, skipDay, stepMinute, ticksDue, trade, type GameState, restartDay } from "./practice-engine";
@@ -934,3 +935,29 @@ console.log("practice behavior ok");
   console.log("chart orders ok");
 }
 
+
+function dayCalls() {
+  const bar = (o: number, h: number, l: number, c: number) => ({ t: 0, o, h, l, c });
+  assert.equal(actualTrend([bar(100, 101, 99, 100), bar(100, 112, 99, 110)]), "Trend up");
+  assert.equal(actualTrend([bar(100, 101, 88, 90)]), "Trend down");
+  assert.equal(actualTrend([bar(100, 110, 90, 101)]), "Chop");
+  assert.equal(actualTrend([bar(100, 110, 90, 106)]), "Mixed");
+  assert.equal(actualTrend([]), null);
+  // The difficulty and trend calls are open until 10:00 AM, or until the first move when the day starts later.
+  assert.equal(callsOpen(29, true), true);
+  assert.equal(callsOpen(30, true), false);
+  assert.equal(callsOpen(120, false), true);
+  let calls = setCall(undefined, "difficulty", "Hard", true);
+  calls = setCall(calls, "trend", "Chop", true);
+  assert.deepEqual(calls, { difficulty: "Hard", trend: "Chop" });
+  // Locked: the call stays as it was. The mode and the end-of-day rating can still change.
+  assert.deepEqual(setCall(calls, "difficulty", "Easy", false), calls);
+  assert.deepEqual(setCall(calls, "mode", "Fluid", false), { difficulty: "Hard", trend: "Chop", mode: "Fluid" });
+  assert.equal(setCall(calls, "trend", "Chop", true)?.trend, undefined, "pressing it again clears it");
+  assert.equal(setCall({ mode: "Fluid" }, "mode", "Fluid", false), undefined);
+  // A restart or a new day starts without calls.
+  const g = newGame(10, () => 0.2);
+  assert.equal(restartDay({ ...g, calls: { mode: "Fluid" } }).calls, undefined);
+  console.log("calls ok");
+}
+dayCalls();

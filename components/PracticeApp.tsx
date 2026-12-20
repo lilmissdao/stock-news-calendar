@@ -1,10 +1,11 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PracticeChart, type ChartCandle, type ChartMark, type FillTick, type LevelLine, type PracticeChartHandle, type VwapPoint } from "@/components/PracticeChart";
 import { PracticeHistory } from "@/components/PracticeHistory";
 import { MiniFiveChart } from "@/components/MiniFiveChart";
-import { addDayEntry, DAYLOG_KEY, deleteDayEntry, parseDayLog, type DayLog, type DayLogEntry } from "@/lib/practice-daylog";
+import { actualTrend, callsOpen, DIFFICULTY_LEVELS, MODES, setCall, TREND_TYPES, type CallKey, type DayCalls, type TrendType } from "@/lib/practice-calls";
+import { addDayEntry, DAYLOG_KEY, deleteDayEntry, parseDayLog, updateFinishedCalls, type DayLog, type DayLogEntry } from "@/lib/practice-daylog";
 import {
   equityNow,
   fastForward,
@@ -778,6 +779,7 @@ export function PracticeApp() {
               fills: game.fills,
               open: [],
               ...(techniqueRef.current ? { technique: techniqueRef.current } : {}),
+              ...callsFor(game, last.date),
             },
           )
         : log,
@@ -942,6 +944,7 @@ export function PracticeApp() {
       Step
     </button>
   );
+  const dayActual = game.phase === "day" ? actualTrend(session.TQQQ) : null;
   const price = quote[game.ticker];
   const value = equityNow(game, session.TQQQ, session.SQQQ);
   const position = game.positions[game.ticker];
@@ -1038,6 +1041,22 @@ export function PracticeApp() {
     const slip = fillCostPerShare(snapshot.cursor, realisticRef.current);
     setOrderNote(null);
     setGame((state) => (state ? applyFill(state, side, fraction, ticker, slip, at, plan) : state));
+  }
+
+  /** Make or clear a call. The difficulty and trend calls lock at 10:00 AM; after the close, the rest also goes on that day's log entry. */
+  function makeCall(key: CallKey, value: string) {
+    const current = gameRef.current;
+    if (!current || (current.phase !== "play" && current.phase !== "day")) return;
+    const open = current.phase === "play" && callsOpen(current.cursor, dayStarted(current));
+    const calls = setCall(current.calls, key, value, open);
+    if (calls === current.calls) return;
+    setGame({ ...current, calls });
+    if (current.phase === "day" && current.batchDays.length) {
+      const last = current.batchDays[current.batchDays.length - 1];
+      const day = BOOK.days.find((item) => item.date === last.date);
+      const actual = day ? actualTrend(buildSession(day, current.seeds[current.day] || 1).TQQQ.slice(0, SESSION_MINUTES)) : null;
+      setDayLog((log) => (log ? updateFinishedCalls(log, last.date, calls, actual ?? undefined) : log));
+    }
   }
 
   hotkeys.current = { act, flatten, preset };
@@ -1187,6 +1206,7 @@ export function PracticeApp() {
                 .filter((ticker) => game.positions[ticker].shares > 0)
                 .map((ticker) => ({ ticker, shares: game.positions[ticker].shares })),
               ...(technique ? { technique } : {}),
+              ...callsFor(game, session.day.date),
             })
           : log,
       );
@@ -1398,6 +1418,7 @@ export function PracticeApp() {
                       .filter((ticker) => game.positions[ticker].shares > 0)
                       .map((ticker) => ({ ticker, shares: game.positions[ticker].shares })),
                     technique,
+                    ...callsFor(game, session.day.date),
                   };
                   const logged = addDayEntry(dayLog, entry);
                   setDayLog(logged);
@@ -1484,6 +1505,7 @@ export function PracticeApp() {
                           .filter((ticker) => game.positions[ticker].shares > 0)
                           .map((ticker) => ({ ticker, shares: game.positions[ticker].shares })),
                         ...(technique ? { technique } : {}),
+                        ...callsFor(game, session.day.date),
                       };
                       setDayLog((log) => (log ? addDayEntry(log, stopped) : log));
                     }
@@ -1710,6 +1732,7 @@ export function PracticeApp() {
             ) : null}
             {game.phase === "play" && !full ? (
               <>
+                <CallsPanel calls={game.calls} open={callsOpen(game.cursor, dayUnderway)} actual={null} onSet={makeCall} />
                 <div className="pr-trade">
                 <StrategyBar strategies={strategies} activeId={strategyId} onPick={setStrategyId} onEdit={() => setEditingStrategies((value) => !value)} editing={editingStrategies} game={game} locked={locked} onLock={() => setStrategyLocked(true)} />
                 {editingStrategies && !locked ? (
@@ -1809,6 +1832,9 @@ export function PracticeApp() {
                   </p>
                 ) : null}
               </>
+            ) : null}
+            {game.phase === "day" ? (
+              <CallsPanel calls={game.calls} open={false} actual={dayActual} onSet={makeCall} />
             ) : null}
             {game.phase === "day" ? (
               <DayReview game={game} onNext={goNext} onReview={() => setGame((current) => (current ? openBatchReview(current) : current))} />
@@ -2491,6 +2517,55 @@ function Stat({ label, value, tone = 0 }: { label: string; value: string; tone?:
       <dt>{label}</dt>
       <dd className={tone > 0 ? "up" : tone < 0 ? "down" : undefined}>{value}</dd>
     </div>
+  );
+}
+
+/** The calls made today for the day log. Once the day is played out the actual day type goes with them. */
+function callsFor(game: GameState, date: string): { calls?: DayCalls; actualTrend?: TrendType } {
+  if (!game.calls) return {};
+  const day = BOOK.days.find((item) => item.date === date);
+  const actual = game.phase !== "play" && day ? actualTrend(buildSession(day, game.seeds[game.day] || 1).TQQQ.slice(0, SESSION_MINUTES)) : null;
+  return { calls: game.calls, ...(actual ? { actualTrend: actual } : {}) };
+}
+
+/**
+ * The journal's calls, for each practice day: a difficulty call and a trend call before 10:00 AM (they lock then), a
+ * personal mode, and how the day felt at the end. Press a chosen button again to clear it.
+ */
+function CallsPanel({ calls, open, actual, onSet }: { calls?: DayCalls; open: boolean; actual: TrendType | null; onSet: (key: CallKey, value: string) => void }) {
+  const row = (key: CallKey, label: string, options: readonly string[], disabled = false, note?: ReactNode) => (
+    <div className="pr-callrow">
+      <span className="pr-calllabel">{label}</span>
+      {options.map((option) => (
+        <button key={option} type="button" className="pr-callbtn" aria-pressed={calls?.[key] === option} disabled={disabled} onClick={() => onSet(key, option)}>
+          {option}
+        </button>
+      ))}
+      {note ? <small className="muted pr-callnote">{note}</small> : null}
+    </div>
+  );
+  const marked = !!calls?.difficulty;
+  const lockNote = open ? "Mark by 10:00 AM" : marked ? "Marked. Locked at 10:00 AM" : "Not marked by 10:00 AM";
+  return (
+    <section className="pr-calls" aria-label="Calls">
+      {row("difficulty", "Difficulty call:", DIFFICULTY_LEVELS, !open, lockNote)}
+      {row(
+        "trend",
+        "Trend call:",
+        TREND_TYPES,
+        !open,
+        actual ? (
+          <>
+            Actual: <b>{actual}</b>
+            {calls?.trend ? (calls.trend === actual ? " · your call was right" : " · your call was off") : ""}
+          </>
+        ) : (
+          "Actual: shown after the close"
+        ),
+      )}
+      {row("mode", "Personal mode:", MODES)}
+      {row("end", "End of day:", DIFFICULTY_LEVELS)}
+    </section>
   );
 }
 

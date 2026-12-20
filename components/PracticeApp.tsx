@@ -1595,6 +1595,7 @@ export function PracticeApp() {
                   </button>
                 </div>
               ) : null}
+              {full ? null : <CallsPanel calls={game.calls} open={callsOpen(game.cursor, dayUnderway)} actual={null} onSet={makeCall} />}
               <div ref={stageRef} className={full ? "pr-full" : chartH ? "pr-stage pr-stage-set" : "pr-stage"} style={!full && chartH ? { height: chartH } : undefined}>
                 <span className="pr-timer" aria-hidden="true" title="Market time · real time left in this candle">
                   <span className="pr-timer-clock">{liveTime}</span>
@@ -1732,7 +1733,6 @@ export function PracticeApp() {
             ) : null}
             {game.phase === "play" && !full ? (
               <>
-                <CallsPanel calls={game.calls} open={callsOpen(game.cursor, dayUnderway)} actual={null} onSet={makeCall} />
                 <div className="pr-trade">
                 <StrategyBar strategies={strategies} activeId={strategyId} onPick={setStrategyId} onEdit={() => setEditingStrategies((value) => !value)} editing={editingStrategies} game={game} locked={locked} onLock={() => setStrategyLocked(true)} />
                 {editingStrategies && !locked ? (

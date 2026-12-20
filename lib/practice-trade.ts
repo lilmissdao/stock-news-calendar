@@ -1,4 +1,5 @@
 import type { MinuteBar } from "./practice-path";
+import type { ExitReason } from "./practice-strategy";
 
 export const STARTING_CASH = 31_000;
 const SEC_PER_DOLLAR = 20.6 / 1_000_000;
@@ -37,6 +38,10 @@ export type FillNote = {
   tqqqAt?: number;
   /** Sub-tick within the minute (0–480), so the fill's second is known. */
   tick?: number;
+  /** Set when a strategy sold the shares instead of a button press. */
+  reason?: ExitReason;
+  /** The strategy a buy was placed under. Left off for Manual. */
+  strategy?: string;
 };
 
 /** Marketable delay, 0.5s to 1.2s. */

@@ -1,4 +1,5 @@
 import { minuteSeed, REAL_CANDLE_MS, SESSION_MINUTES, SUBTICKS, subpath, mirroredPath, type MinuteBar, type Timeframe } from "./practice-path";
+import { exitHit, type ExitPlan, type ExitReason } from "./practice-strategy";
 import {
   STARTING_CASH,
   accountValue,
@@ -10,6 +11,7 @@ import {
   sellCount,
   sellFees,
   sellShares,
+  slippedPrice,
   type ClosedTrade,
   type FillNote,
   type Position,
@@ -82,6 +84,8 @@ export type WorkingOrder = {
   touched?: boolean;
   /** Shares filled so far (a partly filled limit keeps working for the rest). */
   filled?: number;
+  /** For a buy: the strategy's exits that go on the position when it fills. */
+  plan?: ExitPlan;
 };
 
 /** A limit that only gets touched: about a third of the time nothing fills, a third part of it, a third all of it. */
@@ -137,6 +141,8 @@ export type GameState = {
   dayDrawdown: number;
   markers: Marker[];
   fills: FillNote[];
+  /** Automatic exits a buy left on each open position. Missing on games saved before strategies. */
+  exits?: Partial<Record<Ticker, ExitPlan>>;
   batchTrades: ClosedTrade[];
   /** A limit or stop order waiting on the chart (100% of the account or of the shares held), if any. */
   order?: WorkingOrder;
@@ -201,6 +207,7 @@ function fresh(batchStart: number, cash: number, history: GameState["history"], 
     dayDrawdown: 0,
     markers: [],
     fills: [],
+    exits: {},
     batchTrades: [],
     batchDays: [],
     batchFees: 0,
@@ -244,6 +251,7 @@ export function loadGame(raw: string | null, dayCount: number): GameState | null
       batchDaysTotal,
       batchHold: Number.isFinite(parsed.batchHold) ? parsed.batchHold : 0,
       fills: Array.isArray(parsed.fills) ? parsed.fills : [],
+      exits: parsed.exits && typeof parsed.exits === "object" && !Array.isArray(parsed.exits) ? parsed.exits : {},
       daySlippage: Number.isFinite(parsed.daySlippage) ? parsed.daySlippage : 0,
       batchSlippage: Number.isFinite(parsed.batchSlippage) ? parsed.batchSlippage : 0,
     };
@@ -282,9 +290,16 @@ function track(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[]): GameStat
   return { ...state, dayPeak: peak, dayDrawdown: Math.max(state.dayDrawdown, drop) };
 }
 
-function noteFill(state: GameState, ticker: Ticker, side: "buy" | "sell", shares: number, price: number, slipPerShare: number, tqqqAt?: number): Pick<GameState, "fills" | "daySlippage" | "batchSlippage"> {
+type TradeMeta = {
+  /** On a buy: the exits to leave on the position. Leave it out for Manual, which clears any earlier plan. */
+  plan?: ExitPlan;
+  /** On a sell: why a strategy sold. */
+  reason?: ExitReason;
+};
+
+function noteFill(state: GameState, ticker: Ticker, side: "buy" | "sell", shares: number, price: number, slipPerShare: number, tqqqAt?: number, extra: Pick<FillNote, "reason" | "strategy"> = {}): Pick<GameState, "fills" | "daySlippage" | "batchSlippage"> {
   const slippage = shares * Math.max(0, slipPerShare);
-  const note = { minute: state.cursor, tick: state.tick, ticker, side, shares, price, slippage, ...(tqqqAt && tqqqAt > 0 ? { tqqqAt } : {}) };
+  const note: FillNote = { minute: state.cursor, tick: state.tick, ticker, side, shares, price, slippage, ...(tqqqAt && tqqqAt > 0 ? { tqqqAt } : {}), ...extra };
   return {
     fills: [...state.fills, note],
     daySlippage: state.daySlippage + slippage,
@@ -295,7 +310,14 @@ function noteFill(state: GameState, ticker: Ticker, side: "buy" | "sell", shares
 /** How much to trade: a fraction (of cash for buys, of shares held for sells), or an exact share count. */
 export type TradeSize = number | { shares: number };
 
-export function trade(state: GameState, ticker: Ticker, side: "buy" | "sell", size: TradeSize, price: number, date = "", slipPerShare = 0, tqqqAt?: number): GameState {
+function withPlan(exits: GameState["exits"], ticker: Ticker, plan: ExitPlan | undefined): NonNullable<GameState["exits"]> {
+  const next = { ...(exits ?? {}) };
+  if (plan) next[ticker] = plan;
+  else delete next[ticker];
+  return next;
+}
+
+export function trade(state: GameState, ticker: Ticker, side: "buy" | "sell", size: TradeSize, price: number, date = "", slipPerShare = 0, tqqqAt?: number, meta: TradeMeta = {}): GameState {
   if (state.phase !== "play" || !(price > 0)) return state;
   if (side === "buy") {
     // Percent buys are of the whole account: cash, this ticker's shares at this price, the other's at cost.
@@ -308,8 +330,9 @@ export function trade(state: GameState, ticker: Ticker, side: "buy" | "sell", si
       cash: fill.cash,
       dayFees: state.dayFees + fill.fee,
       batchFees: state.batchFees + fill.fee,
-      ...noteFill(state, ticker, "buy", fill.shares, price, slipPerShare, tqqqAt),
+      ...noteFill(state, ticker, "buy", fill.shares, price, slipPerShare, tqqqAt, meta.plan ? { strategy: meta.plan.name } : {}),
       positions: { ...state.positions, [ticker]: addLots(state.positions[ticker], fill.shares, price, state.cursor) },
+      exits: withPlan(state.exits, ticker, meta.plan),
       markers: [...state.markers, { minute: state.cursor, ticker, side: "buy" }],
     };
   }
@@ -325,11 +348,45 @@ export function trade(state: GameState, ticker: Ticker, side: "buy" | "sell", si
     cash: state.cash + fill.proceeds,
     dayFees: state.dayFees + fill.fee,
     batchFees: state.batchFees + fill.fee,
-    ...noteFill(state, ticker, "sell", fill.shares, price, slipPerShare, tqqqAt),
+    ...noteFill(state, ticker, "sell", fill.shares, price, slipPerShare, tqqqAt, meta.reason ? { reason: meta.reason } : {}),
     positions: { ...state.positions, [ticker]: closed.position },
+    // A plan belongs to the shares it was bought with, so it goes when they do.
+    exits: closed.position.shares > 0 ? state.exits : withPlan(state.exits, ticker, undefined),
     batchTrades: [...state.batchTrades, ...closed.trades],
     markers: [...state.markers, { minute: state.cursor, ticker, side: "sell" }],
   };
+}
+
+/** How many cents of slippage a stop or clock exit pays for a given minute. Targets are limits and pay none. */
+export type ExitSlip = (minute: number) => number;
+
+/** Does any open position carry a plan? */
+export function hasExits(state: GameState): boolean {
+  const exits = state.exits;
+  if (!exits) return false;
+  return (["TQQQ", "SQQQ"] as Ticker[]).some((ticker) => !!exits[ticker] && state.positions[ticker].shares > 0);
+}
+
+/**
+ * Run each open position's plan against the price on screen. Sells the whole position when a rule is hit.
+ * The prices come from the same sub-tick path the chart draws, so an exit can only fire where a real tick printed.
+ */
+export function checkExits(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[], date: string, slip?: ExitSlip): GameState {
+  if (state.phase !== "play" || !hasExits(state)) return state;
+  const prices = livePrices(state, tqqq, sqqq);
+  let next = state;
+  for (const ticker of ["TQQQ", "SQQQ"] as Ticker[]) {
+    const plan = next.exits?.[ticker];
+    const position = next.positions[ticker];
+    if (!plan || position.shares <= 0) continue;
+    const quote = ticker === "TQQQ" ? prices.t : prices.s;
+    const hit = exitHit(plan, position.avgCost, quote, next.cursor);
+    if (!hit) continue;
+    const perShare = hit.reason === "target" ? 0 : Math.max(0, slip ? slip(next.cursor) : 0);
+    const fill = hit.reason === "target" ? hit.fill : perShare > 0 ? slippedPrice(hit.fill, "sell", perShare) : hit.fill;
+    next = trade(next, ticker, "sell", 1, fill, date, perShare, prices.t, { reason: hit.reason });
+  }
+  return next;
 }
 
 function liquidate(state: GameState, tqqqPrice: number, sqqqPrice: number, date: string): GameState {
@@ -399,17 +456,22 @@ export function holdTqqqValue(startEquity: number, open: number, close: number, 
   return cash + shares * close - sellFees(shares, close, date);
 }
 
-export function tickForward(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[], date: string, hold: number): GameState {
+export function tickForward(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[], date: string, hold: number, slip?: ExitSlip): GameState {
   if (state.phase !== "play" || tqqq.length === 0) return state;
   const last = Math.min(tqqq.length, SESSION_MINUTES) - 1;
   const cursor = Math.min(state.cursor, last);
   if (state.tick < SUBTICKS) {
-    const next = track(fillOrder({ ...state, cursor, tick: state.tick + 1 }, tqqq, sqqq, date), tqqq, sqqq);
+    const next = track(checkExits(fillOrder({ ...state, cursor, tick: state.tick + 1 }, tqqq, sqqq, date), tqqq, sqqq, date, slip), tqqq, sqqq);
     if (next.cursor >= last && next.tick >= SUBTICKS) return finishDay(next, tqqq, sqqq, date, hold);
     return next;
   }
   if (cursor >= last) return finishDay({ ...state, cursor, tick: SUBTICKS }, tqqq, sqqq, date, hold);
-  return track(fillOrder({ ...state, cursor: cursor + 1, tick: 0 }, tqqq, sqqq, date), tqqq, sqqq);
+  return track(checkExits(fillOrder({ ...state, cursor: cursor + 1, tick: 0 }, tqqq, sqqq, date), tqqq, sqqq, date, slip), tqqq, sqqq);
+}
+
+/** A buy order's strategy rides with the fill. Sells carry nothing. */
+function planMeta(order: WorkingOrder): TradeMeta {
+  return order.side === "buy" && order.plan ? { plan: order.plan } : {};
 }
 
 /** Fill the working order if TQQQ has reached its price at this tick. An order that can't fill (no cash, no shares) is dropped. */
@@ -424,11 +486,11 @@ function fillOrder(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[], date:
     if (through < 0) return state;
     // A stop becomes a market order: it pays the spread and slippage.
     const price = order.side === "buy" ? quote + order.slip : Math.max(0.01, quote - order.slip);
-    return trade({ ...state, order: undefined }, order.ticker, order.side, 1, price, date, order.slip, prices.t);
+    return trade({ ...state, order: undefined }, order.ticker, order.side, 1, price, date, order.slip, prices.t, planMeta(order));
   }
   // Limits never pay the spread. The fill price is the limit (for SQQQ, its price when TQQQ is at the limit).
   const atLimit = order.ticker === "TQQQ" ? order.trigger : quote;
-  const fillAll = (price: number) => trade({ ...state, order: undefined }, order.ticker, order.side, 1, price, date, 0, prices.t);
+  const fillAll = (price: number) => trade({ ...state, order: undefined }, order.ticker, order.side, 1, price, date, 0, prices.t, planMeta(order));
   if (order.marketable) {
     // Already past the limit when placed: fills at once, at the market, which is better than the limit.
     return fillAll(order.ticker === "TQQQ" ? (order.side === "buy" ? Math.min(order.trigger, quote) : Math.max(order.trigger, quote)) : quote);
@@ -451,21 +513,22 @@ function fillOrder(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[], date:
       : state.positions[order.ticker].shares;
   const part = Math.max(1, Math.floor(whole * share));
   if (part >= whole) return fillAll(atLimit);
-  const traded = trade(state, order.ticker, order.side, { shares: part }, atLimit, date, 0, prices.t);
+  const traded = trade(state, order.ticker, order.side, { shares: part }, atLimit, date, 0, prices.t, planMeta(order));
   if (traded === state) return { ...state, order: undefined };
   return { ...traded, order: { ...order, touched: false, queue: nextQueue, filled: (order.filled ?? 0) + part } };
 }
 
-export function stepMinute(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[], date: string, hold: number): GameState {
+export function stepMinute(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[], date: string, hold: number, slip?: ExitSlip): GameState {
   if (state.phase !== "play" || tqqq.length === 0) return state;
-  if (state.order) {
-    // A working order is checked at every tick of the minute, so stepping can't skip over its price.
+  const watching = (game: GameState) => !!game.order || hasExits(game);
+  if (watching(state)) {
+    // A working order or a stop/target is checked at every tick of the minute, so stepping can't skip over its price.
     const target = state.tick < SUBTICKS ? state.cursor : state.cursor + 1;
     let next = state;
-    while (next.phase === "play" && next.order && !(next.cursor >= target && next.tick >= SUBTICKS)) next = tickForward(next, tqqq, sqqq, date, hold);
-    if (next.phase !== "play" || next.order) return next;
+    while (next.phase === "play" && watching(next) && !(next.cursor >= target && next.tick >= SUBTICKS)) next = tickForward(next, tqqq, sqqq, date, hold, slip);
+    if (next.phase !== "play" || watching(next)) return next;
     if (next.cursor >= target && next.tick >= SUBTICKS) return next;
-    return stepMinute(next, tqqq, sqqq, date, hold);
+    return stepMinute(next, tqqq, sqqq, date, hold, slip);
   }
   const last = Math.min(tqqq.length, SESSION_MINUTES) - 1;
   const cursor = Math.min(state.cursor, last);
@@ -480,17 +543,17 @@ export function stepMinute(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[
   return done;
 }
 
-export function fastForward(state: GameState, steps: number, tqqq: MinuteBar[], sqqq: MinuteBar[], date: string, hold: number): GameState {
+export function fastForward(state: GameState, steps: number, tqqq: MinuteBar[], sqqq: MinuteBar[], date: string, hold: number, slip?: ExitSlip): GameState {
   let next = state;
   // Enough steps to play a whole session in one catch-up.
   const cap = Math.max(0, Math.min(Math.floor(steps), (SESSION_MINUTES + 1) * (SUBTICKS + 1)));
-  for (let step = 0; step < cap && next.phase === "play"; step += 1) next = tickForward(next, tqqq, sqqq, date, hold);
+  for (let step = 0; step < cap && next.phase === "play"; step += 1) next = tickForward(next, tqqq, sqqq, date, hold, slip);
   return next;
 }
 
-export function advance(state: GameState, steps: number, tqqq: MinuteBar[], sqqq: MinuteBar[], date: string, hold: number): GameState {
+export function advance(state: GameState, steps: number, tqqq: MinuteBar[], sqqq: MinuteBar[], date: string, hold: number, slip?: ExitSlip): GameState {
   let next = state;
-  for (let step = 0; step < steps && next.phase === "play"; step += 1) next = stepMinute(next, tqqq, sqqq, date, hold);
+  for (let step = 0; step < steps && next.phase === "play"; step += 1) next = stepMinute(next, tqqq, sqqq, date, hold, slip);
   return next;
 }
 
@@ -530,6 +593,7 @@ export function restartDay(state: GameState): GameState {
     dayDrawdown: 0,
     markers: [],
     fills: [],
+    exits: {},
   };
 }
 
@@ -582,6 +646,7 @@ function resetDay(state: GameState, session: number, day: number): GameState {
     dayDrawdown: 0,
     markers: [],
     fills: [],
+    exits: {},
   };
 }
 

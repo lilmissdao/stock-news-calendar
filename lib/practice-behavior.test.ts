@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { drawSession, emptyCycle, freshLeft, uniformIndex } from "./practice-cycle";
-import { fastForward, holdTqqqValue, minuteLeft, newGame, nextDay, openBatchReview, skipDay, ticksDue, trade, type GameState, restartDay } from "./practice-engine";
+import { fastForward, hasExits, holdTqqqValue, liveQuote, minuteLeft, newGame, nextDay, openBatchReview, skipDay, stepMinute, ticksDue, trade, type GameState, restartDay } from "./practice-engine";
+import { clockToMinute, defaultStrategies, exitHit, levels, minuteToClock, parseStrategies, planFor, serializeStrategies, type Strategy } from "./practice-strategy";
 import { deleteAllHistory, deleteGame, emptyHistory, type ArchivedGame } from "./practice-history";
 import market from "../public/practice-market.json";
 import { recordedBars, buildSession, candleInView, chartBars, clock, growToInclude, minuteSeed, secondsLeft, priceWindow, seriesNeedsReset, SESSION_MINUTES, subpath, SUBTICKS, type Timeframe } from "./practice-path";
@@ -574,6 +575,137 @@ function everyFillPaysTheSpread() {
   assert.equal(slippedPrice(50, "sell", fillCostPerShare(10, false)), 49.99);
 }
 
+function strategiesFile() {
+  const defaults = defaultStrategies();
+  assert.equal(defaults[0].id, "manual");
+  assert.equal(planFor(defaults[0]), undefined, "Manual has no exits");
+  const bracket = planFor(defaults[1]);
+  assert.deepEqual([bracket?.stop, bracket?.target, bracket?.atMinute], [0.46, 0.54, undefined]);
+  const timed = planFor(defaults[2]);
+  assert.deepEqual([timed?.stop, timed?.target, timed?.atMinute], [0.2, undefined, SESSION_MINUTES - 5]);
+  assert.equal(minuteToClock(25), "9:55 AM");
+  assert.equal(minuteToClock(SESSION_MINUTES - 5), "3:55 PM");
+  assert.equal(clockToMinute("9:55"), 25);
+  assert.equal(clockToMinute("9:30"), null, "9:30 is the open");
+  assert.equal(clockToMinute("10:00"), 30);
+  assert.equal(clockToMinute("3:55"), SESSION_MINUTES - 5, "an afternoon hour needs no PM");
+  assert.equal(clockToMinute("3:55 pm"), SESSION_MINUTES - 5);
+  assert.equal(clockToMinute("15:55"), SESSION_MINUTES - 5);
+  assert.equal(clockToMinute("12:00"), 150, "noon");
+  assert.equal(clockToMinute("4:00 PM"), null, "the close is where the game ends");
+  assert.equal(clockToMinute("9:29"), null, "before the open");
+  assert.equal(clockToMinute("nope"), null);
+  assert.deepEqual(levels(bracket!, 50), { stop: 49.54, target: 50.54 });
+  const mine: Strategy[] = [...defaults, { id: "mine", name: "Quick scalp", stopCents: 12.5, targetCents: 20 }];
+  const back = parseStrategies(serializeStrategies(mine));
+  assert.equal(back.length, 4);
+  assert.deepEqual(back[3], { id: "mine", name: "Quick scalp", stopCents: 12.5, targetCents: 20 });
+  assert.equal(parseStrategies("[]").length, 1, "deleting every custom strategy leaves only Manual");
+  assert.equal(parseStrategies(null).length, defaults.length, "nothing saved gives the starter set");
+  assert.equal(parseStrategies("{oops").length, defaults.length);
+  const dirty = parseStrategies(JSON.stringify([{ id: "x", name: "  ", stopCents: 5 }, { id: "y", name: "Bad nums", stopCents: -3, targetCents: "abc", exitMinute: 999 }]));
+  assert.deepEqual(dirty.map((item) => item.name), ["Manual", "Bad nums"]);
+  assert.equal(planFor(dirty[1]), undefined, "invalid numbers are dropped, leaving no rules");
+}
+
+function exitRules() {
+  const plan = { name: "t", stop: 0.46, target: 0.54, atMinute: 25 };
+  assert.equal(exitHit(plan, 50, 49.6, 3), null);
+  assert.deepEqual(exitHit(plan, 50, 49.54, 3), { reason: "stop", fill: 49.54 });
+  assert.deepEqual(exitHit(plan, 50, 49.4, 3), { reason: "stop", fill: 49.4 }, "a stop that gaps through fills at the lower print");
+  assert.deepEqual(exitHit(plan, 50, 50.6, 3), { reason: "target", fill: 50.54 }, "a target is a limit and fills at its own price");
+  assert.deepEqual(exitHit(plan, 50, 50, 25), { reason: "time", fill: 50 });
+  assert.equal(exitHit({ name: "m" }, 50, 10, 29), null, "no rules never exits");
+}
+
+function strategyExitsRunInTheGame() {
+  const book = market as PracticeMarket;
+  const session = buildSession(book.days[4], 99);
+  const tqqq = session.TQQQ.slice(0, SESSION_MINUTES);
+  const sqqq = session.SQQQ.slice(0, SESSION_MINUTES);
+  const date = book.days[4].date;
+  const base = { ...newGame(10, () => 0.2), ticker: "TQQQ" as const };
+  const quote = liveQuote(base, tqqq, sqqq).TQQQ;
+  const play = (state: GameState, ticks: number, slip?: (minute: number) => number) => fastForward(state, ticks, tqqq, sqqq, date, 31_000, slip);
+  const all = (SESSION_MINUTES + 1) * (SUBTICKS + 1);
+  const early = 6 * (SUBTICKS + 1);
+
+  // Bought on a tight bracket, the price trades through one side long before 10:00.
+  const bracket = { name: "Tight", stop: 0.01, target: 0.01 };
+  let bought = trade(base, "TQQQ", "buy", 0.5, quote, date, 0, quote, { plan: bracket });
+  assert.ok(hasExits(bought));
+  assert.equal(bought.fills[0].strategy, "Tight");
+  let after = play(bought, 2 * SUBTICKS);
+  const exit = after.fills.find((fill) => fill.side === "sell");
+  assert.ok(exit, "the bracket sold");
+  assert.ok(exit.reason === "stop" || exit.reason === "target");
+  assert.equal(after.positions.TQQQ.shares, 0);
+  assert.equal(after.exits?.TQQQ, undefined, "the plan goes with the shares");
+  assert.ok(after.cursor <= 2, "it sold in the first couple of minutes, not at the close");
+  if (exit.reason === "target") assert.equal(Number(exit.price.toFixed(4)), Number((bought.positions.TQQQ.avgCost + 0.01).toFixed(4)));
+
+  // A stop sold with realistic slippage fills lower than a clean one; a target never pays it.
+  const stopOnly = { name: "Stop", stop: 0.01 };
+  const clean = play(trade(base, "TQQQ", "buy", 0.5, quote, date, 0, quote, { plan: stopOnly }), early);
+  const slipped = play(trade(base, "TQQQ", "buy", 0.5, quote, date, 0, quote, { plan: stopOnly }), early, () => 0.02);
+  const cleanSell = clean.fills.find((fill) => fill.side === "sell" && fill.reason === "stop");
+  const slippedSell = slipped.fills.find((fill) => fill.side === "sell" && fill.reason === "stop");
+  if (cleanSell && slippedSell) {
+    assert.ok(slippedSell.price < cleanSell.price + 1e-9);
+    assert.ok(slippedSell.slippage > 0);
+  }
+
+  // A clock exit sells at that minute and no sooner.
+  const timed = { name: "Timed", atMinute: 3 };
+  const held = trade(base, "TQQQ", "buy", 0.5, quote, date, 0, quote, { plan: timed });
+  // Each minute is SUBTICKS ticks plus the step that rolls onto the next candle.
+  const before = play(held, 3 * (SUBTICKS + 1) - 1);
+  assert.equal(before.positions.TQQQ.shares > 0, true, "still holding just before 9:33");
+  const out = play(held, 3 * (SUBTICKS + 1));
+  const timeSell = out.fills.find((fill) => fill.side === "sell");
+  assert.equal(timeSell?.reason, "time");
+  assert.equal(timeSell?.minute, 3);
+
+  // Stepping a whole minute at a time must not jump over a stop or target.
+  let tickwise = trade(base, "TQQQ", "buy", 0.5, quote, date, 0, quote, { plan: bracket });
+  let stepwise = tickwise;
+  tickwise = play(tickwise, early);
+  for (let step = 0; step < 6 && stepwise.phase === "play"; step += 1) stepwise = stepMinute(stepwise, tqqq, sqqq, date, 31_000);
+  const a = tickwise.fills.find((fill) => fill.side === "sell");
+  const b = stepwise.fills.find((fill) => fill.side === "sell");
+  assert.equal(b?.reason, a?.reason, "Step and Play exit for the same reason");
+  assert.equal(b?.price, a?.price, "and at the same price");
+  assert.equal(b?.minute, a?.minute, "and in the same minute");
+
+  // Manual never sells on its own; the end of the day still closes it, with no reason attached.
+  const manual = play(trade(base, "TQQQ", "buy", 0.5, quote, date, 0, quote), all);
+  assert.equal(manual.phase, "day");
+  const manualSell = manual.fills.find((fill) => fill.side === "sell");
+  assert.equal(manualSell?.reason, undefined);
+
+  // Buying again under Manual drops the earlier plan; buying under a plan replaces it.
+  let swapped = trade(bought, "TQQQ", "buy", 0.5, quote, date, 0, quote);
+  assert.equal(swapped.exits?.TQQQ, undefined);
+  swapped = trade(bought, "TQQQ", "buy", 0.5, quote, date, 0, quote, { plan: { name: "Other", stop: 0.3 } });
+  assert.equal(swapped.exits?.TQQQ?.name, "Other");
+
+  // A manual sell of everything clears the plan too, and a partial sell keeps it.
+  assert.equal(trade(bought, "TQQQ", "sell", { shares: 1 }, quote).exits?.TQQQ?.name, "Tight", "selling some shares keeps the plan");
+  assert.equal(trade(bought, "TQQQ", "sell", 1, quote).exits?.TQQQ, undefined);
+
+  // A chart order carries its strategy: when the buy fills, the exits go on the position.
+  const working = { ticker: "TQQQ" as const, side: "buy" as const, kind: "limit" as const, trigger: quote + 1, when: "below" as const, slip: 0, marketable: true, queue: 0.5, plan: { name: "Chart", stop: 0.2, target: 0.3 } };
+  const filled = fastForward({ ...base, order: working }, 2, tqqq, sqqq, date, 31_000);
+  assert.equal(filled.order, undefined, "the order filled");
+  assert.equal(filled.positions.TQQQ.shares > 0, true);
+  assert.equal(filled.exits?.TQQQ?.name, "Chart", "and the strategy rode with it");
+  assert.equal(filled.fills[0].strategy, "Chart");
+  // Games saved before strategies have no exits at all and play on as before.
+  const old = { ...bought, exits: undefined };
+  assert.equal(hasExits(old), false);
+  assert.equal(restartDay(bought).exits?.TQQQ, undefined, "Reset day clears plans with the positions");
+}
+
 regulatoryFeesOnly();
 realMinutesAreUsedAsIs();
 shuffleUsesEveryDayBeforeRepeating();
@@ -596,6 +728,9 @@ historyDeleteLeavesTheRest();
 avgDailyAndTotalReturn();
 everyFillPaysTheSpread();
 recordedTapeReplaysRealSeconds();
+strategiesFile();
+exitRules();
+strategyExitsRunInTheGame();
 console.log("practice behavior ok");
 
 // Two 50% buys put the whole account in (50% of the account each time, not 50% of the cash left).

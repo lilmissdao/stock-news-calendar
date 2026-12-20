@@ -59,6 +59,24 @@ import { loadSeconds } from "@/lib/practice-seconds";
 import { chartBars, clock, clockSeconds, onRealTape, REAL_CANDLE_MS, setRealTape, secondsLeft, SESSION_MINUTES, SUBTICKS, buildSession, type Timeframe } from "@/lib/practice-path";
 import { formatCents, formatWholeDollars } from "@/lib/simulator";
 import { fillCostPerShare, slippedPrice, type FillNote, type Ticker } from "@/lib/practice-trade";
+import {
+  ACTIVE_STRATEGY_KEY,
+  type ExitPlan,
+  cleanStrategy,
+  clockToMinute,
+  defaultStrategies,
+  describe,
+  describePlan,
+  MANUAL_ID,
+  minuteToClock,
+  newStrategyId,
+  parseStrategies,
+  pickStrategy,
+  planFor,
+  serializeStrategies,
+  STRATEGY_KEY,
+  type Strategy,
+} from "@/lib/practice-strategy";
 
 const REALISTIC_KEY = "snc-practice-realistic";
 const STORAGE_KEY = "snc-practice:v1";
@@ -213,16 +231,21 @@ function pendingDates(state: GameState): string[] {
   return dates;
 }
 
-function run(state: GameState, step: typeof tickForward): GameState {
-  const day = bookDay(state);
-  const paths = buildSession(day, state.seeds[state.day] || 1);
-  return step(state, paths.TQQQ.slice(0, SESSION_MINUTES), paths.SQQQ.slice(0, SESSION_MINUTES), day.date, holdSoFar(state));
+/** A stop or clock exit is a market order, so it pays the spread plus slippage when Realistic fills is on. A target is a limit and pays neither. */
+function exitSlip(realisticOn: boolean): (minute: number) => number {
+  return (minute) => fillCostPerShare(minute, realisticOn);
 }
 
-function runForward(state: GameState, steps: number): GameState {
+function run(state: GameState, step: typeof tickForward, realisticOn = true): GameState {
   const day = bookDay(state);
   const paths = buildSession(day, state.seeds[state.day] || 1);
-  return fastForward(state, steps, paths.TQQQ.slice(0, SESSION_MINUTES), paths.SQQQ.slice(0, SESSION_MINUTES), day.date, holdSoFar(state));
+  return step(state, paths.TQQQ.slice(0, SESSION_MINUTES), paths.SQQQ.slice(0, SESSION_MINUTES), day.date, holdSoFar(state), exitSlip(realisticOn));
+}
+
+function runForward(state: GameState, steps: number, realisticOn = true): GameState {
+  const day = bookDay(state);
+  const paths = buildSession(day, state.seeds[state.day] || 1);
+  return fastForward(state, steps, paths.TQQQ.slice(0, SESSION_MINUTES), paths.SQQQ.slice(0, SESSION_MINUTES), day.date, holdSoFar(state), exitSlip(realisticOn));
 }
 
 type Quotes = { TQQQ: number; SQQQ: number };
@@ -234,14 +257,14 @@ function quotesNow(state: GameState): Quotes {
   return liveQuote(state, paths.TQQQ.slice(0, SESSION_MINUTES), paths.SQQQ.slice(0, SESSION_MINUTES));
 }
 
-function applyFill(state: GameState, side: "buy" | "sell", fraction: TradeSize, ticker: Ticker, slip: number, at?: Quotes): GameState {
+function applyFill(state: GameState, side: "buy" | "sell", fraction: TradeSize, ticker: Ticker, slip: number, at?: Quotes, plan?: ExitPlan): GameState {
   if (state.phase !== "play") return state;
   const day = bookDay(state);
   const quotes = at && at.TQQQ > 0 && at.SQQQ > 0 ? at : quotesNow(state);
   const quote = quotes[ticker];
   const price = slip > 0 ? slippedPrice(quote, side, slip) : quote;
   // Remember where TQQQ was on the chart at this fill, so the entry line can be drawn right there.
-  return trade(state, ticker, side, fraction, price, day?.date ?? "", slip, quotes.TQQQ);
+  return trade(state, ticker, side, fraction, price, day?.date ?? "", slip, quotes.TQQQ, side === "buy" ? { plan } : {});
 }
 
 type EntryLine = { kind: "tqqq" | "sqqq"; price: number; avg: number };
@@ -502,6 +525,10 @@ export function PracticeApp() {
   const [ruler, setRuler] = useState(false);
   const [ticket, setTicket] = useState<{ price: number; y: number; when: "below" | "above" } | null>(null);
   const lastOrder = useRef<{ order: WorkingOrder | undefined; fills: number }>({ order: undefined, fills: 0 });
+  const [strategies, setStrategies] = useState<Strategy[]>(() => defaultStrategies());
+  const [strategyId, setStrategyId] = useState(MANUAL_ID);
+  const [strategiesReady, setStrategiesReady] = useState(false);
+  const [editingStrategies, setEditingStrategies] = useState(false);
   const gameRef = useRef<GameState | null>(null);
   const realisticRef = useRef(true);
   const [notice, setNotice] = useState<string | null>(null);
@@ -601,6 +628,14 @@ export function PracticeApp() {
     const realisticOn = savedFills !== "0";
     setRealistic(realisticOn);
     realisticRef.current = realisticOn;
+    try {
+      const savedStrategies = parseStrategies(localStorage.getItem(STRATEGY_KEY));
+      setStrategies(savedStrategies);
+      setStrategyId(pickStrategy(savedStrategies, localStorage.getItem(ACTIVE_STRATEGY_KEY)).id);
+    } catch {
+      /* Private mode can refuse storage. The starter strategies stay. */
+    }
+    setStrategiesReady(true);
     const savedHistory = parseHistory(localStorage.getItem(HISTORY_KEY));
     setDayLog(parseDayLog(localStorage.getItem(DAYLOG_KEY)));
     setTechniqueState(parseTechnique(localStorage.getItem(ABTEST_KEY)));
@@ -660,6 +695,16 @@ export function PracticeApp() {
       /* Private mode can refuse storage. The session still runs. */
     }
   }, [game]);
+
+  useEffect(() => {
+    if (!strategiesReady) return;
+    try {
+      localStorage.setItem(STRATEGY_KEY, serializeStrategies(strategies));
+      localStorage.setItem(ACTIVE_STRATEGY_KEY, strategyId);
+    } catch {
+      /* ignore */
+    }
+  }, [strategies, strategyId, strategiesReady]);
 
   useEffect(() => {
     if (!dayLog) return;
@@ -755,7 +800,7 @@ export function PracticeApp() {
       if (add > 0) {
         clock.applied = due;
         clock.drawn = now;
-        setGame((current) => (current && current.playing && current.phase === "play" ? runForward(current, add) : current));
+        setGame((current) => (current && current.playing && current.phase === "play" ? runForward(current, add, realisticRef.current) : current));
       }
     };
     const loop = () => {
@@ -914,6 +959,8 @@ export function PracticeApp() {
       return;
     }
     const at = quotesNow(snapshot);
+    // The strategy picked when the key is pressed is the one a buy carries.
+    const plan = side === "buy" ? planFor(pickStrategy(strategies, strategyId)) : undefined;
     // Say why an order can't fill instead of silently doing nothing.
     if (side === "sell" && snapshot.positions[ticker].shares <= 0) {
       const other = ticker === "TQQQ" ? "SQQQ" : "TQQQ";
@@ -932,7 +979,7 @@ export function PracticeApp() {
     // Fill right away at the price on screen when the key was pressed, plus the 1¢ spread (and 0–2¢ slippage when realistic).
     const slip = fillCostPerShare(snapshot.cursor, realisticRef.current);
     setOrderNote(null);
-    setGame((state) => (state ? applyFill(state, side, fraction, ticker, slip, at) : state));
+    setGame((state) => (state ? applyFill(state, side, fraction, ticker, slip, at, plan) : state));
   }
 
   hotkeys.current = { act, flatten, preset };
@@ -970,6 +1017,8 @@ export function PracticeApp() {
       trigger,
       when,
       slip: fillCostPerShare(snapshot.cursor, realisticRef.current),
+      // A buy order carries the strategy picked now, and the exits go on the position when it fills.
+      ...(side === "buy" ? { plan: planFor(pickStrategy(strategies, strategyId)) } : {}),
       ...(kind === "limit" ? { queue: Math.random(), ...(past ? { marketable: true } : {}) } : {}),
     };
     setOrderNote(null);
@@ -1580,6 +1629,7 @@ export function PracticeApp() {
                     <p className="pr-book">
                       TQQQ {formatCents(quote.TQQQ)} · {game.positions.TQQQ.shares} sh | SQQQ {formatCents(quote.SQQQ)} · {game.positions.SQQQ.shares} sh
                     </p>
+                    <StrategyBar strategies={strategies} activeId={strategyId} onPick={setStrategyId} game={game} />
                     {game.order ? (
                       <div className="pr-working" role="status">
                         <span>
@@ -1618,6 +1668,17 @@ export function PracticeApp() {
                 <p className="pr-book">
                   TQQQ {formatCents(quote.TQQQ)} · {game.positions.TQQQ.shares} sh | SQQQ {formatCents(quote.SQQQ)} · {game.positions.SQQQ.shares} sh
                 </p>
+                <StrategyBar strategies={strategies} activeId={strategyId} onPick={setStrategyId} onEdit={() => setEditingStrategies((value) => !value)} editing={editingStrategies} game={game} />
+                {editingStrategies ? (
+                  <StrategyEditor
+                    strategies={strategies}
+                    onChange={(next) => {
+                      setStrategies(next);
+                      if (!next.some((item) => item.id === strategyId)) setStrategyId(MANUAL_ID);
+                    }}
+                    onClose={() => setEditingStrategies(false)}
+                  />
+                ) : null}
                 {game.order ? (
                   <div className="pr-working" role="status">
                     <span>
@@ -1664,7 +1725,7 @@ export function PracticeApp() {
                         return;
                       }
                       clockRef.current = { at: Date.now(), applied: 0, speed: game.speed, drawn: 0 };
-                      setGame((current) => (current ? run(current, stepMinute) : current));
+                      setGame((current) => (current ? run(current, stepMinute, realisticRef.current) : current));
                     }}
                   >
                     Step
@@ -2028,6 +2089,141 @@ function HotkeyBar({ preset, onPreset }: { preset: number; onPreset: (value: num
   );
 }
 
+const REASON_LABEL = { stop: "stop hit", target: "target hit", time: "timed exit" } as const;
+
+/** Pick the strategy the next buy carries, and see what the open positions are waiting on. */
+function StrategyBar({
+  strategies,
+  activeId,
+  onPick,
+  onEdit,
+  editing = false,
+  game,
+}: {
+  strategies: Strategy[];
+  activeId: string;
+  onPick: (id: string) => void;
+  /** Left out where there is no room for the editor, such as the full-screen chart. */
+  onEdit?: () => void;
+  editing?: boolean;
+  game: GameState;
+}) {
+  const active = pickStrategy(strategies, activeId);
+  const waiting = (["TQQQ", "SQQQ"] as Ticker[]).flatMap((ticker) => {
+    const plan = game.exits?.[ticker];
+    const position = game.positions[ticker];
+    if (!plan || position.shares <= 0) return [];
+    return [`${ticker} · ${plan.name} · ${describePlan(plan, position.avgCost)}`];
+  });
+  return (
+    <div className="pr-strategy">
+      <label>
+        <span>Strategy for the next buy</span>
+        <select value={active.id} onChange={(event) => onPick(event.target.value)} aria-label="Strategy for the next buy">
+          {strategies.map((strategy) => (
+            <option key={strategy.id} value={strategy.id}>
+              {strategy.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {onEdit ? (
+        <button type="button" className="text-btn" aria-pressed={editing} onClick={onEdit}>
+          {editing ? "Done" : "Edit"}
+        </button>
+      ) : null}
+      <p className="pr-note">{describe(active)}</p>
+      {waiting.map((line) => (
+        <p key={line} className="pr-note pr-plan">
+          {line}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+type Draft = { id: string | null; name: string; stop: string; target: string; time: string };
+const EMPTY_DRAFT: Draft = { id: null, name: "", stop: "", target: "", time: "" };
+
+function draftOf(strategy: Strategy): Draft {
+  return {
+    id: strategy.id,
+    name: strategy.name,
+    stop: strategy.stopCents === undefined ? "" : String(strategy.stopCents),
+    target: strategy.targetCents === undefined ? "" : String(strategy.targetCents),
+    time: strategy.exitMinute === undefined ? "" : minuteToClock(strategy.exitMinute),
+  };
+}
+
+/** Add, change or remove strategies. Fields stay as typed until Save, then get checked together. */
+function StrategyEditor({ strategies, onChange, onClose }: { strategies: Strategy[]; onChange: (next: Strategy[]) => void; onClose: () => void }) {
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [error, setError] = useState<string | null>(null);
+  const custom = strategies.filter((strategy) => strategy.id !== MANUAL_ID);
+
+  function save() {
+    const name = draft.name.trim();
+    if (!name) return setError("Give it a name.");
+    const stop = draft.stop.trim() === "" ? undefined : Number(draft.stop);
+    const target = draft.target.trim() === "" ? undefined : Number(draft.target);
+    if (stop !== undefined && !(stop > 0)) return setError("Stop is cents under your cost, like 20.");
+    if (target !== undefined && !(target > 0)) return setError("Target is cents over your cost, like 54.");
+    let exitMinute: number | undefined;
+    if (draft.time.trim() !== "") {
+      const minute = clockToMinute(draft.time);
+      if (minute === null) return setError(`Out-by time must be between ${minuteToClock(1)} and ${minuteToClock(SESSION_MINUTES - 1)}.`);
+      exitMinute = minute;
+    }
+    if (stop === undefined && target === undefined && exitMinute === undefined) return setError("Set a stop, a target, or an out-by time. Manual is already in the list.");
+    const cleaned = cleanStrategy({ id: draft.id ?? newStrategyId(), name, stopCents: stop, targetCents: target, exitMinute });
+    if (!cleaned) return setError("Give it a name.");
+    onChange(draft.id ? strategies.map((item) => (item.id === draft.id ? cleaned : item)) : [...strategies, cleaned]);
+    setDraft(EMPTY_DRAFT);
+    setError(null);
+  }
+
+  return (
+    <section className="pr-strat-edit" aria-label="Edit strategies">
+      <p className="pr-note">
+        Stops and targets are cents per share from your average cost. A stop sells at the market once the price drops to it, so it can fill lower. A target sells at its price. Out-by sells at that clock time. Manual means you sell by hand. A buy placed as a chart order carries the strategy too, once it fills.
+      </p>
+      <ul>
+        {custom.map((strategy) => (
+          <li key={strategy.id}>
+            <span>
+              <strong>{strategy.name}</strong> · {describe(strategy)}
+            </span>
+            <button type="button" className="text-btn" onClick={() => { setDraft(draftOf(strategy)); setError(null); }}>
+              Edit
+            </button>
+            <button type="button" className="text-btn" onClick={() => onChange(strategies.filter((item) => item.id !== strategy.id))}>
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="pr-strat-form">
+        <input aria-label="Strategy name" placeholder="Name" value={draft.name} maxLength={40} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+        <input aria-label="Stop in cents" placeholder="Stop ¢" inputMode="decimal" value={draft.stop} onChange={(event) => setDraft({ ...draft, stop: event.target.value })} />
+        <input aria-label="Target in cents" placeholder="Target ¢" inputMode="decimal" value={draft.target} onChange={(event) => setDraft({ ...draft, target: event.target.value })} />
+        <input aria-label="Out by time" placeholder="Out by 3:55 PM" inputMode="numeric" value={draft.time} onChange={(event) => setDraft({ ...draft, time: event.target.value })} />
+        <button type="button" className="pr-skip" onClick={save}>
+          {draft.id ? "Save changes" : "Add strategy"}
+        </button>
+        {draft.id ? (
+          <button type="button" className="text-btn" onClick={() => { setDraft(EMPTY_DRAFT); setError(null); }}>
+            Cancel
+          </button>
+        ) : null}
+      </div>
+      {error ? <p className="pr-note pr-strat-error" role="alert">{error}</p> : null}
+      <button type="button" className="text-btn" onClick={onClose}>
+        Close
+      </button>
+    </section>
+  );
+}
+
 /**
  * Gain or loss on each sell, against the average price paid for the shares still held, and a round-trip total each time
  * a ticker goes flat (every share sold), counting all the buys and sells since it was last flat. Fill prices already
@@ -2206,6 +2402,8 @@ function TradeLog({ fills, start, dayStart }: { fills: FillNote[]; start: number
                 <td>{clock(start + fill.minute * 60)}</td>
                 <td>
                   <b className={fill.side === "buy" ? "up" : "down"}>{fill.side === "buy" ? "Buy" : "Sell"}</b> {fill.shares} {fill.ticker}
+                  {fill.reason ? <span className="pr-logslip">{REASON_LABEL[fill.reason]}</span> : null}
+                  {fill.strategy ? <span className="pr-logslip">{fill.strategy}</span> : null}
                 </td>
                 <td>
                   {formatCents(fill.price)}

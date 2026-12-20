@@ -1,7 +1,7 @@
 import { actualTrend, callsOpen, setCall } from "./practice-calls";
 import assert from "node:assert/strict";
 import { drawSession, emptyCycle, freshLeft, uniformIndex } from "./practice-cycle";
-import { fastForward, hasExits, runToExit, holdTqqqValue, liveQuote, minuteLeft, newGame, nextDay, openBatchReview, skipDay, stepMinute, ticksDue, trade, type GameState, restartDay } from "./practice-engine";
+import { fastForward, hasExits, runToExit, runToMinute, REVEAL_MIN_MINUTES, holdTqqqValue, liveQuote, minuteLeft, newGame, nextDay, openBatchReview, skipDay, stepMinute, ticksDue, trade, type GameState, restartDay } from "./practice-engine";
 import { accountValue, signedShares } from "./practice-trade";
 import { clockToMinute, defaultStrategies, exitHit, levels, minuteToClock, parseStrategies, planFor, serializeStrategies, type Strategy } from "./practice-strategy";
 import { deleteAllHistory, deleteGame, emptyHistory, type ArchivedGame } from "./practice-history";
@@ -961,3 +961,29 @@ function dayCalls() {
   console.log("calls ok");
 }
 dayCalls();
+
+function revealSlider() {
+  const book = market as PracticeMarket;
+  const session = buildSession(book.days[4], 99);
+  const tqqq = session.TQQQ.slice(0, SESSION_MINUTES);
+  const sqqq = session.SQQQ.slice(0, SESSION_MINUTES);
+  const date = book.days[4].date;
+  const base = { ...newGame(10, () => 0.2), ticker: "TQQQ" as const };
+  const quote = liveQuote(base, tqqq, sqqq).TQQQ;
+  // A wide stop and a late exit: a long way to run, so the slider is used. Sliding stops at the minute asked for, with the position still on.
+  const plan = { name: "Wide", stop: 50, atMinute: SESSION_MINUTES - 5, jump: true };
+  const held = trade(base, "TQQQ", "buy", 0.5, quote, date, 0, quote, { plan });
+  const full = runToExit(held, tqqq, sqqq, date, 31_000);
+  assert.ok(full.cursor - held.cursor > REVEAL_MIN_MINUTES, "this one runs more than 20 five-minute candles");
+  const partway = runToMinute(held, tqqq, sqqq, date, 31_000, 10);
+  assert.equal(partway.cursor, 10);
+  assert.equal(partway.playing, false);
+  assert.equal(partway.positions.TQQQ.shares > 0, true, "still in the trade at minute 10");
+  assert.equal(partway.fills.length, 1);
+  // Sliding on from there reaches the same end as running straight through.
+  const rest = runToExit(partway, tqqq, sqqq, date, 31_000);
+  assert.equal(rest.cursor, full.cursor);
+  assert.equal(rest.cash, full.cash);
+  console.log("reveal ok");
+}
+revealSlider();

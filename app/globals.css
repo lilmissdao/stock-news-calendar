@@ -2347,3 +2347,8 @@ button.sl-markchip { border: 0; color: #fff; padding: 3px 10px; cursor: pointer;
 .pr-callbtn[aria-pressed="true"]:disabled { opacity: 0.9; }
 .pr-callnote { flex-basis: 100%; }
 @media (min-width: 900px) { .pr-callnote { flex-basis: auto; } }
+
+/* Reveal slider for a long fast-forward. */
+.pr-reveal { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 2px solid var(--play); border-radius: 14px; }
+.pr-reveal label { display: flex; flex-direction: column; gap: 8px; font-size: 16px; }
+.pr-reveal input[type="range"] { width: 100%; height: 36px; accent-color: var(--play); }

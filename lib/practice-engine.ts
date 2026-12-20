@@ -428,6 +428,24 @@ export function runToExit(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[]
   return next.phase === "play" ? { ...next, playing: false } : next;
 }
 
+/**
+ * Play on at full speed to the start of `minute` (never past where a stop, target or order fills: those still happen
+ * as usual), then pause. Used by the reveal slider to show the move a little at a time.
+ */
+export function runToMinute(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[], date: string, hold: number, minute: number, slip?: ExitSlip): GameState {
+  if (state.phase !== "play" || tqqq.length === 0) return state;
+  let next = state;
+  const cap = (SESSION_MINUTES + 1) * (SUBTICKS + 1);
+  for (let step = 0; step < cap && next.phase === "play" && next.cursor < minute; step += 1) next = tickForward(next, tqqq, sqqq, date, hold, slip);
+  return next.phase === "play" ? { ...next, playing: false } : next;
+}
+
+/**
+ * A fast-forward that would run this many minutes or fewer just plays out. A longer one is revealed with a slider:
+ * 20 five-minute candles.
+ */
+export const REVEAL_MIN_MINUTES = 100;
+
 /** Does any open position carry a plan? */
 export function hasExits(state: GameState): boolean {
   const exits = state.exits;

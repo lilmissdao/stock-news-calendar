@@ -34,6 +34,8 @@ import {
   type TradeSize,
   restartDay,
   runToExit,
+  runToMinute,
+  REVEAL_MIN_MINUTES,
   orderKind,
   type WorkingOrder,
   replayFinishedDay,
@@ -248,6 +250,12 @@ function runExit(state: GameState, realisticOn: boolean): GameState {
   const day = bookDay(state);
   const paths = buildSession(day, state.seeds[state.day] || 1);
   return runToExit(state, paths.TQQQ.slice(0, SESSION_MINUTES), paths.SQQQ.slice(0, SESSION_MINUTES), day.date, holdSoFar(state), exitSlip(realisticOn));
+}
+
+function runMinute(state: GameState, minute: number, realisticOn: boolean): GameState {
+  const day = bookDay(state);
+  const paths = buildSession(day, state.seeds[state.day] || 1);
+  return runToMinute(state, paths.TQQQ.slice(0, SESSION_MINUTES), paths.SQQQ.slice(0, SESSION_MINUTES), day.date, holdSoFar(state), minute, exitSlip(realisticOn));
 }
 
 function runForward(state: GameState, steps: number, realisticOn = true): GameState {
@@ -780,9 +788,29 @@ export function PracticeApp() {
     if (!dayUnderway) setStrategyLocked(false);
   }, [gameSession, gamePhase, dayUnderway]);
   const jumpDue = !!game && game.phase === "play" && (["TQQQ", "SQQQ"] as Ticker[]).some((ticker) => game.exits?.[ticker]?.jump && game.positions[ticker].shares > 0);
+  /**
+   * A fast-forward strategy that would run a long way (more than 20 five-minute candles) doesn't show it all at once:
+   * the game waits at the entry and a slider reveals the move up to where the stop or exit really lands, so you can
+   * still get out yourself on the way. A short one just plays out.
+   */
+  const [reveal, setReveal] = useState<{ from: number; to: number } | null>(null);
+  const revealRef = useRef<{ from: number; to: number } | null>(null);
+  revealRef.current = reveal;
   useEffect(() => {
-    if (!jumpDue) return;
-    setGame((current) => (current && current.phase === "play" ? runExit(current, realisticRef.current) : current));
+    if (!jumpDue) {
+      if (revealRef.current) setReveal(null);
+      return;
+    }
+    if (revealRef.current) return;
+    const current = gameRef.current;
+    if (!current || current.phase !== "play") return;
+    const end = runExit(current, realisticRef.current);
+    if (end.phase === "play" && end.cursor - current.cursor > REVEAL_MIN_MINUTES) {
+      setReveal({ from: current.cursor, to: end.cursor });
+      setGame((state) => (state ? { ...state, playing: false } : state));
+    } else {
+      setGame((state) => (state && state.phase === "play" ? runExit(state, realisticRef.current) : state));
+    }
   }, [jumpDue, game?.fills.length]);
 
   useEffect(() => {
@@ -966,6 +994,30 @@ export function PracticeApp() {
       {game.playing ? "Pause" : "Play"}
     </button>
   );
+  const revealSlider =
+    reveal && jumpDue ? (
+      <section className="pr-reveal" aria-label="Reveal the move">
+        <label>
+          <span>
+            Reveal the move: <b>{clock(session.day.start + game.cursor * 60)}</b>
+          </span>
+          <input
+            type="range"
+            min={reveal.from}
+            max={reveal.to}
+            step={1}
+            value={Math.min(Math.max(game.cursor, reveal.from), reveal.to)}
+            onChange={(event) => {
+              const minute = Number(event.target.value);
+              if (!(minute > game.cursor)) return;
+              clockRef.current = { at: Date.now(), applied: 0, speed: game.speed, drawn: 0 };
+              setGame((current) => (current && current.phase === "play" ? (minute >= reveal.to ? runExit(current, realisticRef.current) : runMinute(current, minute, realisticRef.current)) : current));
+            }}
+          />
+        </label>
+        <small className="muted">Drag right to uncover the move a little at a time. Your stop or exit is still ahead. Buy or Sell any time to get out yourself. It only goes forward.</small>
+      </section>
+    ) : null;
   const stepButton = (
     <button
       type="button"
@@ -1743,6 +1795,7 @@ export function PracticeApp() {
                 ) : (
                   <div className="pr-fullbar">
                     <StrategyBar strategies={strategies} activeId={strategyId} onPick={setStrategyId} game={game} locked={locked} onLock={() => setStrategyLocked(true)} />
+                    {revealSlider}
                     <div className="pr-tickrow">
                       {playButton}
                       {stepButton}
@@ -1786,6 +1839,7 @@ export function PracticeApp() {
                     onClose={() => setEditingStrategies(false)}
                   />
                 ) : null}
+                {revealSlider}
                 <div className="pr-tickrow">
                   {playButton}
                   {stepButton}

@@ -405,21 +405,23 @@ export function trade(state: GameState, ticker: Ticker, side: "buy" | "sell", si
 export type ExitSlip = (minute: number) => number;
 
 /**
- * Play on at full speed after an entry that asked for it, until the position's clock exit (or the end of the day when
- * it has none). A stop or target on the way sells as usual, and play keeps going to that time, so the day isn't cut
- * short by being stopped out. Pauses there.
+ * Play on at full speed after an entry that asked for it, until the position is closed by its stop or target or
+ * reaches its clock exit (or the end of the day when it has none). Pauses right there, with the chart showing only
+ * what has happened so far, so you can step on to the next entry.
  */
 export function runToExit(state: GameState, tqqq: MinuteBar[], sqqq: MinuteBar[], date: string, hold: number, slip?: ExitSlip): GameState {
   if (state.phase !== "play" || tqqq.length === 0) return state;
-  const plans = (["TQQQ", "SQQQ"] as Ticker[]).flatMap((ticker) => {
-    const plan = state.exits?.[ticker];
-    return plan?.jump && state.positions[ticker].shares > 0 ? [plan] : [];
-  });
+  const jumping = (g: GameState) =>
+    (["TQQQ", "SQQQ"] as Ticker[]).flatMap((ticker) => {
+      const plan = g.exits?.[ticker];
+      return plan?.jump && g.positions[ticker].shares > 0 ? [plan] : [];
+    });
+  const plans = jumping(state);
   if (plans.length === 0) return state;
   const stopAt = Math.min(...plans.map((plan) => plan.atMinute ?? Infinity));
   let next = state;
   const cap = (SESSION_MINUTES + 1) * (SUBTICKS + 1);
-  for (let step = 0; step < cap && next.phase === "play" && next.cursor < stopAt; step += 1) next = tickForward(next, tqqq, sqqq, date, hold, slip);
+  for (let step = 0; step < cap && next.phase === "play" && next.cursor < stopAt && jumping(next).length > 0; step += 1) next = tickForward(next, tqqq, sqqq, date, hold, slip);
   return next.phase === "play" ? { ...next, playing: false } : next;
 }
 

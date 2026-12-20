@@ -694,18 +694,25 @@ function strategyExitsRunInTheGame() {
   assert.equal(trade(bought, "TQQQ", "sell", { shares: 1 }, quote).exits?.TQQQ?.name, "Tight", "selling some shares keeps the plan");
   assert.equal(trade(bought, "TQQQ", "sell", 1, quote).exits?.TQQQ, undefined);
 
-  // "Fast-forward after entry": play on to the exit time, taking the stop on the way, then pause there.
+  // "Fast-forward after entry": play on until the stop is hit, then pause right there (not at the exit time).
   const rush = { name: "Rush", stop: 0.01, atMinute: 6, jump: true };
   const rushed = runToExit(trade(base, "TQQQ", "buy", 0.5, quote, date, 0, quote, { plan: rush }), tqqq, sqqq, date, 31_000);
-  assert.equal(rushed.cursor >= 6, true, "it ran on to the exit time");
-  assert.equal(rushed.positions.TQQQ.shares, 0, "and the position is closed by then");
+  assert.equal(rushed.positions.TQQQ.shares, 0, "the position is closed");
   assert.equal(rushed.playing, false);
-  assert.equal(rushed.phase, "play", "the day is not over; it paused at the exit time");
+  assert.equal(rushed.phase, "play", "the day is not over; it paused where it was stopped out");
   const sells = rushed.fills.filter((fill) => fill.side === "sell");
   assert.equal(sells.length, 1);
-  assert.equal(sells[0].reason === "stop" || sells[0].reason === "time", true);
-  // With no clock exit it runs to the end of the day.
-  const toClose = runToExit(trade(base, "TQQQ", "buy", 0.5, quote, date, 0, quote, { plan: { name: "Rest of day", stop: 0.01, jump: true } }), tqqq, sqqq, date, 31_000);
+  assert.equal(sells[0].reason, "stop");
+  assert.ok(rushed.cursor < 6, "it did not keep running on to the exit time after the stop");
+  assert.equal(rushed.cursor, sells[0].minute, "the chart is where the stop filled");
+  // Never stopped: it runs to the clock exit, sells there, and pauses.
+  const jumpTimed = runToExit(trade(base, "TQQQ", "buy", 0.5, quote, date, 0, quote, { plan: { name: "Timed", atMinute: 6, jump: true } }), tqqq, sqqq, date, 31_000);
+  assert.equal(jumpTimed.cursor >= 6, true);
+  assert.equal(jumpTimed.positions.TQQQ.shares, 0);
+  assert.equal(jumpTimed.fills.filter((fill) => fill.side === "sell")[0].reason, "time");
+  assert.equal(jumpTimed.phase, "play");
+  // With no clock exit and nothing hit, it runs to the end of the day.
+  const toClose = runToExit(trade(base, "TQQQ", "buy", 0.5, quote, date, 0, quote, { plan: { name: "Rest of day", target: 1000, jump: true } }), tqqq, sqqq, date, 31_000);
   assert.equal(toClose.phase, "day");
   // Without the flag nothing jumps.
   const stays = runToExit(trade(base, "TQQQ", "buy", 0.5, quote, date, 0, quote, { plan: { name: "Plain", stop: 0.01 } }), tqqq, sqqq, date, 31_000);
@@ -810,7 +817,7 @@ function shortExits() {
   // Fast-forward after entry works for a short too.
   const rushed = runToExit(trade(base, "TQQQ", "sell", 0.5, quote, date, 0, quote, { plan: { name: "Rush", stop: 0.01, atMinute: 6, jump: true } }), tqqq, sqqq, date, 31_000);
   assert.equal(rushed.positions.TQQQ.shares, 0);
-  assert.equal(rushed.cursor >= 6, true);
+  assert.ok(rushed.cursor < 6, "it paused where the short was stopped out");
 }
 
 regulatoryFeesOnly();

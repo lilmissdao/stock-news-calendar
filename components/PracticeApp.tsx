@@ -728,7 +728,7 @@ export function PracticeApp() {
     }
   }, [strategies, strategyId, strategiesReady]);
 
-  // A buy under a "fast-forward after entry" strategy plays the day on at full speed to its exit time.
+  // A buy under a "fast-forward after entry" strategy plays on at full speed until the stop, target or exit time closes it, then pauses.
   const dayUnderway = !!game && game.phase === "play" && dayStarted(game);
   const locked = strategyLocked || dayUnderway;
   lockedRef.current = locked;
